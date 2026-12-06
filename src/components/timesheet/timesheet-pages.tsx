@@ -8,7 +8,8 @@ import { DaysTable, EmployeesTable, type DayRow, type EmployeeRow } from "./time
 import { EmployeeSignControls } from "./employee-sign";
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { splitHours, SHIFTS } from "@/lib/timesheet-hours";
+import { splitHours } from "@/lib/timesheet-hours";
+import { loadCompanyShifts } from "@/lib/data/shifts";
 import { formatDate, formatNumber, formatTzs, todayISO } from "@/lib/utils";
 import { t } from "@/i18n";
 
@@ -200,7 +201,9 @@ function SignatureBlock({ title, name, position, date, image, note }: { title: s
  * month's last day, or here), the fleet manager, then the HOD.
  */
 export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { employeeId: string; searchParams: SP }) {
-  await requirePermission("expenses.timesheet", "view");
+  const session = await requirePermission("expenses.timesheet", "view");
+  // The company's shifts and how its meal allowance is paid.
+  const { shifts, mealAllowance } = await loadCompanyShifts(session.company?.id ?? session.profile.company_id);
   const today = todayISO();
   const monthParam = one(searchParams.month);
   const month = monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam) ? monthParam : today.slice(0, 7);
@@ -212,7 +215,7 @@ export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { emp
   const valid = /^[0-9a-f-]{36}$/i.test(employeeId);
   const [{ data: person }, { data: days }, { data: sheetData }] = valid
     ? await Promise.all([
-        supabase.from("profiles").select("full_name, employment_number, job_title, department, employer, company:companies(name)").eq("id", employeeId).maybeSingle(),
+        supabase.from("profiles").select("full_name, employment_number, job_title, department, employer, company:companies(name, settings)").eq("id", employeeId).maybeSingle(),
         supabase
           .from("timesheet_days")
           .select("id, timesheet_id, work_date, day_type, shift, time_in, time_out, break_from, break_to, total_hours, overtime_hours, special_overtime_hours, allowance_tzs, timesheet:timesheets!inner(employee_id, deleted_at)")
@@ -266,7 +269,7 @@ export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { emp
 
   const worked = rows.filter((r) => r.total > 0);
   const sum = (pick: (r: DayRow) => number, of: DayRow[] = rows) => of.reduce((s, r) => s + pick(r), 0);
-  const byShift = Object.fromEntries(SHIFTS.map((s) => [s, worked.filter((r) => r.shift === s)])) as Record<(typeof SHIFTS)[number], DayRow[]>;
+  const byShift = Object.fromEntries(shifts.map((s) => [s.code, worked.filter((r) => r.shift === s.code)])) as Record<string, DayRow[]>;
   const h = (v: number) => `${formatNumber(v, 2)} h`;
   const absent = rows.filter((r) => r.day_type === "absent").length;
 
@@ -276,14 +279,14 @@ export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { emp
       label: t("timesheet.tile.working_hours"),
       value: h(sum((r) => r.total)),
       lines: [
-        SHIFTS.map((s) => `${t(`expenses.timesheet.shift.${s}`)} ${formatNumber(sum((r) => r.total, byShift[s]), 2)} h`).join(" · "),
+        shifts.map((s) => `${s.name} ${formatNumber(sum((r) => r.total, byShift[s.code] ?? []), 2)} h`).join(" · "),
         t("timesheet.tile.day_night_time", { day: formatNumber(sum((r) => r.day_time), 2), night: formatNumber(sum((r) => r.night_time), 2) }),
       ],
     },
     { label: t("timesheet.tile.overtime"), value: h(sum((r) => r.overtime)) },
     { label: t("timesheet.tile.special_overtime"), value: h(sum((r) => r.special)) },
-    { label: t("timesheet.tile.shifts"), value: formatNumber(worked.length), lines: [SHIFTS.map((s) => `${t(`expenses.timesheet.shift.${s}`)} ${byShift[s].length}`).join(" · ")] },
-    { label: t("timesheet.tile.allowance"), value: formatTzs(sum((r) => r.allowance)) },
+    { label: t("timesheet.tile.shifts"), value: formatNumber(worked.length), lines: [shifts.map((s) => `${s.name} ${(byShift[s.code] ?? []).length}`).join(" · ")] },
+    ...(mealAllowance === "none" ? [] : [{ label: t("timesheet.tile.allowance"), value: formatTzs(sum((r) => r.allowance)) }]),
   ];
 
   const monthLabel = `${LONG_MONTHS[m - 1]} ${y}`;
@@ -295,6 +298,7 @@ export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { emp
     [t("expenses.timesheet.department"), sheet?.department ?? p?.department ?? ""],
   ];
   const editable = valid && (!sheet || sheet.status === "draft" || sheet.status === "rejected");
+
 
   return (
     <>
@@ -315,7 +319,7 @@ export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { emp
           ))}
         </dl>
       </section>
-      <DaysTable rows={rows} employeeId={employeeId} month={month} editable={editable} signature={sheet && !editable ? sheet.employee_signature : null} />
+      <DaysTable rows={rows} employeeId={employeeId} month={month} editable={editable} signature={sheet && !editable ? sheet.employee_signature : null} shifts={shifts} mealAllowance={mealAllowance} />
       {sheet ? (
         <TimesheetDecision sheet={sheet} employee={name} lastDay={to} />
       ) : (

@@ -32,7 +32,10 @@ export function RecordsFilter({
   currentYear,
   currentMonth,
   landOnMonth = false,
+  weeks = false,
 }: {
+  /** Weekly records: W1 to W4 of the month shown, after the vehicle. */
+  weeks?: boolean;
   /** The page lands on the current month: months come first, and "any date" is kept in the address. */
   landOnMonth?: boolean;
   basePath: string;
@@ -84,6 +87,9 @@ export function RecordsFilter({
           ? { kind: "range", from: from ?? "", to: to ?? "" }
           : { kind: "all" };
 
+  // The month the week buttons belong to: the month shown, the week's month, or this month.
+  const weekMonth = month ?? (from ? from.slice(0, 7) : `${currentYear}-${String(currentMonth).padStart(2, "0")}`);
+
   const go = (next: { vehicle?: string | null; date?: DateValue; details?: boolean }) => {
     const v = next.vehicle !== undefined ? next.vehicle : vehicle;
     const date = next.date ?? value;
@@ -107,6 +113,7 @@ export function RecordsFilter({
       <div className="min-w-[240px] flex-1 md:max-w-sm">
         <SearchSelect id="records-vehicle" value={vehicle && vehicle !== "all" ? vehicle : ""} options={vehicles} placeholder={t("hub.all_vehicles")} onChange={(v) => go({ vehicle: v || null })} />
       </div>
+      {weeks ? <WeekChips month={weekMonth} from={from} to={to} onPick={(f, tt) => go({ date: f ? { kind: "range", from: f, to: tt ?? f } : { kind: "pick", value: `m:${weekMonth}`, label: weekMonth } })} /> : null}
       <InHeader>
         <DateRangeFilter value={value} onChange={(date) => go({ date })} picks={picks} compact first={landOnMonth && monthly ? "month" : undefined} />
       </InHeader>
@@ -125,6 +132,34 @@ export function RecordsFilter({
           ))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** W1 to W4 of a month (1-7, 8-14, 15-21, 22 to the last day); the week shown is highlighted, and
+ *  clicking it again shows the whole month. */
+function WeekChips({ month, from, to, onPick }: { month: string; from: string | null; to: string | null; onPick: (from: string | null, to: string | null) => void }) {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const day = (d: number) => `${month}-${String(d).padStart(2, "0")}`;
+  const weeks = [1, 8, 15, 22].map((start, i) => ({ n: i + 1, from: day(start), to: day(i === 3 ? last : start + 6), label: `${start}–${i === 3 ? last : start + 6}` }));
+  return (
+    <div className="flex items-center rounded-lg border bg-card p-0.5" role="group" aria-label={t("hub.weeks")}>
+      {weeks.map((w) => {
+        const active = from === w.from && to === w.to;
+        return (
+          <button
+            key={w.n}
+            type="button"
+            onClick={() => (active ? onPick(null, null) : onPick(w.from, w.to))}
+            aria-pressed={active}
+            title={`${t("hub.week_n", { n: w.n })}: ${w.label}`}
+            className={cn("h-9 rounded-md px-3 text-sm font-medium", active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+          >
+            W{w.n}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -3,7 +3,8 @@ import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/utils";
 import { RosterBoard } from "./roster-board";
-import { addDays, cycleStartFor, daysBetween, type RosterException, type RosterMember, type RosterSettings } from "./cycle";
+import { addDays, cycleStartFor, daysBetween, patternOf, type RosterException, type RosterMember, type RosterSettings } from "./cycle";
+import { loadCompanyShifts } from "@/lib/data/shifts";
 import { isPeriod, periodRange, type PeriodKey } from "@/components/hub/periods";
 import { t } from "@/i18n";
 
@@ -14,7 +15,8 @@ export default async function RosterPage({ searchParams }: PageProps<"/administr
   const supabase = await createClient();
   const today = todayISO();
 
-  const [{ data: settingsRow }, { data: memberRows }, { data: driverRows }] = await Promise.all([
+  const [{ shifts }, { data: settingsRow }, { data: memberRows }, { data: driverRows }] = await Promise.all([
+    loadCompanyShifts(session.company?.id ?? session.profile.company_id),
     supabase.from("roster_settings").select("*").is("deleted_at", null).maybeSingle(),
     supabase.from("roster_members").select("id, team, driver_id, person_name, employment_id, role, start_phase, sort_order").is("deleted_at", null).eq("active", true).order("team").order("sort_order").order("person_name"),
     supabase.from("drivers").select("id, full_name, employment_number").is("deleted_at", null).eq("is_active", true).order("full_name"),
@@ -31,13 +33,15 @@ export default async function RosterPage({ searchParams }: PageProps<"/administr
     noon_to: String(s?.noon_to ?? "22:00").slice(0, 5),
     night_from: String(s?.night_from ?? "22:00").slice(0, 5),
     night_to: String(s?.night_to ?? "06:00").slice(0, 5),
+    // The rotation: the company's shifts in order, then OFF.
+    pattern: patternOf(shifts.map((x) => x.code)),
   };
 
   // Dates shown: the normal date filter (quick period or From and To); by default the current cycle.
   const one = (v: unknown) => (typeof v === "string" ? v : undefined);
   const isDay = (v: string | undefined) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
   const period = isPeriod(one(sp.period)) ? (one(sp.period) as PeriodKey) : null;
-  const len = settings.block_days * 4;
+  const len = settings.block_days * settings.pattern.length;
   let start = cycleStartFor(today, settings);
   let end = addDays(start, len - 1);
   const fromParam = one(sp.from);
@@ -73,6 +77,7 @@ export default async function RosterPage({ searchParams }: PageProps<"/administr
         filter={{ period, from: period ? null : (isDay(fromParam) ? fromParam! : null), to: period ? null : (isDay(toParam) ? toParam! : null) }}
         today={today}
         canEdit={session.can("expenses.admin.roster", "edit") || session.can("expenses.admin.roster", "create")}
+        shifts={shifts}
       />
     </>
   );

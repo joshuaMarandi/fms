@@ -43,7 +43,12 @@ type Base = {
 
 export type Field =
   | (Base & { control: "text"; /** Spaces are not allowed (for example registration numbers) */ noSpaces?: boolean })
-  | (Base & { control: "email" | "tel" | "textarea" | "hidden" })
+  | (Base & { control: "email" | "tel" | "hidden" })
+  | (Base & {
+      control: "textarea";
+      /** Edited as a list: one box per line with an Add button (i18n key of its label); saved as lines. */
+      linesAddLabel?: string;
+    })
   | (Base & { control: "number"; min?: number; max?: number; step?: number; unit?: string; integer?: boolean })
   | (Base & { control: "date" | "time" | "datetime" })
   | (Base & { control: "year"; from?: number })
@@ -234,8 +239,21 @@ export function buildZod(schema: FormSchema, values: Record<string, unknown>) {
   return z.object(shape).passthrough();
 }
 
+/** Dates that are not "today" by nature (expiry, retest, birth): left empty on a new record. */
+const NOT_TODAY = new Set(["expiry_date", "redo_date", "date_of_birth", "date_closed", "return_date", "renewal_date", "end_date", "refresher_date"]);
+
+/** Today (and now) in East Africa Time, as a date and a date-time input value. */
+function nowEat() {
+  const s = new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Dar_es_Salaam", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+  return { date: s.slice(0, 10), datetime: s.slice(0, 16).replace(" ", "T") };
+}
+
 export function defaultValues(schema: FormSchema, record?: Record<string, unknown> | null, ctx?: FormComputeContext): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  // A new record: its dates start on today (the person can change them).
+  const isNew = !record?.id;
+  const now = isNew ? nowEat() : null;
+  const today = (f: Field) => !!now && f.required && !NOT_TODAY.has(f.name);
   for (const f of allFields(schema)) {
     const existing = record?.[f.name];
     switch (f.control) {
@@ -262,10 +280,10 @@ export function defaultValues(schema: FormSchema, record?: Record<string, unknow
       case "file":
         break;
       case "date":
-        out[f.name] = typeof existing === "string" ? existing.slice(0, 10) : existing ?? "";
+        out[f.name] = typeof existing === "string" && existing ? existing.slice(0, 10) : existing ?? (today(f) ? now!.date : "");
         break;
       case "datetime":
-        out[f.name] = typeof existing === "string" ? existing.slice(0, 16) : existing ?? "";
+        out[f.name] = typeof existing === "string" && existing ? existing.slice(0, 16) : existing ?? (today(f) ? now!.datetime : "");
         break;
       case "time":
         out[f.name] = typeof existing === "string" ? existing.slice(0, 5) : existing ?? "";

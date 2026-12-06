@@ -1,4 +1,4 @@
-import { BadgeCheck, Gauge, HardHat, ShieldCheck } from "lucide-react";
+import { BadgeCheck, Gauge, ShieldCheck, Wrench } from "lucide-react";
 import { StatCard } from "@/components/patterns/stat-card";
 import type { Tone } from "@/components/patterns/tone";
 import { daysFromNowISO, formatNumber, todayISO } from "@/lib/utils";
@@ -12,15 +12,13 @@ export default async function FleetPage() {
   const session = await requirePermission("fleet.details", "view");
   const supabase = await createClient();
 
-  const [{ data: vehicles }, { data: safety }, { data: insurance }, { data: inspections }, { data: schedules }, { data: activity }, { data: osha }, { data: activeDrivers }] = await Promise.all([
+  const [{ data: vehicles }, { data: safety }, { data: insurance }, { data: inspections }, { data: schedules }, { data: activity }] = await Promise.all([
     supabase.from("vehicles").select("*, site:sites(name)").is("deleted_at", null).order("registration"),
     supabase.from("v_vehicle_safety").select("*"),
     supabase.from("vehicle_insurance").select("vehicle_id, end_date").is("deleted_at", null).order("end_date", { ascending: false }),
     supabase.from("vehicle_inspections").select("vehicle_id, kind, renewal_date").eq("kind", "third_party").is("deleted_at", null).order("renewal_date", { ascending: false }),
-    supabase.from("service_schedules").select("vehicle_id, next_service_km").is("deleted_at", null).order("created_at", { ascending: false }),
+    supabase.from("service_schedules").select("vehicle_id, next_service_km, next_service_date").is("deleted_at", null).order("created_at", { ascending: false }),
     supabase.from("v_vehicle_activity").select("vehicle_id, third_party_next"),
-    session.can("drivers.osha", "view") ? supabase.from("driver_osha").select("driver_id, redo_date").is("deleted_at", null).order("redo_date", { ascending: false }) : Promise.resolve({ data: null }),
-    session.can("drivers.osha", "view") ? supabase.from("drivers").select("id").is("deleted_at", null).eq("is_active", true) : Promise.resolve({ data: null }),
   ]);
   // Third-party inspection: the later of the fleet record and the inspections module.
   const tpActivity = new Map(((activity ?? []) as { vehicle_id: string; third_party_next: string | null }[]).map((a) => [a.vehicle_id, a.third_party_next]));
@@ -33,7 +31,7 @@ export default async function FleetPage() {
   };
   const insMap = latest((insurance ?? []) as { vehicle_id: string; end_date: string }[]);
   const thirdMap = latest(((inspections ?? []) as { vehicle_id: string; kind: string; renewal_date: string }[]).filter((i) => i.kind === "third_party"));
-  const schedMap = latest((schedules ?? []) as { vehicle_id: string; next_service_km: number }[]);
+  const schedMap = latest((schedules ?? []) as { vehicle_id: string; next_service_km: number | null; next_service_date: string | null }[]);
 
   const rows: VehicleRow[] = ((vehicles ?? []) as Record<string, unknown>[]).map((v) => ({
     id: v.id as string,
@@ -64,9 +62,20 @@ export default async function FleetPage() {
   });
   const ins = dueCounts(rows.map((r) => r.insurance_end));
   const tp = dueCounts(rows.map((r) => r.third_party_next));
-  const oshaByDriver = new Map<string, string>();
-  for (const o of (osha ?? []) as { driver_id: string; redo_date: string | null }[]) if (!oshaByDriver.has(o.driver_id) && o.redo_date) oshaByDriver.set(o.driver_id, o.redo_date);
-  const oshaCounts = activeDrivers ? dueCounts((activeDrivers as { id: string }[]).map((d) => oshaByDriver.get(d.id) ?? null)) : null;
+  // Maintenance schedule: the next service by km (500 km ahead is "due soon") or by date (30 days).
+  const service = { valid: 0, soon: 0, expired: 0, missing: 0 };
+  for (const r of rows) {
+    const sch = schedMap.get(r.id);
+    if (!sch || (sch.next_service_km == null && !sch.next_service_date)) {
+      service.missing++;
+      continue;
+    }
+    const left = sch.next_service_km == null ? null : Number(sch.next_service_km) - Number(r.odometer_km ?? 0);
+    const date = sch.next_service_date;
+    if ((left !== null && left < 0) || (date && date < today)) service.expired++;
+    else if ((left !== null && left <= 500) || (date && date <= in30)) service.soon++;
+    else service.valid++;
+  }
   const inUse = rows.filter((r) => r.status === "in_service" && !r.not_safe).length;
   const notSafe = rows.filter((r) => r.status === "in_service" && r.not_safe).length;
   const outOfUse = rows.filter((r) => r.status === "out_of_service").length;
@@ -98,11 +107,9 @@ export default async function FleetPage() {
         <StatCard title={t("fleet.summary.third_party")} value={`${formatNumber(rows.length - tp.expired - tp.missing)} / ${formatNumber(rows.length)}`} href="#vehicle-list" icon={BadgeCheck} tone={tone(tp, "blue")}>
           {breakdown(tp)}
         </StatCard>
-        {oshaCounts ? (
-          <StatCard title={t("fleet.summary.osha")} value={`${formatNumber(oshaCounts.valid + oshaCounts.soon)} / ${formatNumber((activeDrivers ?? []).length)}`} href="/drivers" icon={HardHat} tone={tone(oshaCounts, "purple")}>
-            {breakdown(oshaCounts)}
-          </StatCard>
-        ) : null}
+        <StatCard title={t("fleet.summary.maintenance")} value={`${formatNumber(service.valid + service.soon)} / ${formatNumber(rows.length)}`} href="#vehicle-list" icon={Wrench} tone={tone(service, "purple")}>
+          {breakdown(service)}
+        </StatCard>
         <StatCard title={t("fleet.summary.status")} value={`${formatNumber(inUse)} / ${formatNumber(rows.length)}`} href="#vehicle-list" icon={Gauge} tone={notSafe ? "red" : outOfUse ? "amber" : "green"}>
           <ul className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
             <li className="text-success">{t("fleet.summary.in_use", { count: inUse })}</li>

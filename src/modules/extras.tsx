@@ -235,7 +235,13 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
       const spent = rows.filter((r) => r.status === "approved").reduce((s, r) => s + Number(r.amount_tzs ?? 0), 0);
       const pending = rows.filter((r) => r.status === "submitted").reduce((s, r) => s + Number(r.amount_tzs ?? 0), 0);
       const received = Number(record.amount_received_tzs ?? 0);
+      // Every petty cash of the same person (the list shows only their latest).
+      let pq = supabase.from("petty_cash_requests").select("id, request_date, purpose, amount_requested_tzs, amount_approved_tzs, amount_received_tzs, amount_spent_tzs, status").is("deleted_at", null).order("request_date", { ascending: false }).limit(200);
+      pq = record.requester_id ? pq.eq("requester_id", record.requester_id as string) : pq.ilike("requester_name", String(record.requester_name ?? ""));
+      const { data: theirs } = await pq;
+      const requests = (theirs ?? []) as { id: string; request_date: string; purpose: string | null; amount_requested_tzs: number | null; amount_approved_tzs: number | null; amount_received_tzs: number | null; amount_spent_tzs: number | null; status: string }[];
       return (
+        <div className="space-y-2">
         <ViewAllDialog label={t("admin.petty_cash.view_all_transactions")} title={t("admin.petty_cash.transactions")} description={t("admin.petty_cash.view_all_hint", { count: rows.length })}>
         <div className="space-y-4">
           <HubSummary
@@ -328,6 +334,41 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
           </Card>
         </div>
         </ViewAllDialog>
+        <ViewAllDialog label={t("admin.petty_cash.view_all_requests")} title={t("admin.petty_cash.requests_of", { name: String(record.requester_name ?? "") })} description={t("admin.petty_cash.requests_hint", { count: requests.length })}>
+          <table className="w-full min-w-160 text-sm">
+            <thead className="text-left text-xs text-muted-foreground">
+              <tr>
+                <th className="py-1 pr-3">{t("common.date")}</th>
+                <th className="py-1 pr-3">{t("admin.petty_cash.purpose")}</th>
+                <th className="py-1 pr-3 text-right">{t("admin.petty_cash.amount_requested")}</th>
+                <th className="py-1 pr-3 text-right">{t("admin.petty_cash.amount_received")}</th>
+                <th className="py-1 pr-3 text-right">{t("admin.petty_cash.amount_spent")}</th>
+                <th className="py-1 pr-3 text-right">{t("admin.petty_cash.balance")}</th>
+                <th className="py-1">{t("common.status")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {requests.map((r) => (
+                <tr key={r.id} className={r.id === record.id ? "border-t bg-muted/40" : "border-t"}>
+                  <td className="py-1.5 pr-3">
+                    <Link href={`/administration/petty-cash/${r.id}`} className="font-medium hover:underline">
+                      {formatDate(r.request_date)}
+                    </Link>
+                  </td>
+                  <td className="py-1.5 pr-3">{r.purpose ?? ""}</td>
+                  <td className="py-1.5 pr-3 text-right tabular-nums">{formatTzs(Number(r.amount_requested_tzs ?? 0))}</td>
+                  <td className="py-1.5 pr-3 text-right tabular-nums">{formatTzs(Number(r.amount_received_tzs ?? 0))}</td>
+                  <td className="py-1.5 pr-3 text-right tabular-nums">{formatTzs(Number(r.amount_spent_tzs ?? 0))}</td>
+                  <td className="py-1.5 pr-3 text-right font-medium tabular-nums">{formatTzs(Number(r.amount_received_tzs ?? 0) - Number(r.amount_spent_tzs ?? 0))}</td>
+                  <td className="py-1.5">
+                    <StatusChip status={r.status} label={r.status === "approved" ? t("status.verified") : undefined} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ViewAllDialog>
+        </div>
       );
     }
     case "post_crash_response": {

@@ -160,12 +160,15 @@ export const outstationAllowances: ModuleDef = {
     orderBy: { column: "date_from", ascending: false },
     searchKeys: ["driver.full_name", "location", "description", "status"],
     statusColumn: "status",
+    // One row per driver: the latest allowance; the others are in View all driver allowances.
+    latestPer: "driver_id",
     columns: [
       { key: "date_from", header: "admin.outstation.date_from", type: "date" },
       { key: "date_to", header: "admin.outstation.date_to", type: "date" },
       { key: "driver.full_name", header: "inspections.driver" },
       { key: "total_cost_tzs", header: "admin.outstation.total_cost", type: "tzs" },
       { key: "amount_paid_tzs", header: "admin.outstation.amount_paid", type: "tzs" },
+      { key: "records_count", header: "admin.outstation.allowances_count", type: "number", digits: 0 },
       { key: "status", header: "common.status", type: "status" },
     ],
   },
@@ -225,9 +228,13 @@ export const pettyCash: ModuleDef = {
     orderBy: { column: "request_date", ascending: false },
     searchKeys: ["requester_name", "position", "purpose", "status"],
     statusColumn: "status",
+    // One row per person: the latest petty cash; the others are in View all petty cash.
+    derive: (r) => ({ person_key: (r.requester_id as string | null) ?? String(r.requester_name ?? "").trim().toLowerCase() }),
+    latestPer: "person_key",
     columns: [
       { key: "request_date", header: "common.date", type: "date" },
       { key: "requester_name", header: "admin.petty_cash.requester" },
+      { key: "records_count", header: "admin.petty_cash.requests_count", type: "number", digits: 0 },
       { key: "position", header: "admin.petty_cash.position" },
       { key: "amount_requested_tzs", header: "admin.petty_cash.amount_requested", type: "tzs" },
       { key: "amount_approved_tzs", header: "admin.petty_cash.amount_approved", type: "tzs" },
@@ -313,8 +320,8 @@ const travelFields = (direction: "departure" | "arrival"): Field[] => [
 
 const travelColumns = (direction: "departure" | "arrival"): ColumnSpec[] => [
   { key: "travel_date", header: "common.date", type: "date" },
-  { key: "travellers", header: "travel.travellers", type: "multiline" },
-  { key: "traveller_phone", header: "travel.phone", type: "multiline" },
+  { key: "travellers", header: "travel.travellers", type: "items" },
+  { key: "traveller_phone", header: "travel.phone", type: "items" },
   { key: "transport_mode", header: "travel.mode", type: "label", options: TRANSPORT_MODES },
   { key: "terminal", header: "travel.terminal" },
   { key: "flight", header: "travel.reservation_no" },
@@ -414,7 +421,7 @@ export const pettyCashTransactions: ModuleDef = {
       { key: "amount_tzs", header: "expenses.misc.amount", type: "tzs" },
       { key: "status", header: "common.status", type: "status" },
       // Who verified it: the fleet manager, then the HOD (kept by the database).
-      { key: "verified_by", header: "admin.petty_cash.verified_by", type: "multiline" },
+      { key: "verified_by", header: "admin.petty_cash.verified_by", type: "items" },
     ],
   },
 };

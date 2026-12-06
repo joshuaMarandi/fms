@@ -9,7 +9,8 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveTimesheetDay, type DayInput } from "@/app/(app)/expenses/timesheet/actions";
-import { SHIFT_TIMES, SHIFTS, type Shift } from "@/lib/timesheet-hours";
+import { DEFAULT_SHIFTS, shiftLabel, shiftTimes, type CompanyShift, type MealAllowanceMode } from "@/lib/shifts";
+import { formatTzs } from "@/lib/utils";
 import { t } from "@/i18n";
 
 const DAY_TYPES = ["work", "rest", "leave", "public_holiday", "sick", "absent"] as const;
@@ -26,7 +27,13 @@ export function DayDialog({
   day,
   nextDate,
   lastShift,
+  shifts = DEFAULT_SHIFTS,
+  mealAllowance = "typed",
 }: {
+  /** The company's shifts. */
+  shifts?: CompanyShift[];
+  /** How the meal allowance is paid: each shift's amount (worked out), none, or typed. */
+  mealAllowance?: MealAllowanceMode;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   employeeId: string;
@@ -35,12 +42,12 @@ export function DayDialog({
   day?: DayValues | null;
   /** For a new day: the date after the last one recorded (or the first of the month). */
   nextDate: string;
-  lastShift: Shift;
+  lastShift: string;
 }) {
   const router = useRouter();
   // A fresh form each time it opens (the page gives it a new key).
   const [v, setV] = React.useState<DayValues>(
-    () => day ?? { work_date: nextDate, day_type: "work", shift: lastShift, ...SHIFT_TIMES[lastShift], overtime_hours: "", special_overtime_hours: "", allowance_tzs: "" },
+    () => day ?? { work_date: nextDate, day_type: "work", shift: lastShift, ...shiftTimes(shifts.find((s) => s.code === lastShift)), overtime_hours: "", special_overtime_hours: "", allowance_tzs: "" },
   );
   const [busy, setBusy] = React.useState(false);
 
@@ -110,15 +117,15 @@ export function DayDialog({
             <Select
               value={v.shift}
               disabled={off}
-              onValueChange={(x) => setV((cur) => ({ ...cur, shift: x, ...SHIFT_TIMES[x as Shift] }))}
+              onValueChange={(x) => setV((cur) => ({ ...cur, shift: x, ...shiftTimes(shifts.find((s) => s.code === x)) }))}
             >
               <SelectTrigger id="day-shift" className="h-11 w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {SHIFTS.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {t(`expenses.timesheet.shift.${s}`)} ({SHIFT_TIMES[s].time_in}–{SHIFT_TIMES[s].time_out})
+                {shifts.map((s) => (
+                  <SelectItem key={s.code} value={s.code}>
+                    {shiftLabel(s)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -130,7 +137,17 @@ export function DayDialog({
           {time("break_to", "expenses.timesheet.break_to")}
           {num("overtime_hours", "expenses.timesheet.normal_ot", 0.25)}
           {num("special_overtime_hours", "expenses.timesheet.special_ot", 0.25)}
-          {num("allowance_tzs", "expenses.timesheet.allowance", 100)}
+          {mealAllowance === "typed" ? (
+            num("allowance_tzs", "expenses.timesheet.allowance", 100)
+          ) : mealAllowance === "per_shift" ? (
+            <Field>
+              <FieldLabel htmlFor="day-allowance">{t("expenses.timesheet.allowance")}</FieldLabel>
+              <div id="day-allowance" className="flex h-11 items-center rounded-lg border bg-muted/50 px-3 text-sm tabular-nums" aria-readonly="true">
+                {formatTzs(!off && v.day_type === "work" ? (shifts.find((s) => s.code === v.shift)?.allowance_tzs ?? 0) : 0)}
+              </div>
+              <p className="text-xs text-muted-foreground">{t("timesheet.meal_allowance_hint")}</p>
+            </Field>
+          ) : null}
         </div>
         <DialogFooter className="gap-2 sm:gap-2">
           {!day ? (

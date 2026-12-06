@@ -19,7 +19,25 @@ export async function ModuleListPage({ moduleKey, searchParams }: { moduleKey: s
   query = query.limit(1000);
   const { data, error } = await query;
 
-  const rows = ((data ?? []) as unknown as Array<Record<string, unknown> & { id: string }>).map((r) => (def.list.derive ? { ...r, ...def.list.derive(r) } : r));
+  let rows = ((data ?? []) as unknown as Array<Record<string, unknown> & { id: string }>).map((r) => (def.list.derive ? { ...r, ...def.list.derive(r) } : r));
+  // One row per person (the newest; the list is ordered newest first), with how many they have.
+  if (def.list.latestPer) {
+    const key = def.list.latestPer;
+    const counts = new Map<string, number>();
+    for (const r of rows) {
+      const k = String(r[key] ?? "") || r.id;
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    const seen = new Set<string>();
+    rows = rows
+      .filter((r) => {
+        const k = String(r[key] ?? "") || r.id;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .map((r) => ({ ...r, records_count: counts.get(String(r[key] ?? "") || r.id) ?? 1 }));
+  }
   const docsCol = def.list.columns.find((c) => c.type === "docs");
   if (docsCol && rows.length) {
     const docs = await loadDocs(def.table, rows.map((r) => r.id));

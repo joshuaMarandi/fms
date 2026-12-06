@@ -26,10 +26,12 @@ const tl = (k: string) => (hasKey(k) ? t(k) : k);
  * Post-crash response, step by step (I to V): each step is opened, filled in (with its documents) and
  * closed, and the next step opens only after the one before it is closed.
  */
-export function PostCrashResponse({ incidentId, injuries, fatalities, steps, canWork, path }: { incidentId: string; injuries: number; fatalities: number; steps: PcrStepRow[]; canWork: boolean; path: string }) {
+export function PostCrashResponse({ incidentId, injuries, fatalities, steps: allSteps, canWork, path }: { incidentId: string; injuries: number; fatalities: number; steps: PcrStepRow[]; canWork: boolean; path: string }) {
   const router = useRouter();
   const [editing, setEditing] = React.useState<{ def: PcrStep; row: PcrStepRow } | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
+  // Only the current steps (a mobilization step recorded before is no longer shown).
+  const steps = allSteps.filter((s) => PCR_STEPS.some((d) => d.key === s.step));
   const byKey = new Map(steps.map((s) => [s.step, s]));
   const revalidate = [path, `${path}/${incidentId}`];
 
@@ -136,12 +138,13 @@ function StepDialog({ editing, canWork, revalidate, onClose }: { editing: { def:
 
   async function save(close: boolean) {
     setBusy(true);
-    const res = await callRpc<{ missing: string[] }>("incident_step_save", { p_id: row.id, p_details: values }, revalidate);
+    const res = await callRpc<{ missing: string[]; emailed?: string[] }>("incident_step_save", { p_id: row.id, p_details: values }, revalidate);
     if (!res.ok) {
       setBusy(false);
       toast.error(res.error);
       return;
     }
+    if (res.data.emailed?.length) toast.success(t("pcr.emailed", { to: res.data.emailed.join(", ") }));
     if (close) {
       const c = await callRpc<string>("incident_step_close", { p_id: row.id }, revalidate);
       setBusy(false);

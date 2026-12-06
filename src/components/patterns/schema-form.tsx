@@ -102,7 +102,10 @@ export function SchemaForm(props: SchemaFormProps) {
   );
 }
 
-function SchemaFormInner({ schemaKey, record, options = {}, afterSavePath, cancelHref, readOnly, extra, revalidate, onSaved, children, submitLabel, startInEdit }: SchemaFormProps) {
+/** Shared, so a form given no options keeps the same object between renders (no reset on each key). */
+const NO_OPTIONS: LoadedOptions = {};
+
+function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePath, cancelHref, readOnly, extra, revalidate, onSaved, children, submitLabel, startInEdit }: SchemaFormProps) {
   const router = useRouter();
   const dialog = React.useContext(RouteDialogContext);
   const schema = getSchema(schemaKey);
@@ -168,8 +171,9 @@ function SchemaFormInner({ schemaKey, record, options = {}, afterSavePath, cance
   const formId = React.useId();
   // Fresh data from the server (after a save or another person's change): the form starts from it next time.
   React.useEffect(() => {
-    if (!editing) form.reset(defaults);
-  }, [defaults, editing, form]);
+    // Only a saved record, shown read-only: a new record being typed is never reset.
+    if (!editing && record?.id) form.reset(defaults);
+  }, [defaults, editing, form, record?.id]);
 
   // Documents picked on a new record wait here and upload once the record has an id.
   const staged = React.useRef(new Map<string, StagedFiles>());
@@ -363,6 +367,15 @@ function FieldRenderer({ field: f, form, ctx, disabled, recordId, schema, prefix
       );
     }
     case "textarea":
+      if (f.linesAddLabel) {
+        return wrap(
+          <Controller
+            control={form.control}
+            name={name}
+            render={({ field }) => <LinesEditor id={id} value={(field.value as string) ?? ""} onChange={field.onChange} disabled={isDisabled} addLabel={tl(f.linesAddLabel)} placeholder={f.placeholder ? tl(f.placeholder) : undefined} />}
+          />,
+        );
+      }
       return wrap(<Textarea id={id} rows={3} disabled={isDisabled} aria-invalid={!!error} placeholder={f.placeholder ? tl(f.placeholder) : undefined} {...form.register(name)} />);
     case "number":
       return wrap(
@@ -783,4 +796,51 @@ function defaultRow(f: Extract<Field, { control: "rows" }>) {
 
 function getPath(obj: unknown, path: string): unknown {
   return path.split(".").reduce<unknown>((acc, k) => (acc && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined), obj);
+}
+
+/** A list of lines, one box each, with Add and Remove; the value is the lines joined by new lines. */
+function LinesEditor({ id, value, onChange, disabled, addLabel, placeholder }: { id: string; value: string; onChange: (v: string) => void; disabled: boolean; addLabel: string; placeholder?: string }) {
+  // Kept as typed (empty boxes too) while editing; saved without empty lines.
+  const [lines, setLines] = React.useState<string[]>(() => {
+    const l = value.split("\n").map((x) => x.trim()).filter(Boolean);
+    return l.length ? l : [""];
+  });
+  const set = (next: string[]) => {
+    setLines(next);
+    onChange(next.map((x) => x.trim()).filter(Boolean).join("\n"));
+  };
+  return (
+    <div className="space-y-2">
+      {lines.map((line, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <span className="w-6 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{i + 1}.</span>
+          <Input
+            id={i === 0 ? id : `${id}-${i}`}
+            className="h-10"
+            value={line}
+            disabled={disabled}
+            placeholder={placeholder}
+            onChange={(e) => set(lines.map((x, j) => (j === i ? e.target.value : x)))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                set([...lines.slice(0, i + 1), "", ...lines.slice(i + 1)]);
+                requestAnimationFrame(() => document.getElementById(`${id}-${i + 1}`)?.focus());
+              }
+            }}
+          />
+          {!disabled && lines.length > 1 ? (
+            <Button type="button" variant="ghost" size="sm" className="text-danger" onClick={() => set(lines.filter((_, j) => j !== i))} aria-label={`${t("common.remove_row")} ${i + 1}`}>
+              <Trash2 />
+            </Button>
+          ) : null}
+        </div>
+      ))}
+      {!disabled ? (
+        <Button type="button" variant="outline" size="sm" onClick={() => set([...lines, ""])}>
+          <Plus /> {addLabel}
+        </Button>
+      ) : null}
+    </div>
+  );
 }

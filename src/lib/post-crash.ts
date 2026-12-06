@@ -1,8 +1,8 @@
 /**
- * Post-crash response: the five steps (I to V), done one by one, with the questions and documents of
+ * Post-crash response: the four steps (I to IV), done one by one, with the questions and documents of
  * each. Mirrors public.incident_step_missing, which checks a step before it is closed.
  */
-export type PcrStepKey = "escalation" | "mobilization" | "investigation" | "vehicle_recovery" | "insurance_recovery";
+export type PcrStepKey = "escalation" | "vehicle_recovery" | "investigation" | "insurance_recovery";
 
 export type PcrField = {
   key: string;
@@ -47,27 +47,26 @@ export const PCR_STEPS: PcrStep[] = [
       { key: "insurance_company", label: "pcr.f.insurance_company", type: "text", when: { key: "insurance_reported" } },
       ...person("insurance", "insurance_reported"),
       { key: "insurance_claim_no", label: "pcr.f.claim_no", type: "text", when: { key: "insurance_reported" } },
+      // Emailed the incident when the escalation is saved (each address once).
+      { key: "hse_email", label: "pcr.f.hse_email", type: "email", group: "pcr.g.emails" },
+      { key: "insurance_email", label: "pcr.f.insurance_email", type: "email", when: { key: "insurance_reported" } },
     ],
     docs: [],
   },
   {
-    key: "mobilization",
+    key: "vehicle_recovery",
     numeral: "II",
-    title: "pcr.mobilization",
-    hint: "pcr.mobilization_hint",
+    title: "pcr.vehicle_recovery",
+    hint: "pcr.vehicle_recovery_hint",
     fields: [
-      { key: "team_name", label: "pcr.f.team_name", type: "text", group: "pcr.g.team" },
-      { key: "team_title", label: "pcr.f.title", type: "text" },
-      { key: "team_phone", label: "pcr.f.phone", type: "tel" },
-      { key: "equipment", label: "pcr.f.equipment", type: "text" },
+      { key: "company", label: "pcr.f.company", type: "text" },
+      { key: "contact_name", label: "pcr.f.contact_person", type: "text" },
+      { key: "phone", label: "pcr.f.phone", type: "tel" },
+      { key: "email", label: "pcr.f.email", type: "email" },
       { key: "from_place", label: "pcr.f.from", type: "text" },
       { key: "to_place", label: "pcr.f.to", type: "text" },
-      { key: "facility", label: "pcr.f.facility", type: "text", group: "pcr.g.medical" },
-      { key: "doctor_name", label: "pcr.f.doctor_name", type: "text" },
-      { key: "doctor_phone", label: "pcr.f.doctor_phone", type: "tel" },
-      { key: "doctor_email", label: "pcr.f.email", type: "email" },
     ],
-    docs: [{ label: "Mobilization report" }],
+    docs: [],
   },
   {
     key: "investigation",
@@ -104,23 +103,8 @@ export const PCR_STEPS: PcrStep[] = [
     ],
   },
   {
-    key: "vehicle_recovery",
-    numeral: "IV",
-    title: "pcr.vehicle_recovery",
-    hint: "pcr.vehicle_recovery_hint",
-    fields: [
-      { key: "company", label: "pcr.f.company", type: "text" },
-      { key: "contact_name", label: "pcr.f.contact_person", type: "text" },
-      { key: "phone", label: "pcr.f.phone", type: "tel" },
-      { key: "email", label: "pcr.f.email", type: "email" },
-      { key: "from_place", label: "pcr.f.from", type: "text" },
-      { key: "to_place", label: "pcr.f.to", type: "text" },
-    ],
-    docs: [],
-  },
-  {
     key: "insurance_recovery",
-    numeral: "V",
+    numeral: "IV",
     title: "pcr.insurance_recovery",
     hint: "pcr.insurance_recovery_hint",
     fields: [

@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_SHIFTS, shiftName, type CompanyShift, type MealAllowanceMode } from "@/lib/shifts";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { CalendarPlus, Pencil, Trash2 } from "lucide-react";
@@ -8,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
 import { DayDialog, type DayValues } from "./day-dialog";
 import { deleteTimesheetDay } from "@/app/(app)/expenses/timesheet/actions";
-import type { Shift } from "@/lib/timesheet-hours";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/patterns/data-table";
 import { StatusChip } from "@/components/patterns/status-chip";
@@ -108,7 +108,7 @@ const hours = (v: number) => (v ? `${formatNumber(v, 2)} h` : "—");
  */
 export type MonthSignature = { name?: string | null; image?: string | null; signed_at?: string | null } | null;
 
-export function DaysTable({ rows, employeeId, month, editable, signature }: { rows: DayRow[]; employeeId: string; month: string; editable: boolean; signature?: MonthSignature }) {
+export function DaysTable({ rows, employeeId, month, editable, signature, shifts = DEFAULT_SHIFTS, mealAllowance = "typed" }: { rows: DayRow[]; employeeId: string; month: string; editable: boolean; signature?: MonthSignature; shifts?: CompanyShift[]; mealAllowance?: MealAllowanceMode }) {
   const can = useCan();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
@@ -127,7 +127,7 @@ export function DaysTable({ rows, employeeId, month, editable, signature }: { ro
     const iso = d.toISOString().slice(0, 10);
     nextDate = iso.startsWith(month) ? iso : lastRow.work_date;
   }
-  const lastShift = ((lastRow?.shift as Shift | undefined) ?? "day") as Shift;
+  const lastShift = shifts.some((s) => s.code === lastRow?.shift) ? (lastRow!.shift as string) : (shifts[0]?.code ?? "day");
 
   const remove = React.useCallback(
     async (id: string) => {
@@ -146,7 +146,7 @@ export function DaysTable({ rows, employeeId, month, editable, signature }: { ro
       { id: "work_date", header: t("expenses.timesheet.work_date"), accessorKey: "work_date", cell: ({ row }) => formatDate(row.original.work_date) },
       { id: "weekday", header: t("expenses.timesheet.day"), accessorFn: (r) => new Date(`${r.work_date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" }) },
       { id: "day_type", header: t("expenses.timesheet.day_type"), accessorFn: (r) => t(`expenses.timesheet.day_type.${r.day_type}`) },
-      { id: "shift", header: t("expenses.timesheet.shift"), accessorFn: (r) => (r.total ? t(`expenses.timesheet.shift.${r.shift}`) : "—") },
+      { id: "shift", header: t("expenses.timesheet.shift"), accessorFn: (r) => (r.total ? shiftName(r.shift, shifts) : "—") },
       { id: "time_in", header: t("expenses.timesheet.time_in"), accessorKey: "time_in" },
       { id: "time_out", header: t("expenses.timesheet.time_out"), accessorKey: "time_out" },
       { id: "total", header: t("expenses.timesheet.total_hours"), accessorKey: "total", cell: ({ row }) => <span className="tabular-nums">{hours(row.original.total)}</span> },
@@ -211,7 +211,7 @@ export function DaysTable({ rows, employeeId, month, editable, signature }: { ro
       });
     }
     return cols;
-  }, [mayEdit, remove, signature]);
+  }, [mayEdit, remove, signature, shifts]);
 
   return (
     <section className="space-y-3">
@@ -242,7 +242,7 @@ export function DaysTable({ rows, employeeId, month, editable, signature }: { ro
         exportTitle={t("expenses.timesheet.title")}
         emptyTitle={t("timesheet.no_days")}
       />
-      {mayAdd || mayEdit ? <DayDialog key={formKey} open={open} onOpenChange={setOpen} employeeId={employeeId} month={month} day={editing} nextDate={nextDate} lastShift={lastShift} /> : null}
+      {mayAdd || mayEdit ? <DayDialog key={formKey} open={open} onOpenChange={setOpen} employeeId={employeeId} month={month} day={editing} nextDate={nextDate} lastShift={lastShift} shifts={shifts} mealAllowance={mealAllowance} /> : null}
     </section>
   );
 }

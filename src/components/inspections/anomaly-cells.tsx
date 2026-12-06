@@ -71,3 +71,23 @@ export function actionsText(value: unknown, which: "required" | "taken") {
     .map((a) => (which === "required" ? a.action_required || a.description || "" : `${a.action_taken || a.action_required || ""}${a.date_closed ? ` (${formatDate(a.date_closed)})` : ""}`))
     .join("; ");
 }
+
+/**
+ * A list shown one item per box (the Action taken style, in neutral colours): each line of the
+ * text, or each item of a list. A leading "1. " is dropped (the boxes number nothing).
+ */
+export function ItemsCell({ value }: { value: unknown }) {
+  const items = (Array.isArray(value) ? value.map((x) => String(x ?? "")) : String(value ?? "").split("\n"))
+    .map((x) => x.replace(/^\s*\d+\.\s+/, "").trim())
+    .filter(Boolean);
+  if (items.length === 0) return <span className="text-muted-foreground">—</span>;
+  return (
+    <ul className="max-w-[320px] space-y-1.5">
+      {items.map((x, i) => (
+        <li key={i} className="rounded-md bg-muted/70 px-2 py-1.5 text-sm whitespace-normal">
+          {x}
+        </li>
+      ))}
+    </ul>
+  );
+}

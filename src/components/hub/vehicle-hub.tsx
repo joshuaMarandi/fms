@@ -119,7 +119,8 @@ export function VehicleHub({ vehicles, kinds, currentYear, currentMonth, columns
     setPicked(v);
     if (kinds.length === 1) {
       const only = kinds[0]!;
-      if (!only.monthly && !only.yearly) return go(`${only.path}?vehicle=${v.id}`);
+      // Weekly: straight to the vehicle's current month (the weeks are chosen on that page).
+      if ((!only.monthly && !only.yearly) || only.weekly) return go(`${only.path}?vehicle=${v.id}`);
       setKind(only);
     } else {
       setKind(null);
@@ -128,7 +129,7 @@ export function VehicleHub({ vehicles, kinds, currentYear, currentMonth, columns
 
   function chooseKind(k: HubKind) {
     if (!picked) return;
-    if (!k.monthly && !k.yearly) return go(`${k.path}?vehicle=${picked.id}`);
+    if ((!k.monthly && !k.yearly) || k.weekly) return go(`${k.path}?vehicle=${picked.id}`);
     setKind(k);
   }
 

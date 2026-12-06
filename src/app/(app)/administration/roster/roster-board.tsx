@@ -15,33 +15,45 @@ import { DateRangeFilter, type DateValue } from "@/components/patterns/date-rang
 import { startNavigationProgress } from "@/components/shell/navigation-progress";
 import type { PeriodKey } from "@/components/hub/periods";
 import { useSession } from "@/components/permissions/provider";
-import { deleteRecord, saveRecord } from "@/lib/data/records";
+import { callRpc, deleteRecord, saveRecord } from "@/lib/data/records";
 import { exportExcel } from "@/lib/export";
 import { cn, formatDate } from "@/lib/utils";
-import { addDays, cycleShift, daysBetween, PATTERN, type RosterException, type RosterMember, type RosterSettings, type Shift } from "./cycle";
+import { addDays, cycleShift, daysBetween, type RosterException, type RosterMember, type RosterSettings, type Shift } from "./cycle";
+import { SHIFT_COLOURS, shiftName, type CompanyShift } from "@/lib/shifts";
 import { t } from "@/i18n";
 
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const SHIFT_STYLE: Record<Shift, string> = {
-  day: "bg-[#fdf1d8] text-[#7a4c05]",
-  noon: "bg-[#fde3d4] text-[#8a3b12]",
-  night: "bg-[#dfe7f7] text-[#24407a]",
+// The fixed day kinds (not shifts): their colours.
+const FIXED_STYLE: Record<string, string> = {
   off: "bg-[#e2f1e3] text-[#24613a]",
   leave: "bg-[#e9e4f4] text-[#4b3680]",
   sick: "bg-[#f9e1de] text-[#8a1c12]",
   standby: "bg-[#e8e7e1] text-[#3f4a46]",
 };
 // Cell colours of the Excel sheet (whole cell filled).
-const SHIFT_CELL: Record<Shift, string> = {
-  day: "bg-[#fff2cc] text-[#3b3000]",
-  noon: "bg-[#fce4d6] text-[#5a2a0c]",
-  night: "bg-[#d9e1f2] text-[#1f3864]",
+const FIXED_CELL: Record<string, string> = {
   off: "bg-[#e2efda] text-[#274e13]",
   leave: "bg-[#e4dfec] text-[#3f2f68]",
   sick: "bg-[#f8d7da] text-[#7a1a12]",
   standby: "bg-[#ededed] text-[#3a3a3a]",
 };
-const CHOICES: Shift[] = ["day", "noon", "night", "off", "leave", "sick", "standby"];
+
+/** The company's shifts as the roster shows them: names, colours, and what can be picked for a day. */
+type ShiftLook = { name: (code: string) => string; cell: (code: string) => string; style: (code: string) => string; choices: string[]; codes: string[]; pattern: string[] };
+const ShiftLookContext = React.createContext<ShiftLook | null>(null);
+function makeLook(shifts: CompanyShift[], pattern: string[]): ShiftLook {
+  const codes = shifts.map((x) => x.code);
+  const colour = (code: string) => SHIFT_COLOURS[Math.max(0, codes.indexOf(code)) % SHIFT_COLOURS.length]!;
+  return {
+    name: (code) => (code in FIXED_CELL ? t(`roster.shift.${code}`) : shiftName(code, shifts)),
+    cell: (code) => FIXED_CELL[code] ?? colour(code),
+    style: (code) => FIXED_STYLE[code] ?? colour(code),
+    choices: [...codes, "off", "leave", "sick", "standby"],
+    codes,
+    pattern,
+  };
+}
+const useLook = () => React.useContext(ShiftLookContext)!;
 const PATHS = ["/administration/roster"];
 
 type DriverOption = { value: string; label: string; employment: string | null };
@@ -62,7 +74,10 @@ export function RosterBoard({
   filter,
   today,
   canEdit,
+  shifts,
 }: {
+  /** The company's shifts, in order (Settings, Company, Shifts). */
+  shifts: CompanyShift[];
   settings: RosterSettings;
   members: RosterMember[];
   exceptions: RosterException[];
@@ -75,7 +90,8 @@ export function RosterBoard({
 }) {
   const router = useRouter();
   const session = useSession();
-  const len = settings.block_days * 4;
+  const look = React.useMemo(() => makeLook(shifts, settings.pattern), [shifts, settings.pattern]);
+  const len = settings.block_days * settings.pattern.length;
   const days = React.useMemo(() => Array.from({ length: daysBetween(start, end) + 1 }, (_, i) => addDays(start, i)), [start, end]);
   const exceptionOf = React.useMemo(() => new Map(exceptions.map((e) => [`${e.member_id}:${e.roster_date}`, e])), [exceptions]);
   const [membersOpen, setMembersOpen] = React.useState(false);
@@ -113,36 +129,30 @@ export function RosterBoard({
   const ordered = teams.flatMap(([, list]) => list);
 
   const counts = (date: string) => {
-    const c: Record<string, number> = { day: 0, noon: 0, night: 0, off: 0, away: 0 };
+    const c: Record<string, number> = Object.fromEntries([...look.codes, "off", "away"].map((k) => [k, 0]));
     for (const m of members) {
       const s = shiftOf(m, date).shift;
-      if (s === "day" || s === "noon" || s === "night" || s === "off") c[s] = (c[s] ?? 0) + 1;
+      if (s in c && s !== "away") c[s] = (c[s] ?? 0) + 1;
       else c.away = (c.away ?? 0) + 1;
     }
     return c;
   };
 
   async function setShift(m: RosterMember, date: string, shift: Shift | null) {
-    const ex = exceptionOf.get(`${m.id}:${date}`);
-    const res =
-      shift === null || shift === cycleShift(m, date, settings)
-        ? ex
-          ? await deleteRecord("fleet_rosters", ex.id, PATHS)
-          : { ok: true as const, data: null }
-        : await saveRecord({ table: "fleet_rosters", id: ex?.id ?? null, values: { member_id: m.id, driver_id: m.driver_id, roster_date: date, shift }, revalidate: PATHS });
+    // Back to the rotation (or the same as it): the day's change is removed; otherwise it is kept.
+    const back = shift === null || shift === cycleShift(m, date, settings);
+    const res = back && !exceptionOf.get(`${m.id}:${date}`) ? { ok: true as const, data: null } : await callRpc<string | null>("roster_set_shift", { p_member: m.id, p_date: date, p_shift: back ? null : shift }, PATHS);
     if (!res.ok) toast.error(res.error);
     else router.refresh();
   }
 
   const dayLabel = (d: string) => `D${cycleDay(d)} ${WEEKDAY[new Date(`${d}T00:00:00Z`).getUTCDay()]}`;
   const driverCount = members.filter((m) => m.role === "driver").length;
-  const perShift = days.length ? counts(days[0]!).day : 0;
+  const perShift = days.length && look.codes[0] ? (counts(days[0]!)[look.codes[0]] ?? 0) : 0;
   const title = t("roster.sheet_title", { drivers: driverCount, days: len, per: perShift, off: settings.block_days });
-  const subtitle = t("roster.sheet_subtitle", {
-    day: `${settings.day_from}–${settings.day_to}`,
-    noon: `${settings.noon_from}–${settings.noon_to}`,
-    night: `${settings.night_from}–${settings.night_to}`,
-    block: settings.block_days,
+  const subtitle = t("roster.sheet_subtitle_shifts", {
+    shifts: shifts.map((x) => `${x.name} (${String(x.time_from).slice(0, 5)}–${String(x.time_to).slice(0, 5)})`).join(" | "),
+    cycle: settings.pattern.map((code) => `${settings.block_days} ${t("roster.days")} ${look.name(code)}`).join(" → "),
   });
 
   async function exportSheet() {
@@ -154,16 +164,18 @@ export function RosterBoard({
     ];
     const rows: Record<string, unknown>[] = ordered.map((m) => {
       const r: Record<string, unknown> = { team: m.team, employment_id: m.employment_id ?? "", name: m.person_name };
-      for (const d of days) r[d] = t(`roster.shift.${shiftOf(m, d).shift}`);
+      for (const d of days) r[d] = look.name(shiftOf(m, d).shift);
       return r;
     });
-    for (const key of ["day", "noon", "night", "off"] as const) {
-      const r: Record<string, unknown> = { team: "", employment_id: "", name: t(`roster.total.${key}`) };
+    for (const key of [...look.codes, "off"]) {
+      const r: Record<string, unknown> = { team: "", employment_id: "", name: totalLabel(key) };
       for (const d of days) r[d] = counts(d)[key];
       rows.push(r);
     }
     await exportExcel(cols, rows, `fleet-roster-${start}`, `${title} · ${formatDate(start)} – ${formatDate(end)}`, { brand: session.brand, printedBy: session.fullName });
   }
+
+  const totalLabel = (key: string) => (key === "off" ? t("roster.total.off") : t("roster.total_on", { shift: look.name(key) }));
 
   // The date filter lives in the address, like every other page.
   const dateValue: DateValue = filter.period ? { kind: "period", period: filter.period } : filter.from || filter.to ? { kind: "range", from: filter.from ?? "", to: filter.to ?? "" } : { kind: "all" };
@@ -179,6 +191,7 @@ export function RosterBoard({
   };
 
   return (
+    <ShiftLookContext.Provider value={look}>
     <div className="space-y-4">
       {/* Filters and actions, like every other table */}
       <div className="page-card flex flex-wrap items-center gap-2 p-3">
@@ -267,11 +280,11 @@ export function RosterBoard({
                     const { shift, changed } = shiftOf(m, d);
                     const cell = (
                       <span className={cn("relative flex h-6 items-center justify-center", changed && "font-bold underline decoration-[#d98b1f] decoration-2 underline-offset-2")}>
-                        {t(`roster.shift.${shift}`)}
+                        {look.name(shift)}
                       </span>
                     );
                     return (
-                      <td key={d} className={cn("border border-[#c9d2e3] p-0 text-center", SHIFT_CELL[shift], weekStart.has(d) && "border-l-2 border-l-[#8ea2c8]")}>
+                      <td key={d} className={cn("border border-[#c9d2e3] p-0 text-center", look.cell(shift), weekStart.has(d) && "border-l-2 border-l-[#8ea2c8]")}>
                         {canEdit ? (
                           <DayPicker current={shift} cycle={cycleShift(m, d, settings)} changed={!!changed} onPick={(s) => setShift(m, d, s)} label={`${m.person_name}, ${formatDate(d)}`}>
                             {cell}
@@ -290,13 +303,13 @@ export function RosterBoard({
               </tr>
             </tbody>
             <tfoot>
-              {(["day", "noon", "night", "off"] as const).map((key) => (
+              {[...look.codes, "off"].map((key) => (
                 <tr key={key}>
-                  <td colSpan={3} className={cn("sticky left-0 z-10 border border-[#c9d2e3] px-2 py-1 font-bold", SHIFT_CELL[key])}>
-                    {t(`roster.total.${key}`)}
+                  <td colSpan={3} className={cn("sticky left-0 z-10 border border-[#c9d2e3] px-2 py-1 font-bold", look.cell(key))}>
+                    {totalLabel(key)}
                   </td>
                   {days.map((d) => (
-                    <td key={d} className={cn("border border-[#c9d2e3] px-1 py-1 text-center font-semibold tabular-nums", SHIFT_CELL[key], weekStart.has(d) && "border-l-2 border-l-[#8ea2c8]")}>
+                    <td key={d} className={cn("border border-[#c9d2e3] px-1 py-1 text-center font-semibold tabular-nums", look.cell(key), weekStart.has(d) && "border-l-2 border-l-[#8ea2c8]")}>
                       {counts(d)[key]}
                     </td>
                   ))}
@@ -311,22 +324,24 @@ export function RosterBoard({
       {canEdit ? <MembersDialog open={membersOpen} onOpenChange={setMembersOpen} members={members} drivers={drivers} /> : null}
       {canEdit ? <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} /> : null}
     </div>
+    </ShiftLookContext.Provider>
   );
 }
 
 function DayPicker({ current, cycle, changed, onPick, label, children }: { current: Shift; cycle: Shift; changed: boolean; onPick: (s: Shift | null) => void; label: string; children: React.ReactNode }) {
+  const look = useLook();
   const [open, setOpen] = React.useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" className="block w-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" aria-label={`${label}: ${t(`roster.shift.${current}`)}`}>
+        <button type="button" className="block w-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" aria-label={`${label}: ${look.name(current)}`}>
           {children}
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-52 p-2" align="center">
         <p className="px-1 pb-2 text-xs text-muted-foreground">{label}</p>
         <div className="grid grid-cols-2 gap-1">
-          {CHOICES.map((s) => (
+          {look.choices.map((s) => (
             <button
               key={s}
               type="button"
@@ -334,9 +349,9 @@ function DayPicker({ current, cycle, changed, onPick, label, children }: { curre
                 setOpen(false);
                 onPick(s);
               }}
-              className={cn("h-8 rounded text-xs font-semibold", SHIFT_STYLE[s], s === current && "ring-2 ring-[#0f3d34]")}
+              className={cn("h-8 rounded text-xs font-semibold", look.style(s), s === current && "ring-2 ring-[#0f3d34]")}
             >
-              {t(`roster.shift.${s}`)}
+              {look.name(s)}
             </button>
           ))}
         </div>
@@ -351,7 +366,7 @@ function DayPicker({ current, cycle, changed, onPick, label, children }: { curre
               onPick(null);
             }}
           >
-            {t("roster.back_to_cycle", { shift: t(`roster.shift.${cycle}`) })}
+            {t("roster.back_to_cycle", { shift: look.name(cycle) })}
           </Button>
         ) : null}
       </PopoverContent>
@@ -360,6 +375,7 @@ function DayPicker({ current, cycle, changed, onPick, label, children }: { curre
 }
 
 function MembersDialog({ open, onOpenChange, members, drivers }: { open: boolean; onOpenChange: (o: boolean) => void; members: RosterMember[]; drivers: DriverOption[] }) {
+  const look = useLook();
   const router = useRouter();
   const teams = [...new Set(members.map((m) => m.team))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const empty = { team: teams[0] ?? "Team 1", driver_id: "", person_name: "", employment_id: "", role: "driver" as RosterMember["role"], start_phase: "0" };
@@ -461,9 +477,9 @@ function MembersDialog({ open, onOpenChange, members, drivers }: { open: boolean
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {PATTERN.map((p, i) => (
+                {look.pattern.map((p, i) => (
                   <SelectItem key={p} value={String(i)}>
-                    {t("roster.starts_on", { shift: t(`roster.shift.${p}`) })}
+                    {t("roster.starts_on", { shift: look.name(p) })}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -517,9 +533,9 @@ function MembersDialog({ open, onOpenChange, members, drivers }: { open: boolean
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {PATTERN.map((p, i) => (
+                          {look.pattern.map((p, i) => (
                             <SelectItem key={p} value={String(i)}>
-                              {t(`roster.shift.${p}`)}
+                              {look.name(p)}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -559,8 +575,8 @@ function SettingsDialog({ open, onOpenChange, settings }: { open: boolean; onOpe
 
   async function save() {
     setBusy(true);
-    const { id, ...values } = v;
-    const res = await saveRecord({ table: "roster_settings", id, values, revalidate: PATHS });
+    const values = { cycle_start: v.cycle_start, block_days: v.block_days };
+    const res = await saveRecord({ table: "roster_settings", id: v.id, values, revalidate: PATHS });
     setBusy(false);
     if (!res.ok) toast.error(res.error);
     else {
@@ -580,13 +596,8 @@ function SettingsDialog({ open, onOpenChange, settings }: { open: boolean; onOpe
         <div className="grid gap-3 sm:grid-cols-2">
           {field("cycle_start", t("roster.cycle_start"), "date")}
           {field("block_days", t("roster.block_days"), "number")}
-          {field("day_from", t("roster.day_from"), "time")}
-          {field("day_to", t("roster.day_to"), "time")}
-          {field("noon_from", t("roster.noon_from"), "time")}
-          {field("noon_to", t("roster.noon_to"), "time")}
-          {field("night_from", t("roster.night_from"), "time")}
-          {field("night_to", t("roster.night_to"), "time")}
         </div>
+        <p className="text-xs text-muted-foreground">{t("roster.shifts_in_settings")}</p>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             {t("common.cancel")}

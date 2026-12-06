@@ -657,7 +657,7 @@ export const toolboxPlans: ModuleDef = {
             description: "toolbox.topics_hint",
             fields: [
               { name: "title", label: "toolbox.topic", control: "text", required: true },
-              { name: "subtopics_text", label: "toolbox.subtopics", control: "textarea", description: "toolbox.subtopics_hint" },
+              { name: "subtopics_text", label: "toolbox.subtopics", control: "textarea", linesAddLabel: "toolbox.add_subtopic", description: "toolbox.subtopics_hint" },
             ],
             defaultRow: () => ({ title: "", subtopics_text: "" }),
           },
@@ -678,7 +678,7 @@ export const toolboxPlans: ModuleDef = {
       { key: "month", header: "expenses.trainings.month", type: "label", options: MONTH_OPTIONS },
       { key: "date_from", header: "expenses.trainings.date_from", type: "date" },
       { key: "date_to", header: "expenses.trainings.date_to", type: "date" },
-      { key: "topics", header: "expenses.trainings.topics", type: "multiline" },
+      { key: "topics", header: "expenses.trainings.topics", type: "items" },
       { key: "coverage", header: "toolbox.coverage_column", sortable: false },
     ],
   },

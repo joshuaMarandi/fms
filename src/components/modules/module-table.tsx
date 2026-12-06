@@ -13,7 +13,7 @@ import { deleteRecord } from "@/lib/data/records";
 import { getModule, moduleFileField } from "@/modules/registry";
 import type { ColumnSpec } from "@/modules/types";
 import { draftEditable } from "@/lib/forms/schema";
-import { ActionRequiredCell, ActionTakenCell, actionsText } from "@/components/inspections/anomaly-cells";
+import { ActionRequiredCell, ActionTakenCell, ItemsCell, actionsText } from "@/components/inspections/anomaly-cells";
 import { CloseAnomalyDialog, type OpenAnomaly } from "@/components/inspections/close-anomaly-dialog";
 import { formatDate, formatNumber, formatTzs } from "@/lib/utils";
 import { hasKey, t } from "@/i18n";
@@ -51,6 +51,8 @@ export function renderCell(spec: ColumnSpec, value: unknown): React.ReactNode {
       return value === "N/A" ? <span className="text-muted-foreground">{t("common.not_applicable")}</span> : <ReminderChip date={value as string} />;
     case "reminder_date":
       return value === "N/A" ? <span className="text-muted-foreground">{t("common.not_applicable")}</span> : <ReminderChip date={value as string} showDate />;
+    case "items":
+      return <ItemsCell value={value} />;
     case "action_required":
       return <ActionRequiredCell value={value} />;
     case "action_taken":

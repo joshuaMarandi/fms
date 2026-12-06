@@ -1,6 +1,14 @@
-/** The rotating block roster: Day -> Noon -> Night -> OFF, each for a block of days (7 by default). */
+/**
+ * The rotating block roster: the company's shifts in order, then OFF, each for a block of days (7 by
+ * default). With Day, Noon and Night: Day -> Noon -> Night -> OFF.
+ */
 export const PATTERN = ["day", "noon", "night", "off"] as const;
-export type Shift = (typeof PATTERN)[number] | "leave" | "sick" | "standby";
+/** A shift code of the company, or OFF, standby, leave or sick. */
+export type Shift = string;
+export const NOT_WORKING = ["off", "leave", "sick", "standby"] as const;
+
+/** The rotation for the company's shifts (codes in order), ending with OFF. */
+export const patternOf = (codes: string[]) => [...codes, "off"];
 
 export type RosterSettings = {
   id: string | null;
@@ -12,6 +20,8 @@ export type RosterSettings = {
   noon_to: string;
   night_from: string;
   night_to: string;
+  /** The rotation: the company's shift codes in order, then "off". */
+  pattern: string[];
 };
 
 export type RosterMember = {
@@ -34,15 +44,17 @@ export const addDays = (iso: string, n: number) => fromDay(toDay(iso) + n * DAY)
 export const daysBetween = (a: string, b: string) => Math.round((toDay(b) - toDay(a)) / DAY);
 
 /** The shift the cycle gives this person on this date. */
-export function cycleShift(member: Pick<RosterMember, "start_phase">, date: string, s: Pick<RosterSettings, "cycle_start" | "block_days">): (typeof PATTERN)[number] {
+export function cycleShift(member: Pick<RosterMember, "start_phase">, date: string, s: Pick<RosterSettings, "cycle_start" | "block_days"> & { pattern?: string[] }): string {
+  const pattern = s.pattern?.length ? s.pattern : [...PATTERN];
+  const n = pattern.length;
   const block = Math.floor(daysBetween(s.cycle_start, date) / s.block_days);
-  const i = (((member.start_phase + block) % 4) + 4) % 4;
-  return PATTERN[i]!;
+  const i = (((member.start_phase + block) % n) + n) % n;
+  return pattern[i]!;
 }
 
-/** First day of the cycle that contains `date` (cycles are 4 blocks long). */
-export function cycleStartFor(date: string, s: Pick<RosterSettings, "cycle_start" | "block_days">) {
-  const len = s.block_days * 4;
+/** First day of the cycle that contains `date` (a cycle is one block per shift, plus OFF). */
+export function cycleStartFor(date: string, s: Pick<RosterSettings, "cycle_start" | "block_days"> & { pattern?: string[] }) {
+  const len = s.block_days * (s.pattern?.length || 4);
   const k = Math.floor(daysBetween(s.cycle_start, date) / len);
   return addDays(s.cycle_start, k * len);
 }

@@ -165,7 +165,7 @@ export default async function VehiclePage({ params, searchParams }: PageProps<"/
             <span className="font-medium">{t("fleet.insurance_end")}</span>
             <ReminderChip date={((insurance as Record<string, unknown> | null)?.end_date as string) ?? null} />
           </div>
-          <SchemaForm schemaKey="fleet.insurance" record={insurance as Record<string, unknown> | null} extra={extra} revalidate={paths} readOnly={!session.can("fleet.insurance", "edit")} fileFallback={{ policy: docWith("fleet.doc.insurance_policy") }} />
+          <SchemaForm schemaKey="fleet.insurance" record={insurance as Record<string, unknown> | null} extra={extra} revalidate={paths} readOnly={insurance ? !session.can("fleet.insurance", "edit") : !session.can("fleet.insurance", "create")} fileFallback={{ policy: docWith("fleet.doc.insurance_policy") }} />
         </TabsContent>
 
         <TabsContent value="maintenance" className="space-y-4">

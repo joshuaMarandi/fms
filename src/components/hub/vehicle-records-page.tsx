@@ -141,7 +141,10 @@ export async function VehicleRecordsPage({
   hubHref,
   hubLabel,
   landOnMonth = false,
+  weeks = false,
 }: {
+  /** Weekly records: W1 to W4 buttons after the vehicle filter. */
+  weeks?: boolean;
   /** With no dates in the address, show the current month (months first in the filter). */
   landOnMonth?: boolean;
   moduleKey: string;
@@ -278,6 +281,7 @@ export async function VehicleRecordsPage({
         currentYear={cy}
         currentMonth={cm}
         landOnMonth={landOnMonth}
+        weeks={weeks}
       />
       {tiles ? <HubSummary tiles={tiles} /> : null}
       {error ? <p className="rounded-lg bg-danger-bg p-3 text-sm text-danger">{error.message}</p> : null}

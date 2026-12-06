@@ -3,6 +3,14 @@ import { VEHICLE_TYPE_OPTIONS } from "@/lib/vehicle-types";
 import { formatDate, formatNumber } from "@/lib/utils";
 import { t } from "@/i18n";
 
+/** A year after a date (less `days`), formatted; null when there is no date. */
+export function oneYear(date: unknown, days: number): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(date ?? ""));
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]) + 1, Number(m[2]) - 1, Number(m[3]) + days));
+  return formatDate(d.toISOString().slice(0, 10));
+}
+
 /** A date some months after another (yyyy-mm-dd). */
 function addMonths(date: unknown, months: unknown): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(date ?? ""));
@@ -83,7 +91,7 @@ export const internalInspectionSchema: FormSchema = {
       fields: [
         { name: "kind", label: "common.record", control: "hidden" },
         { name: "inspection_date", label: "fleet.internal_inspection_date", control: "date" },
-        { name: "renewal_date", label: "fleet.internal_renewal_date", control: "date", description: "Reminder" },
+        { name: "renewal_date", label: "fleet.internal_renewal_date", control: "auto", format: "text", description: "fleet.renewal_one_year_hint", compute: (v) => oneYear(v.inspection_date, 0) },
         { name: "notes", label: "common.notes", control: "textarea" },
       ],
     },
@@ -99,7 +107,7 @@ export const thirdPartyStatusSchema: FormSchema = {
       fields: [
         { name: "kind", label: "common.record", control: "hidden" },
         { name: "inspection_date", label: "fleet.third_party_last_date", control: "date" },
-        { name: "renewal_date", label: "fleet.third_party_next_date", control: "date", description: "Reminder" },
+        { name: "renewal_date", label: "fleet.third_party_next_date", control: "auto", format: "text", description: "fleet.renewal_one_year_hint", compute: (v) => oneYear(v.inspection_date, 0) },
         { name: "notes", label: "common.notes", control: "textarea" },
       ],
     },
@@ -116,7 +124,8 @@ export const insuranceSchema: FormSchema = {
         { name: "insurer", label: "fleet.insurer", control: "text" },
         { name: "policy_number", label: "fleet.policy_number", control: "text" },
         { name: "start_date", label: "fleet.insurance_start", control: "date", required: true },
-        { name: "end_date", label: "fleet.insurance_end", control: "date", required: true, description: "Reminder" },
+        // Insurance runs one year: the end date is worked out (a year from the start, less a day).
+        { name: "end_date", label: "fleet.insurance_end", control: "auto", format: "text", description: "fleet.one_year_hint", compute: (v) => oneYear(v.start_date, -1) },
         { name: "premium_tzs", label: "fleet.premium", control: "number", min: 0, unit: "TZS" },
         { name: "policy", label: "fleet.doc.insurance_policy", control: "file", bucket: "vehicle-docs", labels: ["fleet.doc.insurance_policy"], multiple: false },
       ],

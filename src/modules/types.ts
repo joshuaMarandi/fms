@@ -2,7 +2,7 @@ import type { FormSchema, Option, OptionSource } from "@/lib/forms/schema";
 import type { LoadedOptions } from "@/lib/data/records";
 import type { ApprovalExtraField } from "@/components/patterns/approval-panel";
 
-export type ColumnType = "text" | "number" | "tzs" | "date" | "datetime" | "time" | "status" | "reminder" | "reminder_date" | "bool" | "tags" | "km" | "litres" | "hours" | "label" | "actions" | "action_required" | "action_taken" | "multiline" | "docs" | "discrepancy";
+export type ColumnType = "text" | "number" | "tzs" | "date" | "datetime" | "time" | "status" | "reminder" | "reminder_date" | "bool" | "tags" | "km" | "litres" | "hours" | "label" | "actions" | "action_required" | "action_taken" | "items" | "multiline" | "docs" | "discrepancy";
 
 export type ColumnSpec = {
   /** Dot path into the row (joins come back nested, for example vehicle.registration) */
@@ -31,6 +31,11 @@ export type ListDef = {
   eq?: Record<string, string | number | boolean>;
   /** Extra values worked out from each row on the server (for example km start from the trips). */
   derive?: (row: Record<string, unknown>) => Record<string, unknown>;
+  /**
+   * One row per person: only the newest record of each value of this field (after derive) is listed,
+   * with records_count; the others are opened from inside the record.
+   */
+  latestPer?: string;
   /** "All details" view: every field of every record in one table. */
   detailColumns?: ColumnSpec[];
   /** Select used by the "All details" view (defaults to select). */

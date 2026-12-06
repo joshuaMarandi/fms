@@ -21,7 +21,6 @@ export type DayInput = {
 };
 
 const DAY_TYPES = new Set(["work", "rest", "leave", "public_holiday", "sick", "absent"]);
-const SHIFTS = new Set(["day", "noon", "night"]);
 const UUID = /^[0-9a-f-]{36}$/i;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -41,7 +40,7 @@ export async function saveTimesheetDay(employeeId: string, month: string, dayId:
   await requirePermission("expenses.timesheet", dayId ? "edit" : "create");
   if (!UUID.test(employeeId) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { ok: false, error: "Choose the employee and the month." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.work_date) || d.work_date < `${month}-01` || d.work_date > lastDay(month)) return { ok: false, error: "Pick a date in this month." };
-  if (!DAY_TYPES.has(d.day_type) || !SHIFTS.has(d.shift)) return { ok: false, error: "Choose the type of day and the shift." };
+  if (!DAY_TYPES.has(d.day_type) || !/^[a-z][a-z0-9_]{0,23}$/.test(d.shift)) return { ok: false, error: "Choose the type of day and the shift." };
   const worked = !["rest", "leave", "sick", "absent"].includes(d.day_type);
   if (worked && (!time(d.time_in) || !time(d.time_out))) return { ok: false, error: "Enter the time in and the time out." };
   const allowance = d.allowance_tzs.trim() === "" ? 0 : Number(d.allowance_tzs);

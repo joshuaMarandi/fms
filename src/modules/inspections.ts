@@ -1,6 +1,7 @@
 import type { ColumnSpec, ModuleDef } from "./types";
 import type { Field } from "@/lib/forms/schema";
 import { formatDate, todayISO } from "@/lib/utils";
+import { oneYear } from "./fleet";
 import { hasKey, t } from "@/i18n";
 
 type Anomaly = { id?: string; description?: string | null; action_required?: string | null; action_taken?: string | null; when_to_act?: string | null; status?: string | null; date_opened?: string | null; date_closed?: string | null; deleted_at?: string | null };
@@ -38,9 +39,9 @@ const actionColumns: ColumnSpec[] = [
 
 const anomalyDetailColumns: ColumnSpec[] = [
   { key: "remark", header: "inspections.remark", type: "label", options: REMARK_OPTIONS },
-  { key: "anomaly_description", header: "inspections.col.description", type: "multiline", sortable: false },
+  { key: "anomaly_description", header: "inspections.col.description", type: "items", sortable: false },
   ...actionColumns,
-  { key: "anomaly_when", header: "inspections.anomaly.when", type: "multiline", sortable: false },
+  { key: "anomaly_when", header: "inspections.anomaly.when", type: "items", sortable: false },
 ];
 
 const anomalyRowFields: Field[] = [
@@ -142,7 +143,7 @@ export const dailyInspections: ModuleDef = {
       { key: "vehicle.registration", header: "inspections.vehicle" },
       { key: "driver.full_name", header: "inspections.driver" },
       { key: "remark", header: "inspections.remark", type: "label", options: REMARK_OPTIONS },
-      { key: "anomaly_description", header: "inspections.col.description", type: "multiline", sortable: false },
+      { key: "anomaly_description", header: "inspections.col.description", type: "items", sortable: false },
       ...actionColumns,
       { key: "docs", header: "docs.column", type: "docs", sortable: false },
     ],
@@ -176,7 +177,7 @@ export const thirdPartyInspections: ModuleDef = {
         fields: [
           ...inspectionCore("third_party_inspection_id").filter((f) => f.name !== "scan"),
           { name: "inspector", label: "inspections.inspector", control: "text" },
-          { name: "renewal_date", label: "inspections.renewal_date", control: "date", required: true, description: "Reminder" },
+          { name: "renewal_date", label: "inspections.renewal_date", control: "auto", format: "text", description: "fleet.renewal_one_year_hint", compute: (v) => oneYear(v.inspection_date, 0) },
           { name: "scan", label: "inspections.scanned_report", control: "file", bucket: "inspection-scans", labels: ["inspections.scanned_report"] },
         ],
       },
@@ -206,7 +207,7 @@ export const thirdPartyInspections: ModuleDef = {
       { key: "vehicle.registration", header: "inspections.vehicle" },
       { key: "inspector", header: "inspections.inspector" },
       { key: "remark", header: "inspections.remark", type: "label", options: REMARK_OPTIONS },
-      { key: "anomaly_description", header: "inspections.col.description", type: "multiline", sortable: false },
+      { key: "anomaly_description", header: "inspections.col.description", type: "items", sortable: false },
       ...actionColumns,
       { key: "previous_date", header: "inspections.previous_date", type: "date" },
       { key: "renewal_date", header: "inspections.next_date", type: "reminder_date" },
@@ -236,7 +237,7 @@ export const mobilizationInspections: ModuleDef = {
         fields: [
           { name: "vehicle_id", label: "inspections.vehicle", control: "select", source: "vehicles", required: true },
           { name: "inspection_date", label: "inspections.mobilization.date", control: "date", required: true },
-          { name: "renewal_date", label: "inspections.mobilization.renewal", control: "date", description: "Reminder" },
+          { name: "renewal_date", label: "inspections.mobilization.renewal", control: "auto", format: "text", description: "fleet.renewal_one_year_hint", compute: (v) => oneYear(v.inspection_date, 0) },
           ...anomalyFields("vehicle_inspection_id"),
           { name: "notes", label: "common.notes", control: "textarea" },
           { name: "report", label: "fleet.doc.internal_report", control: "file", bucket: "inspection-scans", labels: ["fleet.doc.internal_report"] },
@@ -259,7 +260,7 @@ export const mobilizationInspections: ModuleDef = {
       { key: "previous_date", header: "inspections.previous_date", type: "date" },
       { key: "renewal_date", header: "inspections.mobilization.renewal", type: "reminder_date" },
       { key: "remark", header: "inspections.remark", type: "label", options: REMARK_OPTIONS },
-      { key: "anomaly_description", header: "inspections.col.description", type: "multiline", sortable: false },
+      { key: "anomaly_description", header: "inspections.col.description", type: "items", sortable: false },
       ...actionColumns,
       { key: "notes", header: "common.notes", type: "multiline", sortable: false },
       { key: "docs", header: "docs.column", type: "docs", sortable: false },

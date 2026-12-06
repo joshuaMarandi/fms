@@ -10,6 +10,10 @@ export const DRIVER_CATEGORIES = ["light_vehicle", "four_wd", "bus", "hgv", "tan
 export type DriverCategory = (typeof DRIVER_CATEGORIES)[number];
 export const DRIVER_CATEGORY_OPTIONS: Option[] = DRIVER_CATEGORIES.map((k) => ({ value: k, label: `driver_category.${k}` }));
 
+/** The highest vehicle class a driver may drive (it is the driver's training matrix column). */
+export const VEHICLE_CLASSES = ["light_vehicle", "bus", "hgv", "tanker"] as const;
+export const VEHICLE_CLASS_OPTIONS: Option[] = VEHICLE_CLASSES.map((k) => ({ value: k, label: `vehicle_class.${k}` }));
+
 export const TRAINING_COURSES = [
   "hse_induction",
   "defensive_driving",

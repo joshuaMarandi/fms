@@ -3,7 +3,6 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CheckCircle2, Circle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusChip } from "@/components/patterns/status-chip";
@@ -82,11 +81,29 @@ export function ToolboxCoverage({ planId, topics, docs, canTick, canAttach }: { 
                     <ul className="mt-2 grid gap-1.5 pl-8 sm:grid-cols-2">
                       {topic.subtopics.map((s) => (
                         <li key={s.id}>
-                          <label className={cn("flex cursor-pointer items-start gap-2 rounded-md px-2 py-1 text-sm", s.covered ? "text-success" : "")}>
-                            <Checkbox className="mt-0.5" checked={s.covered} disabled={!canTick || busy === s.id || busy === topic.id} onCheckedChange={(c) => cover("subtopic", s.id, c === true)} />
+                          {/* A subtopic is ticked on its own (round button); the topic's box ticks them all. */}
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={s.covered}
+                            disabled={!canTick || busy === s.id || busy === topic.id}
+                            onClick={() => cover("subtopic", s.id, !s.covered)}
+                            className={cn(
+                              "flex w-full items-start gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-70",
+                              s.covered ? "text-success" : "",
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border",
+                                s.covered ? "border-success bg-success" : "border-muted-foreground/50 bg-background",
+                              )}
+                              aria-hidden="true"
+                            >
+                              {s.covered ? <span className="size-1.5 rounded-full bg-white" /> : null}
+                            </span>
                             <span>{s.title}</span>
-                            {s.covered ? <CheckCircle2 className="mt-0.5 ml-auto size-4 shrink-0" aria-hidden="true" /> : <Circle className="mt-0.5 ml-auto size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />}
-                          </label>
+                          </button>
                         </li>
                       ))}
                     </ul>
