@@ -24,9 +24,17 @@ export async function ModuleListPage({ moduleKey, searchParams, embedded = false
   if (def.list.latestPer) {
     const key = def.list.latestPer;
     const counts = new Map<string, number>();
+    const merged = new Map<string, Record<string, unknown[]>>();
     for (const r of rows) {
       const k = String(r[key] ?? "") || r.id;
       counts.set(k, (counts.get(k) ?? 0) + 1);
+      for (const f of def.list.latestMerge ?? []) {
+        const m = merged.get(k) ?? {};
+        const list = m[f] ?? [];
+        for (const v of Array.isArray(r[f]) ? (r[f] as unknown[]) : []) if (!list.includes(v)) list.push(v);
+        m[f] = list;
+        merged.set(k, m);
+      }
     }
     const seen = new Set<string>();
     rows = rows
@@ -36,7 +44,10 @@ export async function ModuleListPage({ moduleKey, searchParams, embedded = false
         seen.add(k);
         return true;
       })
-      .map((r) => ({ ...r, records_count: counts.get(String(r[key] ?? "") || r.id) ?? 1 }));
+      .map((r) => {
+        const k = String(r[key] ?? "") || r.id;
+        return { ...r, ...(merged.get(k) ?? {}), records_count: counts.get(k) ?? 1 };
+      });
   }
   const docsCol = def.list.columns.find((c) => c.type === "docs");
   if (docsCol && rows.length) {

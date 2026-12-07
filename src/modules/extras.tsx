@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatusChip } from "@/components/patterns/status-chip";
+import { ReminderChip, StatusChip } from "@/components/patterns/status-chip";
 import { SignatureSummary, type SignatureValue } from "@/components/patterns/signature-field";
 import { JmpReviewPanel, type JmpReview } from "@/components/modules/jmp-review-panel";
 import { AttachmentsBox } from "@/components/patterns/attachments-box";
@@ -11,6 +11,7 @@ import { WorkOrderEmail } from "@/components/modules/work-order-email";
 import { TravelNotify } from "@/components/modules/travel-notify";
 import { ViewAllDialog } from "@/components/modules/view-all-dialog";
 import { ExportMenu } from "@/components/patterns/export-menu";
+import { DocButton } from "@/components/patterns/doc-button";
 import { ToolboxCoverage, type CoverageTopic } from "@/components/modules/toolbox-coverage";
 import { PostCrashResponse, type PcrStepRow } from "@/components/modules/post-crash-response";
 import { TrainingMatrix, type MatrixDriver } from "@/components/modules/training-matrix";
@@ -410,6 +411,65 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
             </Card>
           ) : null}
         </>
+      );
+    }
+    case "driver_trainings": {
+      // Every training of this driver, newest first, each with its certificates.
+      const driverId = record.driver_id as string | null;
+      if (!driverId) return null;
+      const { data } = await supabase
+        .from("mandatory_trainings")
+        .select("id, courses, date_completed, trainer, refresher_date")
+        .eq("driver_id", driverId)
+        .is("deleted_at", null)
+        .order("date_completed", { ascending: false, nullsFirst: false });
+      const list = (data ?? []) as { id: string; courses: string[] | null; date_completed: string | null; trainer: string | null; refresher_date: string | null }[];
+      const docs = await loadDocs("mandatory_trainings", list.map((x) => x.id));
+      return (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="text-base">{t("training.driver_trainings", { count: list.length })}</CardTitle>
+            <CardDescription>{t("training.driver_trainings_hint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead className="text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="py-1 pr-3">{t("expenses.trainings.date_completed")}</th>
+                  <th className="py-1 pr-3">{t("expenses.trainings.courses")}</th>
+                  <th className="py-1 pr-3">{t("expenses.trainings.trainer")}</th>
+                  <th className="py-1 pr-3">{t("expenses.trainings.refresher")}</th>
+                  <th className="py-1">{t("docs.column")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((x) => (
+                  <tr key={x.id} className={x.id === record.id ? "border-t bg-muted/40 align-top" : "border-t align-top"}>
+                    <td className="py-2 pr-3 whitespace-nowrap">
+                      <Link href={`/expenses/trainings/mandatory/${x.id}`} className="font-medium hover:underline">
+                        {formatDate(x.date_completed)}
+                      </Link>
+                    </td>
+                    <td className="py-2 pr-3">
+                      <span className="flex flex-wrap gap-1">
+                        {(x.courses ?? []).map((c) => (
+                          <span key={c} className="rounded-md bg-muted px-2 py-0.5 text-xs">
+                            {t(`expenses.trainings.course.${c}`)}
+                          </span>
+                        ))}
+                      </span>
+                    </td>
+                    <td className="py-2 pr-3">{x.trainer ?? ""}</td>
+                    <td className="py-2 pr-3">{x.refresher_date ? <ReminderChip date={x.refresher_date} showDate /> : <span className="text-muted-foreground">{t("expenses.trainings.done_once")}</span>}</td>
+                    <td className="py-2">
+                      <DocButton docs={docs.get(x.id) ?? []} compact />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
       );
     }
     case "toolbox_coverage": {

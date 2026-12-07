@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/shell/page-header";
 import { DynamicIcon } from "@/components/shell/icon";
 import { requireSession } from "@/lib/auth/session";
+import { loadMaintenance } from "@/lib/maintenance";
 import { t } from "@/i18n";
 
 const ITEMS = [
@@ -18,6 +19,8 @@ export default async function SettingsPage() {
   const visible = ITEMS.filter((i) => session.can(i.key, "view") && (!session.platformMode || i.key === "settings.roles" || i.key === "settings.audit" || i.key === "settings.templates"));
   // System owners: only in the owner's own settings.
   if (session.platformMode && session.roles.some((r) => r.is_owner)) visible.unshift({ key: "settings.owners", href: "/settings/owners", icon: "shield" });
+  // Developers: maintenance mode.
+  if ((await loadMaintenance()).is_developer) visible.push({ key: "settings.maintenance", href: "/settings/maintenance", icon: "wrench" });
   return (
     <>
       <PageHeader title={t("settings.title")} description={t("settings.description")} />

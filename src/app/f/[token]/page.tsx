@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle2, Clock, Link2Off } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { loadMaintenance } from "@/lib/maintenance";
+import { MaintenanceScreen } from "@/components/shell/maintenance-screen";
 import { formatDate, formatNumber } from "@/lib/utils";
 import { GiveForm } from "./give-form";
 
@@ -34,6 +36,9 @@ const tzs = (v: number | null | undefined) => (v == null ? "—" : `TZS ${format
 /** Finance, from the email: a verified petty cash request or an approved outstation allowance to pay. Record the amount and upload the proof. */
 export default async function FinanceGivePage({ params }: PageProps<"/f/[token]">) {
   const { token } = await params;
+  // Maintenance mode: email links wait too (only a developer, signed in, gets through).
+  const maintenance = await loadMaintenance();
+  if (maintenance.on && !maintenance.is_developer) return <MaintenanceScreen state={maintenance} />;
   const valid = /^[0-9a-f]{32}$/.test(token);
   const { data } = valid ? await createAdminClient().rpc("finance_link_open", { p_token: token }) : { data: null };
   const info = (data ?? { state: "not_found" }) as Info;

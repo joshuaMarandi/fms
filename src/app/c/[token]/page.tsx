@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle2, Clock, Link2Off } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { loadMaintenance } from "@/lib/maintenance";
+import { MaintenanceScreen } from "@/components/shell/maintenance-screen";
 import { formatDate, formatNumber } from "@/lib/utils";
 import { ConfirmForm } from "./confirm-form";
 
@@ -24,6 +26,9 @@ type Info = {
 /** A driver confirms and signs a fuel or maintenance request someone made for them (from the email or SMS link). */
 export default async function DriverConfirmPage({ params }: PageProps<"/c/[token]">) {
   const { token } = await params;
+  // Maintenance mode: email links wait too (only a developer, signed in, gets through).
+  const maintenance = await loadMaintenance();
+  if (maintenance.on && !maintenance.is_developer) return <MaintenanceScreen state={maintenance} />;
   const valid = /^[0-9a-f]{32}$/.test(token);
   const { data } = valid ? await createAdminClient().rpc("driver_confirmation_open", { p_token: token }) : { data: null };
   const info = (data ?? { state: "not_found" }) as Info;

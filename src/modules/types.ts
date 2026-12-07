@@ -36,6 +36,8 @@ export type ListDef = {
    * with records_count; the others are opened from inside the record.
    */
   latestPer?: string;
+  /** With latestPer: list fields (arrays) joined over all the person's records, for example every course done. */
+  latestMerge?: string[];
   /** "All details" view: every field of every record in one table. */
   detailColumns?: ColumnSpec[];
   /** Select used by the "All details" view (defaults to select). */

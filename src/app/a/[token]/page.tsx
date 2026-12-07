@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle2, CircleDashed, Clock, Link2Off, XCircle } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { loadMaintenance } from "@/lib/maintenance";
+import { MaintenanceScreen } from "@/components/shell/maintenance-screen";
 import { formatDate } from "@/lib/utils";
 import { DecisionForm } from "./decision-form";
 
@@ -60,6 +62,9 @@ const ACTION: Record<string, { label: string; icon: typeof CheckCircle2; tone: s
 /** Personal link from an approval email or SMS: see the request and decide it without signing in. */
 export default async function ApprovalLinkPage({ params }: PageProps<"/a/[token]">) {
   const { token } = await params;
+  // Maintenance mode: email links wait too (only a developer, signed in, gets through).
+  const maintenance = await loadMaintenance();
+  if (maintenance.on && !maintenance.is_developer) return <MaintenanceScreen state={maintenance} />;
   const admin = createAdminClient();
   const valid = /^[0-9a-f]{32}$/.test(token);
   const { data } = valid ? await admin.rpc("approval_link_open", { p_token: token }) : { data: null };

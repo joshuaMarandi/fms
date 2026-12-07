@@ -12,8 +12,9 @@ export default async function OwnersPage() {
   const session = await requireSession();
   if (!session.roles.some((r) => r.is_owner)) redirect("/no-access?resource=settings.owners&action=view");
   const supabase = await createClient();
-  const { data } = await supabase.rpc("platform_users");
-  const owners = ((data ?? []) as (OwnerRow & { is_owner: boolean })[]).filter((u) => u.is_owner);
+  const [{ data }, { data: devs }] = await Promise.all([supabase.rpc("platform_users"), supabase.rpc("platform_developers")]);
+  const developers = new Set(((devs ?? []) as unknown[]).map((d) => (typeof d === "string" ? d : String((d as Record<string, unknown>).platform_developers ?? ""))));
+  const owners = ((data ?? []) as (OwnerRow & { is_owner: boolean })[]).filter((u) => u.is_owner).map((u) => ({ ...u, is_developer: developers.has(u.id) }));
 
   return (
     <>

@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ShieldCheck, UserMinus, UserPlus } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -12,9 +13,10 @@ import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { formatDate } from "@/lib/utils";
 import { inviteOwner, removeOwner } from "./actions";
+import { setDeveloper } from "../maintenance/actions";
 import { t } from "@/i18n";
 
-export type OwnerRow = { id: string; full_name: string; email: string | null; phone: string | null; is_active: boolean; created_at: string };
+export type OwnerRow = { id: string; full_name: string; email: string | null; phone: string | null; is_active: boolean; created_at: string; is_developer?: boolean };
 
 /** System owners: who they are, add another, remove one (never yourself, never the last). */
 export function OwnersClient({ owners, me }: { owners: OwnerRow[]; me: string }) {
@@ -60,6 +62,20 @@ export function OwnersClient({ owners, me }: { owners: OwnerRow[]; me: string })
               </span>
               <span className="block truncate text-sm text-muted-foreground">{[o.email, o.phone].filter(Boolean).join(" · ")}</span>
               <span className="block text-xs text-muted-foreground">{t("settings.owners.since", { date: formatDate(o.created_at) })}</span>
+              <label className="mt-2 inline-flex items-center gap-2 text-sm">
+                <Switch
+                  checked={!!o.is_developer}
+                  onCheckedChange={async (on) => {
+                    const res = await setDeveloper(o.id, on);
+                    if (!res.ok) toast.error(res.error);
+                    else {
+                      toast.success(on ? t("settings.owners.developer_on", { name: o.full_name }) : t("settings.owners.developer_off", { name: o.full_name }));
+                      router.refresh();
+                    }
+                  }}
+                />
+                {t("settings.owners.developer")}
+              </label>
             </span>
             {o.id !== me && owners.length > 1 ? (
               <ConfirmDialog

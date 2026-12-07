@@ -544,6 +544,8 @@ export const mandatoryTrainings: ModuleDef = {
   newLabel: "expenses.trainings.mandatory.new",
   exportName: "mandatory-trainings",
   optionSources: ["drivers"],
+  // Inside a record: every training of the driver, newest first (the list shows one row per driver).
+  detailExtra: "driver_trainings",
   titleOf: (r) => `${(r.driver as { full_name?: string } | undefined)?.full_name ?? ""}`,
   schema: {
     table: "mandatory_trainings",
@@ -592,9 +594,14 @@ export const mandatoryTrainings: ModuleDef = {
     select: "*, driver:drivers(full_name)",
     orderBy: { column: "date_completed", ascending: false },
     searchKeys: ["driver.full_name", "trainer"],
+    // One row per driver: their latest training, with every course they have done; the others
+    // are inside the record.
+    latestPer: "driver_id",
+    latestMerge: ["courses"],
     columns: [
       { key: "driver.full_name", header: "inspections.driver_name" },
       { key: "courses", header: "expenses.trainings.courses", type: "tags", options: COURSES },
+      { key: "records_count", header: "training.records_count", type: "number", digits: 0 },
       { key: "date_completed", header: "expenses.trainings.date_completed", type: "date" },
       { key: "trainer", header: "expenses.trainings.trainer" },
       { key: "refresher_date", header: "expenses.trainings.refresher", type: "reminder_date" },

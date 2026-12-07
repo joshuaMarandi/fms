@@ -14,8 +14,8 @@ export default async function RolesPage({ searchParams }: PageProps<"/settings/r
   const companyId = session.platformMode ? null : (session.company?.id ?? session.profile.company_id);
   const [{ data: roles }, { data: grants }, { data: resources }, { data: userRoles }, { data: ceilings }, { data: hidden }] = await Promise.all([
     (session.platformMode
-      ? supabase.from("roles").select("id, name, description, is_system, is_owner, is_admin, company_id").is("company_id", null)
-      : supabase.from("roles").select("id, name, description, is_system, is_owner, is_admin, company_id").or(`company_id.is.null,company_id.eq.${session.profile.company_id}`)
+      ? supabase.from("roles").select("id, name, description, is_system, is_owner, is_admin, company_id").eq("is_developer", false).is("company_id", null)
+      : supabase.from("roles").select("id, name, description, is_system, is_owner, is_admin, company_id").eq("is_developer", false).or(`company_id.is.null,company_id.eq.${session.profile.company_id}`)
     ).order("is_system", { ascending: false }).order("name"),
     supabase.from("role_grants").select("role_id, resource_key, actions, scope"),
     supabase.from("resources").select("*").order("sort_order"),

@@ -11,7 +11,10 @@ import { PrintFrame } from "@/components/shell/print-frame";
 import { PageTitleProvider } from "@/components/shell/page-title";
 import { HeaderToolsProvider } from "@/components/shell/header-tools";
 import { WaitingRequestsGate } from "@/components/shell/waiting-requests-gate";
+import { MaintenanceScreen } from "@/components/shell/maintenance-screen";
+import { MaintenanceBar } from "@/components/shell/maintenance-bar";
 import { requireSession } from "@/lib/auth/session";
+import { loadMaintenance } from "@/lib/maintenance";
 import { createClient } from "@/lib/supabase/server";
 import type { Locale } from "@/i18n";
 import type { NotificationRow } from "@/components/shell/notifications-bell";
@@ -20,7 +23,9 @@ export default async function AppLayout({ children, modal }: LayoutProps<"/">) {
   const session = await requireSession();
   const supabase = await createClient();
 
-  const { data: shell } = await supabase.rpc("shell_counts");
+  const [{ data: shell }, maintenance] = await Promise.all([supabase.rpc("shell_counts"), loadMaintenance()]);
+  // Maintenance mode: everyone but developers sees only the maintenance screen.
+  if (maintenance.on && !maintenance.is_developer) return <MaintenanceScreen state={maintenance} />;
   const counts = (shell ?? {}) as { pending_approvals?: number; open_anomalies?: number; pending_registrations?: number; unread?: number; notifications?: NotificationRow[] };
   const blocked = !session.permissions.isOwner && !(session.subscription?.active ?? false);
 
@@ -58,6 +63,7 @@ export default async function AppLayout({ children, modal }: LayoutProps<"/">) {
           <SidebarInset className="min-w-0">
             <Topbar notifications={counts.notifications ?? []} unread={counts.unread ?? 0} />
             <OfflineBanner />
+            {maintenance.on ? <MaintenanceBar /> : null}
             {session.permissions.isOwner && session.company ? <OwnerWorkspaceBar companyName={session.company.name} /> : null}
             <main className={`flex-1 p-4 md:p-6 ${session.isDriverOnly ? "pb-24 md:pb-6" : ""}`}>
               <PrintFrame />

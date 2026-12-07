@@ -12,7 +12,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/settings/u
   const [{ data: profiles }, { data: userRoles }, { data: roles }, { data: ceilings }, { data: resources }, { data: drivers }] = await Promise.all([
     supabase.from("profiles").select("id, full_name, email, phone, job_title, department, is_active, driver_id, company_id").order("full_name"),
     supabase.from("user_roles").select("user_id, role_id, is_primary"),
-    supabase.from("roles").select("id, name, is_system, is_owner, is_admin, company_id").order("name"),
+    supabase.from("roles").select("id, name, is_system, is_owner, is_admin, company_id").eq("is_developer", false).order("name"),
     supabase.from("admin_ceilings").select("user_id, resource_key"),
     supabase.from("resources").select("key, name, parent_key, sort_order").is("parent_key", null).order("sort_order"),
     supabase.from("drivers").select("id, full_name").is("deleted_at", null).order("full_name"),
