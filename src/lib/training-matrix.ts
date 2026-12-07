@@ -6,7 +6,7 @@ import type { Option } from "@/lib/forms/schema";
  * basic or not applicable for a category, and is valid for a number of months (null: once).
  * Mirrors public.training_validity_months for the refresher date.
  */
-export const DRIVER_CATEGORIES = ["light_vehicle", "four_wd", "bus", "hgv", "tanker"] as const;
+export const DRIVER_CATEGORIES = ["light_vehicle", "bus", "hgv", "tanker"] as const;
 export type DriverCategory = (typeof DRIVER_CATEGORIES)[number];
 export const DRIVER_CATEGORY_OPTIONS: Option[] = DRIVER_CATEGORIES.map((k) => ({ value: k, label: `driver_category.${k}` }));
 
@@ -45,18 +45,19 @@ export const VALIDITY_MONTHS: Record<TrainingCourse, number | null> = {
   first_aid: 24,
 };
 
-//                                   LV   4WD  Bus  HGV  Tanker
-const ROWS: Record<TrainingCourse, [Need, Need, Need, Need, Need]> = {
-  hse_induction: ["M", "M", "M", "M", "M"],
-  defensive_driving: ["M", "M", "M", "M", "M"],
-  journey_fatigue: ["M", "M", "M", "M", "M"],
-  pretrip_ivms: ["M", "M", "M", "M", "M"],
-  off_road: ["A", "M", "A", "A", "A"],
-  passenger_rollover: ["O", "M", "M", "O", "O"],
-  load_securement: ["O", "O", "O", "M", "M"],
-  dangerous_goods: ["N", "N", "N", "A", "M"],
-  loading_fire: ["B", "B", "B", "B", "M"],
-  first_aid: ["O", "O", "O", "O", "O"],
+// 4WD / off-road is not a driver category (removed): those drivers are light vehicle drivers.
+//                                   LV   Bus  HGV  Tanker
+const ROWS: Record<TrainingCourse, [Need, Need, Need, Need]> = {
+  hse_induction: ["M", "M", "M", "M"],
+  defensive_driving: ["M", "M", "M", "M"],
+  journey_fatigue: ["M", "M", "M", "M"],
+  pretrip_ivms: ["M", "M", "M", "M"],
+  off_road: ["A", "A", "A", "A"],
+  passenger_rollover: ["O", "M", "O", "O"],
+  load_securement: ["O", "O", "M", "M"],
+  dangerous_goods: ["N", "N", "A", "M"],
+  loading_fire: ["B", "B", "B", "M"],
+  first_aid: ["O", "O", "O", "O"],
 };
 
 const RANK: Record<Need, number> = { M: 5, B: 4, A: 3, O: 2, N: 1 };

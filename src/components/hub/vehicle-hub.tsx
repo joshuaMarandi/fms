@@ -414,7 +414,7 @@ function WeekPicker({ vehicleId, currentYear, currentMonth, onBack, onPick }: { 
                       <button
                         type="button"
                         disabled={future}
-                        onClick={() => onPick(`from=${w.from}&to=${w.to}`)}
+                        onClick={() => onPick(`month=${year}-${String(m).padStart(2, "0")}&week=${w.week}`)}
                         className={cn(
                           "flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                           future ? "cursor-not-allowed opacity-40" : "hover:border-primary hover:bg-primary/5",

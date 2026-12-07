@@ -128,6 +128,15 @@ function summaryFor(moduleKey: string, rows: Row[], extra: Record<string, Row[]>
   }
 }
 
+/** Week n (1 to 4) of a month: 1-7, 8-14, 15-21, 22 to the last day. */
+function weekOf(month: string, n: number) {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const start = [1, 8, 15, 22][n - 1]!;
+  const end = n === 4 ? last : start + 6;
+  return { from: `${month}-${String(start).padStart(2, "0")}`, to: `${month}-${String(end).padStart(2, "0")}` };
+}
+
 /**
  * Records of one vehicle (and one period for daily records), opened from a vehicle hub.
  * Filters change the vehicle, the period and the view; "all" shows every vehicle.
@@ -178,7 +187,11 @@ export async function VehicleRecordsPage({
   const toParam = one(searchParams.to);
   const from = !period && !month && !year && isDay(fromParam) ? fromParam! : null;
   const to = !period && !month && !year && isDay(toParam) ? toParam! : null;
-  const range = period ? periodRange(period, today) : month ? monthRange(month) : year ? yearRange(year) : from || to ? { from: from ?? "0000-01-01", to: to ?? "9999-12-31" } : null;
+  // Weekly records: W1 to W4 of the month shown (1-7, 8-14, 15-21, 22 to the end); only with a month.
+  const weekParam = Number(one(searchParams.week));
+  const week = weeks && month && [1, 2, 3, 4].includes(weekParam) ? weekParam : null;
+  const weekRange = week && month ? weekOf(month, week) : null;
+  const range = weekRange ? weekRange : period ? periodRange(period, today) : month ? monthRange(month) : year ? yearRange(year) : from || to ? { from: from ?? "0000-01-01", to: to ?? "9999-12-31" } : null;
   const details = one(searchParams.details) === "1" && !!def.list.detailColumns;
 
   let query = supabase.from(def.table).select(details && def.list.detailSelect ? def.list.detailSelect : def.list.select).is("deleted_at", null);
@@ -238,7 +251,7 @@ export async function VehicleRecordsPage({
   const whenLabel = period
     ? `${t(`hub.period.${period}`)} (${formatDate(range!.from)} – ${formatDate(range!.to)})`
     : month
-      ? `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`
+      ? `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}${weekRange ? ` · W${week} (${Number(weekRange.from.slice(8))}–${Number(weekRange.to.slice(8))})` : ""}`
       : year
         ? String(year)
         : from || to
@@ -282,6 +295,7 @@ export async function VehicleRecordsPage({
         currentMonth={cm}
         landOnMonth={landOnMonth}
         weeks={weeks}
+        week={week}
       />
       {tiles ? <HubSummary tiles={tiles} /> : null}
       {error ? <p className="rounded-lg bg-danger-bg p-3 text-sm text-danger">{error.message}</p> : null}

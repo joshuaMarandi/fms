@@ -43,6 +43,7 @@ export default async function AppLayout({ children, modal }: LayoutProps<"/">) {
     primaryRole: session.roles[0]?.name ?? null,
     isDriverOnly: session.isDriverOnly,
     isOwner: session.permissions.isOwner,
+    isDeveloper: maintenance.is_developer,
     platformMode: session.platformMode,
   };
 

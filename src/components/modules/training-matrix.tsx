@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { TRAINING_COURSES, isRequired, type Need, type TrainingCourse } from "@/lib/training-matrix";
 import { cn, formatDate } from "@/lib/utils";
@@ -34,9 +33,8 @@ const SHORT: Record<TrainingCourse, string> = {
  */
 export function TrainingMatrix({ drivers, canAdd }: { drivers: MatrixDriver[]; canAdd: boolean }) {
   const [query, setQuery] = React.useState("");
-  const [onlyGaps, setOnlyGaps] = React.useState(false);
   const q = query.trim().toLowerCase();
-  const shown = drivers.filter((d) => (!q || d.name.toLowerCase().includes(q)) && (!onlyGaps || d.missing > 0 || d.categories.length === 0));
+  const shown = drivers.filter((d) => !q || d.name.toLowerCase().includes(q));
 
   return (
     <Card>
@@ -50,10 +48,6 @@ export function TrainingMatrix({ drivers, canAdd }: { drivers: MatrixDriver[]; c
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("training.search")} aria-label={t("training.search")} className="h-10 w-56 pl-9" />
           </div>
-          <label className="flex h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm">
-            <Checkbox checked={onlyGaps} onCheckedChange={(c) => setOnlyGaps(c === true)} />
-            {t("training.only_gaps")}
-          </label>
         </div>
       </CardHeader>
       <CardContent className="overflow-x-auto">

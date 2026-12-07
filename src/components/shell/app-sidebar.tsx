@@ -49,6 +49,17 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
 
   const tree = React.useMemo(() => {
     const all = buildResourceTree(permissions.resources);
+    // Developers and owners: Maintenance mode, last under Settings (a page of its own, not a permission).
+    const withMaintenance = (nodes: ResourceNode[]): ResourceNode[] => {
+      if (!session.isDeveloper && !session.isOwner) return nodes;
+      return nodes.map((n) =>
+        n.key === "settings" && !n.children.some((c) => c.key === "settings.maintenance")
+          ? { ...n, children: [...n.children, { ...n, key: "settings.maintenance", parent_key: "settings", name: "Maintenance mode", label_prefix: null, path: "/settings/maintenance", icon: "wrench", sort_order: 9999, children: [] }] }
+          : n,
+      );
+    };
+    return withMaintenance(buildTree());
+    function buildTree(): ResourceNode[] {
     if (session.platformMode) {
       // Owner on the platform: management pages only, as flat top-level items.
       const platform = all.find((n) => n.key === "platform");
@@ -97,7 +108,8 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
     const keep = (nodes: ResourceNode[]): ResourceNode[] =>
       nodes.map((n) => ({ ...n, children: keep(n.children) })).filter((n) => packageAllows(permissions.packageKeys, n.key) || n.children.length > 0);
     return fleetGroup(prune(keep(visible)));
-  }, [permissions, session.platformMode, session.isOwner]);
+    }
+  }, [permissions, session.platformMode, session.isOwner, session.isDeveloper]);
 
   const isActive = (path: string | null) => {
     const p = basePath(path);

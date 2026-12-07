@@ -27,6 +27,8 @@ export type SessionLite = {
   primaryRole: string | null;
   isDriverOnly: boolean;
   isOwner: boolean;
+  /** Developer role: can switch maintenance mode. */
+  isDeveloper?: boolean;
   platformMode: boolean;
 };
 

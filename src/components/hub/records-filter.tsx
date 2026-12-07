@@ -33,7 +33,10 @@ export function RecordsFilter({
   currentMonth,
   landOnMonth = false,
   weeks = false,
+  week = null,
 }: {
+  /** The week of the month shown (1 to 4), when one is picked. */
+  week?: number | null;
   /** Weekly records: W1 to W4 of the month shown, after the vehicle. */
   weeks?: boolean;
   /** The page lands on the current month: months come first, and "any date" is kept in the address. */
@@ -87,17 +90,19 @@ export function RecordsFilter({
           ? { kind: "range", from: from ?? "", to: to ?? "" }
           : { kind: "all" };
 
-  // The month the week buttons belong to: the month shown, the week's month, or this month.
-  const weekMonth = month ?? (from ? from.slice(0, 7) : `${currentYear}-${String(currentMonth).padStart(2, "0")}`);
-
-  const go = (next: { vehicle?: string | null; date?: DateValue; details?: boolean }) => {
+  const go = (next: { vehicle?: string | null; date?: DateValue; details?: boolean; week?: number | null }) => {
     const v = next.vehicle !== undefined ? next.vehicle : vehicle;
     const date = next.date ?? value;
+    // A new date from the header drops the week; the week stays when only the vehicle or view changes.
+    const w = next.week !== undefined ? next.week : next.date ? null : week;
     const d = next.details !== undefined ? next.details : details;
     const q = new URLSearchParams();
     q.set("vehicle", v || "all");
     if (date.kind === "period") q.set("period", date.period);
-    else if (date.kind === "pick" && date.value.startsWith("m:")) q.set("month", date.value.slice(2));
+    else if (date.kind === "pick" && date.value.startsWith("m:")) {
+      q.set("month", date.value.slice(2));
+      if (weeks && w) q.set("week", String(w));
+    }
     else if (date.kind === "pick" && date.value.startsWith("y:")) q.set("year", date.value.slice(2));
     else if (date.kind === "range") {
       if (date.from) q.set("from", date.from);
@@ -113,7 +118,8 @@ export function RecordsFilter({
       <div className="min-w-[240px] flex-1 md:max-w-sm">
         <SearchSelect id="records-vehicle" value={vehicle && vehicle !== "all" ? vehicle : ""} options={vehicles} placeholder={t("hub.all_vehicles")} onChange={(v) => go({ vehicle: v || null })} />
       </div>
-      {weeks ? <WeekChips month={weekMonth} from={from} to={to} onPick={(f, tt) => go({ date: f ? { kind: "range", from: f, to: tt ?? f } : { kind: "pick", value: `m:${weekMonth}`, label: weekMonth } })} /> : null}
+      {/* W1 to W4 only while one month is shown (the page opens on this month); other dates hide them. */}
+      {weeks && month ? <WeekChips month={month} week={week} onPick={(n) => go({ week: n })} /> : null}
       <InHeader>
         <DateRangeFilter value={value} onChange={(date) => go({ date })} picks={picks} compact first={landOnMonth && monthly ? "month" : undefined} />
       </InHeader>
@@ -138,7 +144,7 @@ export function RecordsFilter({
 
 /** W1 to W4 of a month (1-7, 8-14, 15-21, 22 to the last day); the week shown is highlighted, and
  *  clicking it again shows the whole month. */
-function WeekChips({ month, from, to, onPick }: { month: string; from: string | null; to: string | null; onPick: (from: string | null, to: string | null) => void }) {
+function WeekChips({ month, week, onPick }: { month: string; week: number | null; onPick: (week: number | null) => void }) {
   const [y, m] = month.split("-").map(Number) as [number, number];
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const day = (d: number) => `${month}-${String(d).padStart(2, "0")}`;
@@ -146,12 +152,12 @@ function WeekChips({ month, from, to, onPick }: { month: string; from: string | 
   return (
     <div className="flex items-center rounded-lg border bg-card p-0.5" role="group" aria-label={t("hub.weeks")}>
       {weeks.map((w) => {
-        const active = from === w.from && to === w.to;
+        const active = week === w.n;
         return (
           <button
             key={w.n}
             type="button"
-            onClick={() => (active ? onPick(null, null) : onPick(w.from, w.to))}
+            onClick={() => onPick(active ? null : w.n)}
             aria-pressed={active}
             title={`${t("hub.week_n", { n: w.n })}: ${w.label}`}
             className={cn("h-9 rounded-md px-3 text-sm font-medium", active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
