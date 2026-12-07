@@ -544,8 +544,6 @@ export const mandatoryTrainings: ModuleDef = {
   newLabel: "expenses.trainings.mandatory.new",
   exportName: "mandatory-trainings",
   optionSources: ["drivers"],
-  // Above the list: the training matrix of every driver (what their category requires and its state).
-  listExtra: "training_compliance",
   titleOf: (r) => `${(r.driver as { full_name?: string } | undefined)?.full_name ?? ""}`,
   schema: {
     table: "mandatory_trainings",

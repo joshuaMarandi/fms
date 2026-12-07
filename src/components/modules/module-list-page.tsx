@@ -8,7 +8,7 @@ import { ListExtra } from "@/modules/extras";
 import { loadDocs } from "@/lib/data/docs";
 import { t } from "@/i18n";
 
-export async function ModuleListPage({ moduleKey, searchParams }: { moduleKey: string; searchParams?: Record<string, string | string[] | undefined> }) {
+export async function ModuleListPage({ moduleKey, searchParams, embedded = false }: { moduleKey: string; searchParams?: Record<string, string | string[] | undefined>; /** Inside a tab: no page header (the page has one). */ embedded?: boolean }) {
   const def = getModule(moduleKey);
   await requirePermission(def.resource, "view");
   const supabase = await createClient();
@@ -46,10 +46,12 @@ export async function ModuleListPage({ moduleKey, searchParams }: { moduleKey: s
 
   return (
     <>
-      <PageHeader
-        title={t(def.title)}
-        description={t(def.description)}
-      />
+      {embedded ? null : (
+        <PageHeader
+          title={t(def.title)}
+          description={t(def.description)}
+        />
+      )}
       {def.landOn ? <HeaderDates first={def.landOn} defaultMonth={def.landOn === "month"} defaultDay={def.landOn === "day"} /> : null}
       {def.listExtra ? <ListExtra name={def.listExtra} searchParams={searchParams} landOn={def.landOn} /> : null}
       {error ? <p className="rounded-lg bg-danger-bg p-3 text-sm text-danger">{error.message}</p> : null}
