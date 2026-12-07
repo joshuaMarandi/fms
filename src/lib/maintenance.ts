@@ -10,13 +10,16 @@ export type MaintenanceState = {
   /** This user keeps working while maintenance is on. */
   is_developer: boolean;
   is_owner: boolean;
+  /** False when the database has no maintenance yet (the migration has not run). */
+  available: boolean;
 };
 
-const OFF: MaintenanceState = { on: false, message: null, ends_at: null, started_at: null, started_by: null, is_developer: false, is_owner: false };
+const OFF: MaintenanceState = { on: false, message: null, ends_at: null, started_at: null, started_by: null, is_developer: false, is_owner: false, available: false };
 
 /** Maintenance mode, as this user sees it (once per request). */
 export const loadMaintenance = cache(async (): Promise<MaintenanceState> => {
   const supabase = await createClient();
-  const { data } = await supabase.rpc("maintenance_state");
-  return data ? { ...OFF, ...(data as Partial<MaintenanceState>) } : OFF;
+  const { data, error } = await supabase.rpc("maintenance_state");
+  if (error || !data) return OFF;
+  return { ...OFF, ...(data as Partial<MaintenanceState>), available: true };
 });
