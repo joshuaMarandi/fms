@@ -105,11 +105,11 @@ function summaryFor(moduleKey: string, rows: Row[], extra: Record<string, Row[]>
       const cost = (w: string) => rows.filter((r) => r.work_type === w).reduce((s, r) => s + n(r.cost_tzs), 0);
       const parts = extra.spare_parts ?? [];
       return [
-        { label: t("maint.work_orders"), value: formatNumber((extra.work_orders ?? []).length), sub: t("records.tile.in_period") },
-        { label: t("maint.job_cards"), value: formatNumber(rows.length), sub: t("maint.pm_cr_count", { pm: rows.filter((r) => r.work_type === "maintenance").length, cr: rows.filter((r) => r.work_type === "repairs").length }) },
-        { label: t("maint.spare_parts"), value: formatTzs(parts.reduce((s, r) => s + n(r.cost_tzs), 0)), sub: t("maint.parts_count", { count: parts.length }) },
-        { label: t("maint.pm_cost"), value: formatTzs(cost("maintenance")), sub: t("maint.labour_in_period") },
-        { label: t("maint.cr_cost"), value: formatTzs(cost("repairs")), sub: t("maint.labour_in_period") },
+        { label: t("maint.work_orders"), value: formatNumber((extra.work_orders ?? []).length) },
+        { label: t("maint.job_cards"), value: formatNumber(rows.length) },
+        { label: t("maint.spare_parts"), value: formatTzs(parts.reduce((s, r) => s + n(r.cost_tzs), 0)) },
+        { label: t("maint.pm_cost"), value: formatTzs(cost("maintenance")) },
+        { label: t("maint.cr_cost"), value: formatTzs(cost("repairs")) },
       ];
     }
     case "expenses.maintenance.costs.maintenance":
@@ -117,10 +117,10 @@ function summaryFor(moduleKey: string, rows: Row[], extra: Record<string, Row[]>
       const total = rows.reduce((s, r) => s + n(r.cost_tzs), 0);
       const part = (w: string) => rows.filter((r) => r.work_type === w).reduce((s, r) => s + n(r.cost_tzs), 0);
       return [
-        { label: t("expenses.hub.total_cost"), value: formatTzs(total), sub: t("records.tile.in_period") },
-        { label: t("expenses.hub.records"), value: formatNumber(rows.length), sub: t("records.tile.in_period") },
-        { label: t("expenses.hub.maintenance_part"), value: formatTzs(part("maintenance")), sub: t("records.tile.in_period") },
-        { label: t("expenses.hub.repair_part"), value: formatTzs(part("repairs")), sub: t("records.tile.in_period") },
+        { label: t("expenses.hub.total_cost"), value: formatTzs(total) },
+        { label: t("expenses.hub.records"), value: formatNumber(rows.length) },
+        { label: t("expenses.hub.maintenance_part"), value: formatTzs(part("maintenance")) },
+        { label: t("expenses.hub.repair_part"), value: formatTzs(part("repairs")) },
       ];
     }
     default:

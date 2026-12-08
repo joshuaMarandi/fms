@@ -464,7 +464,14 @@ function FieldRenderer({ field: f, form, ctx, disabled, recordId, schema, prefix
                 {f.options.map((o) => (
                   <label key={o.value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary/5">
                     <RadioGroupItem value={o.value} id={`${id}-${o.value}`} />
-                    <span>{tl(o.label)}</span>
+                    {o.hint ? (
+                      <span className="min-w-0">
+                        <span className="block font-medium">{tl(o.label)}</span>
+                        <span className="block text-xs text-muted-foreground">{tl(o.hint)}</span>
+                      </span>
+                    ) : (
+                      <span>{tl(o.label)}</span>
+                    )}
                   </label>
                 ))}
               </RadioGroup>

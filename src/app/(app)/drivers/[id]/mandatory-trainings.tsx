@@ -6,7 +6,7 @@ import { DocButton, type DocRef } from "@/components/patterns/doc-button";
 import { formatDate } from "@/lib/utils";
 import { hasKey, t } from "@/i18n";
 
-export type MandatoryRow = { id: string; courses: string[] | null; trainer: string | null; date_completed: string | null; refresher_date: string | null; no_expiry?: boolean };
+export type MandatoryRow = { id: string; /** The course line (one row per course done). */ lineId?: string; courses: string[] | null; trainer: string | null; date_completed: string | null; refresher_date: string | null; no_expiry?: boolean };
 
 const courseName = (c: string) => (hasKey(`expenses.trainings.course.${c}`) ? t(`expenses.trainings.course.${c}`) : c);
 
@@ -40,7 +40,7 @@ export function MandatoryTrainings({ driverId, rows, docs, canAdd, canAttach }: 
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="border-b last:border-0">
+                <tr key={r.lineId ?? r.id} className="border-b last:border-0">
                   <td className="py-2.5 pr-3">
                     <Link href={`/expenses/trainings/mandatory/${r.id}`} className="font-medium text-primary underline-offset-4 hover:underline">
                       {(r.courses ?? []).map(courseName).join(", ") || t("common.na")}
@@ -51,7 +51,12 @@ export function MandatoryTrainings({ driverId, rows, docs, canAdd, canAttach }: 
                   <td className="py-2.5 pr-3">{r.refresher_date ? <ReminderChip date={r.refresher_date} showDate /> : <span className="text-muted-foreground">—</span>}</td>
                   <td className="py-2.5">
                     <DocButton
-                      docs={docs.get(r.id) ?? []}
+                      docs={(() => {
+                        // The certificate of this course when it is labelled; otherwise the record's files.
+                        const all = docs.get(r.id) ?? [];
+                        const own = all.filter((d) => (r.courses ?? []).some((c) => d.label === t(`expenses.trainings.doc.cert.${c}`)));
+                        return own.length ? own : all;
+                      })()}
                       compact
                       upload={
                         canAttach

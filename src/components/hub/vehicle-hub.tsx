@@ -18,7 +18,7 @@ import { t } from "@/i18n";
 export type HubChip = { label: string; tone: ChipTone };
 
 /** A cell in the list view: plain text, or a coloured chip. */
-export type HubCell = string | { chip: HubChip } | null;
+export type HubCell = string | { chip: HubChip; /** Small text under the chip, for example "12 days left". */ sub?: string } | null;
 
 /**
  * A column of the list view. registration, makeModel and status are built in; any other key is
@@ -527,7 +527,14 @@ function MonthPicker({ vehicleId, kind, currentYear, currentMonth, onBack, onPic
 function Cell({ value }: { value: HubCell }) {
   if (value === null || value === "") return <span className="text-muted-foreground">—</span>;
   if (typeof value === "string") return <>{value}</>;
-  return <StatusChip status="hub" tone={value.chip.tone} label={value.chip.label} />;
+  const chip = <StatusChip status="hub" tone={value.chip.tone} label={value.chip.label} />;
+  if (!value.sub) return chip;
+  return (
+    <span className="inline-flex flex-col items-start gap-0.5">
+      {chip}
+      <span className={cn("text-xs", value.chip.tone === "danger" ? "text-danger" : value.chip.tone === "warning" ? "text-warning" : "text-muted-foreground")}>{value.sub}</span>
+    </span>
+  );
 }
 
 /** Summary tiles above the vehicles. */

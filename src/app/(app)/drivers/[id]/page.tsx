@@ -29,7 +29,13 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
     supabase.from("driver_courses").select("*").eq("driver_id", id).not("course", "is", null).is("deleted_at", null).order("date_completed", { ascending: false }),
     supabase.from("driver_licences").select("*").eq("driver_id", id).is("deleted_at", null).order("expiry_date", { ascending: false }),
     supabase.from("driver_osha").select("*").eq("driver_id", id).is("deleted_at", null).order("date_conducted", { ascending: false, nullsFirst: false }),
-    supabase.from("mandatory_trainings").select("id, courses, date_completed, refresher_date, no_expiry, trainer").eq("driver_id", id).is("deleted_at", null).order("date_completed", { ascending: false }),
+    supabase
+      .from("mandatory_training_courses")
+      .select("id, training_id, course, date_completed, refresher_date, trainer, training:mandatory_trainings!inner(driver_id, deleted_at)")
+      .eq("training.driver_id", id)
+      .is("training.deleted_at", null)
+      .is("deleted_at", null)
+      .order("date_completed", { ascending: false, nullsFirst: false }),
     loadOptions(["profiles"]),
   ]);
   if (!driver) notFound();
@@ -50,8 +56,16 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
     loadDocsByLabel("drivers", id, [t("drivers.doc.licence"), t("drivers.doc.osha_report"), t("drivers.doc.course_certificates"), t("drivers.doc.defensive_driving"), t("drivers.doc.medical_report")]),
   ]);
   const fromTab = (key: string) => driverDocs.filter((d) => d.label.toLowerCase() === t(key).toLowerCase());
-  const mandatoryRows = (trainings ?? []) as MandatoryRow[];
-  const [courseDocs, mandatoryDocs] = await Promise.all([loadDocs("driver_courses", courseRows.map((c) => c.id as string)), loadDocs("mandatory_trainings", mandatoryRows.map((r) => r.id))]);
+  // One row per course done (each with its own trainer, date and refresher), opening its training record.
+  const mandatoryRows: MandatoryRow[] = ((trainings ?? []) as unknown as { id: string; training_id: string; course: string; date_completed: string | null; refresher_date: string | null; trainer: string | null }[]).map((l) => ({
+    id: l.training_id,
+    lineId: l.id,
+    courses: [l.course],
+    trainer: l.trainer,
+    date_completed: l.date_completed,
+    refresher_date: l.refresher_date,
+  }));
+  const [courseDocs, mandatoryDocs] = await Promise.all([loadDocs("driver_courses", courseRows.map((c) => c.id as string)), loadDocs("mandatory_trainings", [...new Set(mandatoryRows.map((r) => r.id))])]);
 
   return (
     <>

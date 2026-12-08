@@ -14,8 +14,8 @@ import { ExportMenu } from "@/components/patterns/export-menu";
 import { DocButton } from "@/components/patterns/doc-button";
 import { ToolboxCoverage, type CoverageTopic } from "@/components/modules/toolbox-coverage";
 import { PostCrashResponse, type PcrStepRow } from "@/components/modules/post-crash-response";
-import { TrainingMatrix, type MatrixDriver } from "@/components/modules/training-matrix";
-import { TRAINING_COURSES, expiryOf, isRequired, needFor } from "@/lib/training-matrix";
+import { TrainingMatrix, type MatrixDriver, type MatrixPlan } from "@/components/modules/training-matrix";
+import { TRAINING_COURSES, isRequired, needFor } from "@/lib/training-matrix";
 import { toolboxCounts } from "@/modules/expenses";
 import { HubSummary } from "@/components/hub/vehicle-hub";
 import { loadDocs } from "@/lib/data/docs";
@@ -414,17 +414,23 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
       );
     }
     case "driver_trainings": {
-      // Every training of this driver, newest first, each with its certificates.
+      // Every course this driver has done, newest first: course, trainer, date, refresher, certificates.
       const driverId = record.driver_id as string | null;
       if (!driverId) return null;
       const { data } = await supabase
-        .from("mandatory_trainings")
-        .select("id, courses, date_completed, trainer, refresher_date")
-        .eq("driver_id", driverId)
+        .from("mandatory_training_courses")
+        .select("id, training_id, course, trainer, date_completed, refresher_date, training:mandatory_trainings!inner(driver_id, deleted_at)")
+        .eq("training.driver_id", driverId)
+        .is("training.deleted_at", null)
         .is("deleted_at", null)
         .order("date_completed", { ascending: false, nullsFirst: false });
-      const list = (data ?? []) as { id: string; courses: string[] | null; date_completed: string | null; trainer: string | null; refresher_date: string | null }[];
-      const docs = await loadDocs("mandatory_trainings", list.map((x) => x.id));
+      const list = (data ?? []) as unknown as { id: string; training_id: string; course: string; trainer: string | null; date_completed: string | null; refresher_date: string | null }[];
+      const docs = await loadDocs("mandatory_trainings", [...new Set(list.map((x) => x.training_id))]);
+      const certFor = (x: (typeof list)[number]) => {
+        const all = docs.get(x.training_id) ?? [];
+        const own = all.filter((d) => d.label === t(`expenses.trainings.doc.cert.${x.course}`));
+        return own.length ? own : all;
+      };
       return (
         <Card className="mt-6">
           <CardHeader>
@@ -432,37 +438,29 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
             <CardDescription>{t("training.driver_trainings_hint")}</CardDescription>
           </CardHeader>
           <CardContent className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="w-full min-w-[720px] text-sm">
               <thead className="text-left text-xs text-muted-foreground">
                 <tr>
-                  <th className="py-1 pr-3">{t("expenses.trainings.date_completed")}</th>
-                  <th className="py-1 pr-3">{t("expenses.trainings.courses")}</th>
+                  <th className="py-1 pr-3">{t("expenses.trainings.course")}</th>
                   <th className="py-1 pr-3">{t("expenses.trainings.trainer")}</th>
+                  <th className="py-1 pr-3">{t("expenses.trainings.date_completed")}</th>
                   <th className="py-1 pr-3">{t("expenses.trainings.refresher")}</th>
                   <th className="py-1">{t("docs.column")}</th>
                 </tr>
               </thead>
               <tbody>
                 {list.map((x) => (
-                  <tr key={x.id} className={x.id === record.id ? "border-t bg-muted/40 align-top" : "border-t align-top"}>
-                    <td className="py-2 pr-3 whitespace-nowrap">
-                      <Link href={`/expenses/trainings/mandatory/${x.id}`} className="font-medium hover:underline">
-                        {formatDate(x.date_completed)}
+                  <tr key={x.id} className={x.training_id === record.id ? "border-t bg-muted/40 align-top" : "border-t align-top"}>
+                    <td className="py-2 pr-3">
+                      <Link href={`/expenses/trainings/mandatory/${x.training_id}`} className="font-medium hover:underline">
+                        {t(`expenses.trainings.course.${x.course}`)}
                       </Link>
                     </td>
-                    <td className="py-2 pr-3">
-                      <span className="flex flex-wrap gap-1">
-                        {(x.courses ?? []).map((c) => (
-                          <span key={c} className="rounded-md bg-muted px-2 py-0.5 text-xs">
-                            {t(`expenses.trainings.course.${c}`)}
-                          </span>
-                        ))}
-                      </span>
-                    </td>
                     <td className="py-2 pr-3">{x.trainer ?? ""}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap">{formatDate(x.date_completed)}</td>
                     <td className="py-2 pr-3">{x.refresher_date ? <ReminderChip date={x.refresher_date} showDate /> : <span className="text-muted-foreground">{t("expenses.trainings.done_once")}</span>}</td>
                     <td className="py-2">
-                      <DocButton docs={docs.get(x.id) ?? []} compact />
+                      <DocButton docs={certFor(x)} compact />
                     </td>
                   </tr>
                 ))}
@@ -524,6 +522,68 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
             </div>
           ))}
         </div>
+      );
+    }
+    case "requester_requests": {
+      // Every request of this person, newest first, with their totals; each opens the same page.
+      const name = String(record.requester_name ?? "").trim();
+      if (!name) return null;
+      const { data } = await supabase
+        .from("vehicle_requests")
+        .select("id, requested_at, trip_type, destination, date_needed, status")
+        .eq("requester_name", name)
+        .is("deleted_at", null)
+        .order("requested_at", { ascending: false })
+        .limit(500);
+      const list = (data ?? []) as { id: string; requested_at: string | null; trip_type: string | null; destination: string | null; date_needed: string | null; status: string }[];
+      const count = (s: string[]) => list.filter((x) => s.includes(x.status)).length;
+      const waiting = count(["submitted"]);
+      const rejected = count(["rejected"]);
+      return (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="text-base">{t("trips.person_requests", { name, count: list.length })}</CardTitle>
+            <CardDescription>{t("trips.person_requests_hint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <HubSummary
+              tiles={[
+                { label: t("trips.summary.total"), value: formatNumber(list.length) },
+                { label: t("trips.summary.waiting"), value: formatNumber(waiting), tone: waiting ? "warning" : undefined },
+                { label: t("trips.summary.approved"), value: formatNumber(count(["approved", "completed"])) },
+                { label: t("trips.summary.rejected"), value: formatNumber(rejected), tone: rejected ? "danger" : undefined },
+              ]}
+            />
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-sm">
+                <thead className="text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="py-1 pr-3">{t("daily_use.trips.col.time_date")}</th>
+                    <th className="py-1 pr-3">{t("daily_use.trips.col.trip")}</th>
+                    <th className="py-1 pr-3">{t("daily_use.trips.date_needed")}</th>
+                    <th className="py-1">{t("common.status")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.map((x) => (
+                    <tr key={x.id} className={x.id === record.id ? "border-t bg-muted/40" : "border-t"}>
+                      <td className="py-2 pr-3 whitespace-nowrap">
+                        <Link href={`/daily-use/trip-requests/${x.id}`} className="font-medium hover:underline">
+                          {formatDate(x.requested_at, true)}
+                        </Link>
+                      </td>
+                      <td className="py-2 pr-3">{[x.trip_type ? t(`daily_use.trips.type.${x.trip_type}`) : "", x.destination ?? ""].filter(Boolean).join(": ")}</td>
+                      <td className="py-2 pr-3 whitespace-nowrap">{formatDate(x.date_needed)}</td>
+                      <td className="py-2">
+                        <StatusChip status={x.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
       );
     }
     case "trip_assignment": {
@@ -739,34 +799,53 @@ export async function ListExtra({ name, searchParams, landOn }: { name: string; 
       );
     }
     case "training_compliance": {
-      // Every active driver against the training matrix: what their categories need and its state.
-      const [{ data: drivers }, { data: trainings }] = await Promise.all([
+      // Every active driver against the training matrix: what their class needs, what is done (from
+      // the course lines, with each line's refresher) and what is planned.
+      const [{ data: drivers }, { data: lines }, { data: plans }] = await Promise.all([
         supabase.from("drivers").select("id, full_name, driver_categories").is("deleted_at", null).eq("is_active", true).order("full_name"),
-        supabase.from("mandatory_trainings").select("driver_id, courses, date_completed").is("deleted_at", null).not("date_completed", "is", null),
+        supabase
+          .from("mandatory_training_courses")
+          .select("course, date_completed, refresher_date, training:mandatory_trainings!inner(driver_id, deleted_at)")
+          .is("training.deleted_at", null)
+          .is("deleted_at", null)
+          .not("date_completed", "is", null)
+          .limit(20000),
+        supabase.from("training_plans").select("id, driver_id, course, planned_date, notes, created_at").is("deleted_at", null).order("planned_date", { ascending: true }).limit(20000),
       ]);
-      const latest = new Map<string, string>();
-      for (const tr of (trainings ?? []) as { driver_id: string; courses: string[] | null; date_completed: string }[]) {
-        for (const c of tr.courses ?? []) {
-          const k = `${tr.driver_id}|${c}`;
-          if (!latest.has(k) || tr.date_completed > latest.get(k)!) latest.set(k, tr.date_completed);
-        }
+      const latest = new Map<string, { done: string; until: string | null }>();
+      for (const l of (lines ?? []) as unknown as { course: string; date_completed: string; refresher_date: string | null; training: { driver_id: string } }[]) {
+        const k = `${l.training.driver_id}|${l.course}`;
+        const cur = latest.get(k);
+        if (!cur || l.date_completed > cur.done) latest.set(k, { done: l.date_completed, until: l.refresher_date });
+      }
+      // A plan stays open until a training of that course is done on or after the day it was made.
+      const planOf = new Map<string, MatrixPlan>();
+      for (const p of (plans ?? []) as { id: string; driver_id: string; course: string; planned_date: string; notes: string | null; created_at: string }[]) {
+        const k = `${p.driver_id}|${p.course}`;
+        const done = latest.get(k)?.done;
+        if (done && done >= p.created_at.slice(0, 10)) continue;
+        if (!planOf.has(k)) planOf.set(k, { id: p.id, date: p.planned_date, notes: p.notes });
       }
       const today = todayISO();
       const soon = daysFromNowISO(30);
       let compliant = 0;
       let gaps = 0;
       let noCategory = 0;
+      let planned = 0;
       const rows: MatrixDriver[] = ((drivers ?? []) as { id: string; full_name: string; driver_categories: string[] | null }[]).map((d) => {
         const cats = d.driver_categories ?? [];
         if (!cats.length) noCategory++;
         let missing = 0;
         const cells = TRAINING_COURSES.map((course) => {
           const need = needFor(course, cats);
-          const done = latest.get(`${d.id}|${course}`) ?? null;
-          const until = done ? expiryOf(course, done) : null;
+          const got = latest.get(`${d.id}|${course}`);
+          const done = got?.done ?? null;
+          const until = got ? got.until : null;
           const state = !done ? "missing" : until && until < today ? "expired" : until && until <= soon ? "due" : "valid";
           if (isRequired(need) && (state === "missing" || state === "expired")) missing++;
-          return { course, need, done, until, state } as MatrixDriver["cells"][number];
+          const plan = planOf.get(`${d.id}|${course}`) ?? null;
+          if (plan) planned++;
+          return { course, need, done, until, state, plan } as MatrixDriver["cells"][number];
         });
         if (cats.length && missing === 0) compliant++;
         if (missing) gaps++;
@@ -779,9 +858,14 @@ export async function ListExtra({ name, searchParams, landOn }: { name: string; 
               { label: t("training.tile.drivers"), value: formatNumber(rows.length), sub: noCategory ? t("training.tile.no_category", { count: noCategory }) : undefined, tone: noCategory ? "warning" : undefined },
               { label: t("training.tile.compliant"), value: formatNumber(compliant), sub: t("training.tile.compliant_sub") },
               { label: t("training.tile.gaps"), value: formatNumber(gaps), sub: t("training.tile.gaps_sub"), tone: gaps ? "danger" : undefined },
+              { label: t("training.tile.planned"), value: formatNumber(planned), sub: t("training.tile.planned_sub") },
             ]}
           />
-          <TrainingMatrix drivers={rows} canAdd={session.can("expenses.trainings.mandatory", "create")} />
+          <TrainingMatrix
+            drivers={rows}
+            canAdd={session.can("expenses.trainings.mandatory", "create")}
+            canPlan={session.can("expenses.trainings.mandatory", "create") || session.can("expenses.trainings.mandatory", "edit")}
+          />
         </div>
       );
     }

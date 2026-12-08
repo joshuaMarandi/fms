@@ -5,7 +5,7 @@ import { ViewAllMenu } from "./view-all-menu";
 import { loadHubVehicles, num, type HubRow } from "./hub-data";
 import { requirePermission, requireSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { daysFromNowISO, formatDate, formatNumber, todayISO } from "@/lib/utils";
+import { daysFromNowISO, formatDate, formatNumber, todayISO, daysUntil } from "@/lib/utils";
 import { HeaderDates } from "@/components/shell/header-tools";
 import { rangeFromParams } from "@/lib/date-range";
 import { t } from "@/i18n";
@@ -57,7 +57,9 @@ export function skippedDays(s: InspectionSummary | undefined, today: string): nu
 /** A due-date chip: overdue in red, within 30 days in amber, later in green. */
 function dueCell(date: string | null, today: string, in30: string): HubCell {
   if (!date) return t("hub.not_due");
-  return { chip: { label: formatDate(date), tone: date < today ? "danger" : date <= in30 ? "warning" : "success" } };
+  const days = daysUntil(date) ?? 0;
+  const sub = days < 0 ? t("reminder.overdue_days", { days: Math.abs(days) }) : days === 0 ? t("reminder.due_today") : t("reminder.days_left", { days });
+  return { chip: { label: formatDate(date), tone: date < today ? "danger" : date <= in30 ? "warning" : "success" }, sub };
 }
 
 function base(r: HubRow) {

@@ -28,6 +28,9 @@ export const TRAINING_COURSES = [
 ] as const;
 export type TrainingCourse = (typeof TRAINING_COURSES)[number];
 
+/** How often each training is done, as the document gives it (i18n keys). */
+export const frequencyKey = (c: TrainingCourse) => `training.frequency.${c}`;
+
 /** M mandatory, A if applicable, O optional, B basic (basic fire), N not applicable. */
 export type Need = "M" | "A" | "O" | "B" | "N";
 

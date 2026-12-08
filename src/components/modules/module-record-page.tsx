@@ -106,7 +106,8 @@ export async function ModuleRecordPage({ moduleKey, id, preset }: { moduleKey: s
             afterSavePath={def.path}
             revalidate={[def.path]}
           />
-          {def.detailExtra && record ? <DetailExtra name={def.detailExtra} record={record} options={options} /> : null}
+          {/* One or more blocks under the form (names separated by commas). */}
+          {def.detailExtra && record ? def.detailExtra.split(",").map((n) => <DetailExtra key={n} name={n.trim()} record={record} options={options} />) : null}
         </div>
         {showApproval ? (
           <div className="space-y-6">

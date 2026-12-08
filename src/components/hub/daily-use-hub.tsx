@@ -144,9 +144,9 @@ export async function DailyUseHub({ kind, searchParams }: { kind: "km_log" | "fu
     const litres = sumOf("litres");
     const km = sumOf("km");
     tiles = [
-      { label: t("hub.tile.fuel_filled"), value: `${formatNumber(litres, 1)} L`, sub: t("hub.tile.refills_count", { count: sumOf("records") }) },
-      { label: t("hub.tile.fuel_cost"), value: formatTzs(sumOf("cost")) },
       { label: t("hub.tile.km_run"), value: `${formatNumber(km)} km` },
+      { label: t("hub.tile.total_fuel_filled"), value: `${formatNumber(litres, 1)} L`, sub: t("hub.tile.refills_count", { count: sumOf("records") }) },
+      { label: t("hub.tile.fuel_cost"), value: formatTzs(sumOf("cost")) },
       { label: t("hub.tile.consumption"), value: sumOf("trips") > 0 ? `${formatNumber(km / sumOf("trips"), 2)} km/L` : "—", sub: t("hub.tile.on_fuel_consumed", { litres: formatNumber(sumOf("trips"), 1) }) },
     ];
     vehicles = rows.map((r) => {

@@ -5,7 +5,7 @@ import { t } from "@/i18n";
  * Declarative form schema: every record form in the app is described with these types and
  * rendered by one component (SchemaForm). Controls follow section 3 of the build prompt.
  */
-export type Option = { value: string; label: string };
+export type Option = { value: string; label: string; /** i18n key: a line under the choice (radio), for example what a category means. */ hint?: string };
 
 /** Dynamic option sources loaded server-side and passed to the form as `options`. */
 export type OptionSource = "vehicles" | "drivers" | "sites" | "profiles" | "leave_categories" | "roles" | "companies" | "fuel_requests" | "petty_cash_requests";

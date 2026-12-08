@@ -36,8 +36,12 @@ export async function ModuleListPage({ moduleKey, searchParams, embedded = false
         merged.set(k, m);
       }
     }
+    const prefer = def.list.latestPrefer;
+    const isPreferred = (r: Record<string, unknown>) => !!prefer && prefer.values.includes(String(r[prefer.column] ?? ""));
+    // Preferred rows first (keeping newest first within each group), then one row per person.
+    const ordered = prefer ? [...rows.filter(isPreferred), ...rows.filter((r) => !isPreferred(r))] : rows;
     const seen = new Set<string>();
-    rows = rows
+    rows = ordered
       .filter((r) => {
         const k = String(r[key] ?? "") || r.id;
         if (seen.has(k)) return false;

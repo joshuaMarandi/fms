@@ -2,15 +2,23 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Plus, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Check, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { TRAINING_COURSES, isRequired, type Need, type TrainingCourse } from "@/lib/training-matrix";
-import { cn, formatDate } from "@/lib/utils";
+import { Textarea } from "@/components/ui/textarea";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { TRAINING_COURSES, frequencyKey, isRequired, type Need, type TrainingCourse } from "@/lib/training-matrix";
+import { deleteRecord, saveRecord } from "@/lib/data/records";
+import { cn, formatDate, todayISO } from "@/lib/utils";
 import { t } from "@/i18n";
 
-export type MatrixCell = { course: TrainingCourse; need: Need | null; done: string | null; until: string | null; state: "valid" | "due" | "expired" | "missing" };
+/** A training planned for a driver (no document); open until the training is recorded. */
+export type MatrixPlan = { id: string; date: string; notes: string | null };
+export type MatrixCell = { course: TrainingCourse; need: Need | null; done: string | null; until: string | null; state: "valid" | "due" | "expired" | "missing"; plan?: MatrixPlan | null };
 export type MatrixDriver = { id: string; name: string; categories: string[]; cells: MatrixCell[]; missing: number };
 
 /** Short column headings (the full name is the tooltip). */
@@ -31,8 +39,9 @@ const SHORT: Record<TrainingCourse, string> = {
  * The training matrix: each active driver against the trainings their categories need, with the state
  * of each (valid, due soon, expired or missing). Required gaps are red; optional ones are grey.
  */
-export function TrainingMatrix({ drivers, canAdd }: { drivers: MatrixDriver[]; canAdd: boolean }) {
+export function TrainingMatrix({ drivers, canAdd, canPlan = false }: { drivers: MatrixDriver[]; canAdd: boolean; canPlan?: boolean }) {
   const [query, setQuery] = React.useState("");
+  const [planning, setPlanning] = React.useState<{ driver: MatrixDriver; cell: MatrixCell } | null>(null);
   const q = query.trim().toLowerCase();
   const shown = drivers.filter((d) => !q || d.name.toLowerCase().includes(q));
 
@@ -60,6 +69,8 @@ export function TrainingMatrix({ drivers, canAdd }: { drivers: MatrixDriver[]; c
               {TRAINING_COURSES.map((c) => (
                 <th key={c} scope="col" className="border-b px-1.5 py-2 text-center font-medium" title={t(`expenses.trainings.course.${c}`)}>
                   {SHORT[c]}
+                  {/* How often it is done (Frequency/Validity of the document). */}
+                  <span className="block text-[10px] font-normal text-muted-foreground/80">{t(frequencyKey(c))}</span>
                 </th>
               ))}
               <th scope="col" className="border-b px-2 py-2 font-medium">
@@ -80,7 +91,13 @@ export function TrainingMatrix({ drivers, canAdd }: { drivers: MatrixDriver[]; c
                 </th>
                 {d.cells.map((cell) => (
                   <td key={cell.course} className="border-b px-1 py-1.5">
-                    <Cell cell={cell} />
+                    {canPlan && cell.need !== "N" ? (
+                      <button type="button" className="block w-full rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => setPlanning({ driver: d, cell })} aria-label={`${t("training.plan.add")}: ${d.name}, ${t(`expenses.trainings.course.${cell.course}`)}`}>
+                        <Cell cell={cell} />
+                      </button>
+                    ) : (
+                      <Cell cell={cell} />
+                    )}
                   </td>
                 ))}
                 <td className="border-b px-2 py-2 whitespace-nowrap">
@@ -90,8 +107,8 @@ export function TrainingMatrix({ drivers, canAdd }: { drivers: MatrixDriver[]; c
                     <span className="status-chip status-chip-success">{t("training.all_done")}</span>
                   )}
                   {canAdd ? (
-                    <Button asChild variant="ghost" size="sm" className="ml-1 h-7 px-2">
-                      <Link href={`/expenses/trainings/mandatory/new?driver=${d.id}`} aria-label={`${t("training.add")}: ${d.name}`}>
+                    <Button asChild variant="ghost" size="sm" className="ml-1 h-7 px-2" title={t("training.record")}>
+                      <Link href={`/expenses/trainings/mandatory/new?driver=${d.id}`} aria-label={`${t("training.record")}: ${d.name}`}>
                         <Plus />
                       </Link>
                     </Button>
@@ -102,14 +119,103 @@ export function TrainingMatrix({ drivers, canAdd }: { drivers: MatrixDriver[]; c
           </tbody>
         </table>
       </CardContent>
+      {planning ? <PlanDialog driver={planning.driver} cell={planning.cell} onClose={() => setPlanning(null)} /> : null}
     </Card>
+  );
+}
+
+const REVALIDATE = ["/expenses/trainings/mandatory", "/expenses/trainings/matrix"];
+
+/** Plan a training for a driver: the course and a date, no document. */
+function PlanDialog({ driver, cell, onClose }: { driver: MatrixDriver; cell: MatrixCell; onClose: () => void }) {
+  const router = useRouter();
+  const [date, setDate] = React.useState(cell.plan?.date ?? todayISO());
+  const [notes, setNotes] = React.useState(cell.plan?.notes ?? "");
+  const [pending, start] = React.useTransition();
+  const done = (msg: string) => {
+    toast.success(msg);
+    onClose();
+    router.refresh();
+  };
+  return (
+    <Dialog open onOpenChange={(o) => (o ? null : onClose())}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{cell.plan ? t("training.plan.edit") : t("training.plan.add")}</DialogTitle>
+          <DialogDescription>
+            {driver.name} · {t(`expenses.trainings.course.${cell.course}`)} ({t(frequencyKey(cell.course))})
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            start(async () => {
+              const res = await saveRecord({ table: "training_plans", id: cell.plan?.id ?? null, values: { driver_id: driver.id, course: cell.course, planned_date: date, notes }, revalidate: REVALIDATE });
+              if (!res.ok) {
+                toast.error(res.error);
+                return;
+              }
+              done(t("training.plan.saved"));
+            });
+          }}
+        >
+          <Field>
+            <FieldLabel htmlFor="plan-date">{t("training.plan.date")}</FieldLabel>
+            <Input id="plan-date" type="date" required className="h-10" value={date} onChange={(e) => setDate(e.target.value)} />
+            <FieldDescription>{t("training.plan.description")}</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="plan-notes">{t("training.plan.notes")}</FieldLabel>
+            <Textarea id="plan-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </Field>
+          <DialogFooter className="gap-2">
+            {cell.plan ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="mr-auto text-danger"
+                disabled={pending}
+                onClick={() =>
+                  start(async () => {
+                    const res = await deleteRecord("training_plans", cell.plan!.id, REVALIDATE);
+                    if (!res.ok) {
+                      toast.error(res.error);
+                      return;
+                    }
+                    done(t("training.plan.removed"));
+                  })
+                }
+              >
+                {t("training.plan.remove")}
+              </Button>
+            ) : null}
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {t("common.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function Cell({ cell }: { cell: MatrixCell }) {
   const required = isRequired(cell.need);
   const needText = cell.need ? t(`training.need.${cell.need}`) : "";
-  if (cell.need === "N" && cell.state === "missing") return <span className="block rounded-md px-1.5 py-1 text-center text-muted-foreground/60">—</span>;
+  if (cell.need === "N" && cell.state === "missing" && !cell.plan) return <span className="block rounded-md px-1.5 py-1 text-center text-muted-foreground/60">—</span>;
+  const planLine = cell.plan ? <span className="block text-[10px] font-medium text-info">{t("training.plan.on", { date: formatDate(cell.plan.date) })}</span> : null;
+  if (cell.state === "missing" && cell.plan) {
+    return (
+      <span className="block rounded-md bg-info-bg px-1.5 py-1 text-center leading-tight text-info" title={`${t(`expenses.trainings.course.${cell.course}`)} · ${needText}`}>
+        {t("training.plan.on", { date: formatDate(cell.plan.date) })}
+        {cell.need ? <span className="block text-[10px] opacity-75">{needText}</span> : null}
+      </span>
+    );
+  }
   const tone =
     cell.state === "valid"
       ? "bg-success-bg text-success"
@@ -132,8 +238,10 @@ function Cell({ cell }: { cell: MatrixCell }) {
           : t("training.state.expired", { date: formatDate(cell.until) });
   return (
     <span className={cn("block rounded-md px-1.5 py-1 text-center leading-tight", tone)} title={`${t(`expenses.trainings.course.${cell.course}`)} · ${needText}`}>
+      {cell.state !== "missing" ? <Check className="mx-auto mb-0.5 size-3.5" aria-label={t("training.done")} /> : null}
       {text}
       {cell.need && cell.state !== "missing" ? <span className="block text-[10px] opacity-75">{needText}</span> : null}
+      {planLine}
     </span>
   );
 }

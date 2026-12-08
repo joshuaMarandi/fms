@@ -554,21 +554,35 @@ export const mandatoryTrainings: ModuleDef = {
       {
         fields: [
           { name: "driver_id", label: "inspections.driver_name", control: "select", source: "drivers", required: true },
-          { name: "courses", label: "expenses.trainings.courses", control: "checkbox_group", options: COURSES, required: true },
-          { name: "date_completed", label: "expenses.trainings.date_completed", control: "date", required: true },
-          { name: "trainer", label: "expenses.trainings.trainer", control: "text" },
-          // From each course's validity (the soonest one); a course done once has no refresher.
+          // One line per course: each has its own trainer, date completed and refresher date.
           {
-            name: "refresher_date",
-            label: "expenses.trainings.refresher",
-            control: "auto",
-            format: "text",
-            description: "expenses.trainings.refresher_hint",
-            compute: (v) => {
-              const courses = (Array.isArray(v.courses) ? (v.courses as string[]) : []).filter(isCourse);
-              const dates = courses.map((c) => expiryOf(c, v.date_completed as string)).filter((d): d is string => !!d).sort();
-              return dates[0] ? formatDate(dates[0]) : courses.length && v.date_completed ? t("expenses.trainings.done_once") : null;
-            },
+            name: "course_lines",
+            label: "expenses.trainings.courses",
+            control: "rows",
+            childTable: "mandatory_training_courses",
+            fk: "training_id",
+            dialog: true,
+            minRows: 1,
+            addLabel: "training.add_course",
+            fields: [
+              { name: "course", label: "expenses.trainings.course", control: "select", options: COURSES, required: true },
+              { name: "trainer", label: "expenses.trainings.trainer", control: "text" },
+              { name: "date_completed", label: "expenses.trainings.date_completed", control: "date", required: true },
+              { name: "refresher_date", label: "expenses.trainings.refresher", control: "date", description: "training.line_refresher_hint" },
+            ],
+            totals: [
+              {
+                label: "training.soonest_refresher",
+                format: "text",
+                compute: (rows) => {
+                  const dates = rows
+                    .map((r) => (r.refresher_date as string) || (isCourse(String(r.course)) ? expiryOf(r.course as TrainingCourse, r.date_completed as string) : null))
+                    .filter((d): d is string => !!d)
+                    .sort();
+                  return dates[0] ? formatDate(dates[0]) : "";
+                },
+              },
+            ],
           },
         ],
       },
@@ -584,7 +598,7 @@ export const mandatoryTrainings: ModuleDef = {
             bucket: "driver-docs",
             multiple: true,
             labels: [...TRAINING_COURSES.map(courseCertificate), "expenses.trainings.doc.attendance"],
-            requiredLabels: (v) => (Array.isArray(v.courses) ? (v.courses as string[]) : []).filter(isCourse).map(courseCertificate),
+            requiredLabels: (v) => [...new Set((Array.isArray(v.course_lines) ? (v.course_lines as Record<string, unknown>[]) : []).map((r) => String(r.course ?? "")).filter(isCourse))].map(courseCertificate),
           },
         ],
       }
@@ -1034,7 +1048,7 @@ export const leaveBalances: ModuleDef = {
 
 /** Crash subcategories; the first letter is the category (C, M, S, O). */
 export const CRASH_SUBCATEGORIES = ["c_fatality", "c_permanent_impairment", "c_third_party_fatality", "m_lost_workday", "m_rollover", "s_recordable", "o_first_aid", "o_disabling_damage", "o_other"] as const;
-export const CRASH_CATEGORY_OPTIONS: Option[] = ["C", "M", "S", "O"].map((k) => ({ value: k, label: `expenses.safety.category.${k}` }));
+export const CRASH_CATEGORY_OPTIONS: Option[] = ["C", "M", "S", "O"].map((k) => ({ value: k, label: `expenses.safety.category.${k}`, hint: `expenses.safety.category_hint.${k}` }));
 
 const SEX: Option[] = [
   { value: "male", label: "drivers.sex.male" },
@@ -1089,15 +1103,14 @@ export const incidents: ModuleDef = {
               { value: "near_miss", label: "expenses.safety.type.near_miss" },
             ],
           },
-          // Crash category (C, M, S or O) by its subcategory, from the company HSE document.
+          // Crash category: the four of the company HSE document, each with what it covers.
           {
-            name: "crash_subcategory",
+            name: "crash_category",
             label: "expenses.safety.crash_category",
-            control: "select",
+            control: "radio",
             required: true,
-            description: "expenses.safety.crash_category_hint",
             showWhen: { field: "incident_type", equals: "accident" },
-            options: CRASH_SUBCATEGORIES.map((k) => ({ value: k, label: `expenses.safety.crash.${k}` })),
+            options: CRASH_CATEGORY_OPTIONS,
           },
           {
             name: "status",
@@ -1214,6 +1227,7 @@ export const incidents: ModuleDef = {
       { key: "occurred_at", header: "expenses.safety.occurred_at", type: "datetime" },
       { key: "location", header: "expenses.safety.location" },
       { key: "category_label", header: "expenses.safety.crash_category" },
+      { key: "injuries_count", header: "expenses.safety.injuries", type: "number", digits: 0 },
       { key: "fatalities_count", header: "expenses.safety.fatalities", type: "number", digits: 0 },
       { key: "status", header: "common.status", type: "status" },
     ],

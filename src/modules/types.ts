@@ -38,6 +38,9 @@ export type ListDef = {
   latestPer?: string;
   /** With latestPer: list fields (arrays) joined over all the person's records, for example every course done. */
   latestMerge?: string[];
+  /** With latestPer: the person's newest row with one of these values (for example still waiting) is
+   *  the one shown, before their newest row of any kind; those people come first. */
+  latestPrefer?: { column: string; values: string[] };
   /** "All details" view: every field of every record in one table. */
   detailColumns?: ColumnSpec[];
   /** Select used by the "All details" view (defaults to select). */

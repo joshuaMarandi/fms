@@ -216,7 +216,8 @@ export const tripRequests: ModuleDef = {
   optionSources: ["vehicles", "drivers"],
   isRequest: true,
   editableStatuses: ["draft", "rejected"],
-  detailExtra: "trip_assignment",
+  // Inside a request: the assignment, then every request of the same person (newest first).
+  detailExtra: "trip_assignment,requester_requests",
   listExtra: "trip_summary",
   titleOf: (r) => `${r.requester_name ?? ""}: ${r.destination ?? ""}`,
   approvalExtra: (options) => [
@@ -276,13 +277,18 @@ export const tripRequests: ModuleDef = {
     statusColumn: "status",
     // Trip: the kind of trip and where to, in one column.
     derive: (r) => ({ trip: [r.trip_type ? t(`daily_use.trips.type.${r.trip_type}`) : "", r.destination ?? ""].filter(Boolean).join(": ") }),
+    // One row per person: their latest request still waiting (or their latest one); the others,
+    // approved included, are inside the request.
+    latestPer: "requester_name",
+    latestPrefer: { column: "status", values: ["submitted", "draft"] },
     columns: [
-      { key: "requested_at", header: "daily_use.trips.col.time_date", type: "datetime" },
       { key: "requester_name", header: "daily_use.trips.requester" },
+      { key: "requested_at", header: "daily_use.trips.col.time_date", type: "datetime" },
       { key: "trip", header: "daily_use.trips.col.trip" },
       { key: "date_needed", header: "daily_use.trips.date_needed", type: "date" },
       { key: "occupants", header: "daily_use.trips.occupants", type: "number", digits: 0 },
       { key: "status", header: "common.status", type: "status" },
+      { key: "records_count", header: "trips.requests_count", type: "number", digits: 0 },
     ],
   },
 };
@@ -312,6 +318,7 @@ export const fuelIssues: ModuleDef = {
           { name: "current_odometer", label: "daily_use.fuel.col.current", control: "number", min: 0, unit: "km" },
           { name: "fuel_issued_l", label: "daily_use.fuel_issues.issued", control: "number", min: 0, step: 0.1, unit: "L", required: true },
           { name: "price_per_litre", label: "daily_use.fuel_issues.price", control: "number", min: 0, unit: "TZS" },
+          { name: "total_cost_tzs", label: "daily_use.fuel_issues.total_cost", control: "auto", format: "tzs", compute: (v) => (v.fuel_issued_l === "" || v.fuel_issued_l == null || v.price_per_litre === "" || v.price_per_litre == null ? null : Math.round(Number(v.fuel_issued_l) * Number(v.price_per_litre) * 100) / 100) },
         ],
       },
     ],
@@ -337,6 +344,7 @@ export const fuelIssues: ModuleDef = {
       { key: "previous_filled_l", header: "daily_use.fuel_issues.consumed", type: "litres" },
       { key: "ratio", header: "daily_use.fuel_issues.consumption", type: "number", digits: 2 },
       { key: "price_per_litre", header: "daily_use.fuel_issues.price", type: "tzs" },
+      { key: "total_cost_tzs", header: "daily_use.fuel_issues.total_cost", type: "tzs" },
     ],
   },
 };
