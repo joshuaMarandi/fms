@@ -33,7 +33,9 @@ if [ "$fms_tables" != "4" ]; then
   echo "Stopped: this does not look like the FMS database. Nothing was changed." >&2
   exit 1
 fi
-if [ "$(echo "select to_regclass('public.fms_migrations') is not null and exists (select 1 from public.fms_migrations);" | sql -tA)" = "t" ]; then
+# Two steps: a query naming a table that does not exist fails as a whole.
+if [ "$(echo "select to_regclass('public.fms_migrations') is not null;" | sql -tA)" = "t" ] \
+  && [ "$(echo "select exists (select 1 from public.fms_migrations);" | sql -tA)" = "t" ]; then
   echo "Migrations are already recorded. Use bash scripts/migrate.sh --check instead."
   exit 0
 fi
