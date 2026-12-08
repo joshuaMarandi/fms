@@ -56,20 +56,41 @@ export default async function RosterPage({ searchParams }: PageProps<"/administr
   // Long ranges are capped at three months so the sheet stays readable.
   if (daysBetween(start, end) > 92) end = addDays(start, 92);
 
-  const { data: exceptionRows } = await supabase
-    .from("fleet_rosters")
-    .select("id, member_id, roster_date, shift, notes")
-    .not("member_id", "is", null)
-    .is("deleted_at", null)
-    .gte("roster_date", start)
-    .lte("roster_date", end);
+  const [{ data: exceptionRows }, { data: leaveRows }] = await Promise.all([
+    supabase
+      .from("fleet_rosters")
+      .select("id, member_id, roster_date, shift, notes")
+      .not("member_id", "is", null)
+      .is("deleted_at", null)
+      .gte("roster_date", start)
+      .lte("roster_date", end),
+    // Approved leave in these dates: those days read Leave on the roster.
+    supabase
+      .from("leave_requests")
+      .select("date_from, date_to, employee:profiles(full_name, driver_id), category:leave_categories(name)")
+      .in("status", ["approved", "completed"])
+      .is("deleted_at", null)
+      .lte("date_from", end)
+      .gte("date_to", start),
+  ]);
+  // A person on the roster is matched to the leave by their driver record, else by name.
+  const members = (memberRows ?? []) as RosterMember[];
+  const onLeave: Record<string, string> = {};
+  for (const l of (leaveRows ?? []) as unknown as { date_from: string; date_to: string; employee: { full_name: string | null; driver_id: string | null } | null; category: { name?: string } | null }[]) {
+    const name = (l.employee?.full_name ?? "").trim().toLowerCase();
+    const who = members.filter((m) => (l.employee?.driver_id && m.driver_id === l.employee.driver_id) || (!!name && m.person_name.trim().toLowerCase() === name));
+    for (let d = l.date_from < start ? start : l.date_from; d <= (l.date_to > end ? end : l.date_to); d = addDays(d, 1)) {
+      for (const m of who) onLeave[`${m.id}:${d}`] = l.category?.name ?? "";
+    }
+  }
 
   return (
     <>
       <PageHeader title={t("roster.title")} description={t("roster.description")} />
       <RosterBoard
         settings={settings}
-        members={(memberRows ?? []) as RosterMember[]}
+        members={members}
+        onLeave={onLeave}
         exceptions={(exceptionRows ?? []) as RosterException[]}
         drivers={((driverRows ?? []) as { id: string; full_name: string; employment_number: string | null }[]).map((d) => ({ value: d.id, label: d.full_name, employment: d.employment_number }))}
         start={start}

@@ -75,7 +75,10 @@ export function RosterBoard({
   today,
   canEdit,
   shifts,
+  onLeave = {},
 }: {
+  /** Days of approved leave ("memberId:date" to the leave category): they read Leave. */
+  onLeave?: Record<string, string>;
   /** The company's shifts, in order (Settings, Company, Shifts). */
   shifts: CompanyShift[];
   settings: RosterSettings;
@@ -115,9 +118,12 @@ export function RosterBoard({
   }, [days, settings.cycle_start, settings.block_days]);
   const weekStart = new Set(weeks.map((w) => w.key));
 
-  const shiftOf = (m: RosterMember, date: string): { shift: Shift; changed: RosterException | null } => {
+  const shiftOf = (m: RosterMember, date: string): { shift: Shift; changed: RosterException | null; leave: string | null } => {
+    // Approved leave comes first: the person is away whatever the cycle or a change says.
+    const leave = onLeave[`${m.id}:${date}`];
+    if (leave !== undefined) return { shift: "leave", changed: null, leave };
     const ex = exceptionOf.get(`${m.id}:${date}`) ?? null;
-    return { shift: ex ? ex.shift : cycleShift(m, date, settings), changed: ex };
+    return { shift: ex ? ex.shift : cycleShift(m, date, settings), changed: ex, leave: null };
   };
 
   // Teams in order, members in order within a team.
@@ -277,15 +283,18 @@ export function RosterBoard({
                   <td className="sticky left-[70px] z-10 w-[96px] border border-[#c9d2e3] bg-white px-2 py-1 text-center">{m.employment_id ?? ""}</td>
                   <td className="sticky left-[166px] z-10 min-w-[180px] border border-[#c9d2e3] bg-white px-2 py-1">{m.person_name}</td>
                   {days.map((d) => {
-                    const { shift, changed } = shiftOf(m, d);
+                    const { shift, changed, leave } = shiftOf(m, d);
                     const cell = (
-                      <span className={cn("relative flex h-6 items-center justify-center", changed && "font-bold underline decoration-[#d98b1f] decoration-2 underline-offset-2")}>
+                      <span
+                        className={cn("relative flex h-6 items-center justify-center", changed && "font-bold underline decoration-[#d98b1f] decoration-2 underline-offset-2", leave !== null && "font-semibold")}
+                        title={leave !== null ? t("roster.on_approved_leave", { category: leave || t("roster.leave_request") }) : undefined}
+                      >
                         {look.name(shift)}
                       </span>
                     );
                     return (
                       <td key={d} className={cn("border border-[#c9d2e3] p-0 text-center", look.cell(shift), weekStart.has(d) && "border-l-2 border-l-[#8ea2c8]")}>
-                        {canEdit ? (
+                        {canEdit && leave === null ? (
                           <DayPicker current={shift} cycle={cycleShift(m, d, settings)} changed={!!changed} onPick={(s) => setShift(m, d, s)} label={`${m.person_name}, ${formatDate(d)}`}>
                             {cell}
                           </DayPicker>

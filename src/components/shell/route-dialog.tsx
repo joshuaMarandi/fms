@@ -13,7 +13,7 @@ export const RouteDialogContext = React.createContext<{ close: () => void } | nu
  * large as the screen allows (fields in three columns where there is room). Opened from a link or
  * after a refresh, the same address shows the full page instead.
  */
-export function RouteDialog({ children }: { children: React.ReactNode }) {
+export function RouteDialog({ children, peek = false }: { children: React.ReactNode; /** An earlier record, read only: a click outside closes it too. */ peek?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(true);
   const close = React.useCallback(() => {
@@ -28,11 +28,11 @@ export function RouteDialog({ children }: { children: React.ReactNode }) {
         className="@container/dialog flex max-h-[94svh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(96vw,84rem)]"
         onInteractOutside={(e) => {
           // A click outside never throws away what was typed: close with the button or Cancel.
-          e.preventDefault();
+          if (!peek) e.preventDefault();
         }}
       >
-        <DialogTitle className="sr-only">{t("common.new_record")}</DialogTitle>
-        <DialogDescription className="sr-only">{t("common.new_record_hint")}</DialogDescription>
+        <DialogTitle className="sr-only">{peek ? t("common.earlier_record") : t("common.new_record")}</DialogTitle>
+        <DialogDescription className="sr-only">{peek ? t("common.earlier_record_hint") : t("common.new_record_hint")}</DialogDescription>
         <div className="route-dialog-body min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 md:p-6">
           <RouteDialogContext.Provider value={ctx}>{children}</RouteDialogContext.Provider>
         </div>

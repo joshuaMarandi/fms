@@ -34,8 +34,8 @@ export function DecisionForm({
   vehicles: Option[];
   expiresAt: string | null;
 }) {
-  // Petty cash is verified, not approved.
-  const verify = table === "petty_cash_requests" || table === "petty_cash_transactions";
+  // Petty cash transactions are verified, not approved (the petty cash itself is approved).
+  const verify = table === "petty_cash_transactions";
   const yes = verify ? "Verify" : "Approve";
   const router = useRouter();
   const [decision, setDecision] = React.useState<"approved" | "rejected" | "">("");
@@ -95,8 +95,8 @@ export function DecisionForm({
               ? "The person who made the request was told the reason by email and SMS."
               : done.next
                 ? "The next person was sent the request by email and SMS."
-                : verify && table === "petty_cash_requests"
-                  ? "The request is fully verified. Finance was sent it by email to give the money and upload the proof of payment."
+                : table === "petty_cash_requests"
+                  ? "The request is fully approved. Finance was sent it by email to give the money and upload the proof of payment."
                   : `The request is fully ${verify ? "verified" : "approved"} and the person who made it was told.`}
           </p>
         </div>

@@ -417,7 +417,10 @@ function FieldRenderer({ field: f, form, ctx, disabled, recordId, schema, prefix
       const sourceOpts = f.source ? (ctx.options[f.source] ?? []).filter((o) => !f.sourceFilter || f.sourceFilter(o, scopeValues)) : [];
       const own = f.optionsBy ? f.optionsBy(scopeValues) : f.options;
       const opts = own ? own.map((o) => ({ ...o, label: tl(o.label) })) : sourceOpts;
+      // The chosen option's explanation, under the list (for example what a crash category covers).
+      const chosenHint = own?.find((o) => String(o.value) === String(getPath(values, name) ?? ""))?.hint;
       return wrap(
+        <>
         <Controller
           control={form.control}
           name={name}
@@ -446,7 +449,9 @@ function FieldRenderer({ field: f, form, ctx, disabled, recordId, schema, prefix
               </Select>
             )
           }
-        />,
+        />
+        {chosenHint ? <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">{tl(chosenHint)}</p> : null}
+        </>,
       );
     }
     case "radio":

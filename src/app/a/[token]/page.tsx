@@ -41,14 +41,15 @@ const STEP_LABEL: Record<string, string> = {
   emergency_commander: "Emergency response commander sign-off",
 };
 
-// Petty cash is verified, not approved.
-const PETTY = new Set(["petty_cash_requests", "petty_cash_transactions"]);
-const PETTY_STEP_LABEL: Record<string, string> = { approval: "Fleet manager verification", hod_approval: "HOD verification", hod_verify: "HOD verification" };
+// Petty cash is approved by the fleet manager, then the HOD; its transactions are verified by the fleet manager.
+const PETTY = new Set(["petty_cash_transactions"]);
+const PETTY_STEP_LABEL: Record<string, string> = { approval: "Fleet manager verification" };
+const PETTY_REQUEST_STEP_LABEL: Record<string, string> = { approval: "Fleet manager approval", hod_approval: "HOD approval" };
 
 // Outstation allowance: the HOD gives the final approval.
 const OUTSTATION_STEP_LABEL: Record<string, string> = { hod_verify: "HOD final approval" };
 const stepLabelOf = (table: string | undefined, step: string) =>
-  (PETTY.has(table ?? "") ? PETTY_STEP_LABEL[step] : table === "outstation_requests" ? OUTSTATION_STEP_LABEL[step] : undefined);
+  (PETTY.has(table ?? "") ? PETTY_STEP_LABEL[step] : table === "petty_cash_requests" ? PETTY_REQUEST_STEP_LABEL[step] : table === "outstation_requests" ? OUTSTATION_STEP_LABEL[step] : undefined);
 
 const PETTY_ACTION: Record<string, string> = { submitted: "Sent for verification", approved: "Verified" };
 

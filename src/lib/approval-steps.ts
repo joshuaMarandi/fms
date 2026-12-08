@@ -15,14 +15,13 @@ export const STAGED_STEPS: Record<string, ApprovalStep[]> = {
     // The HOD approves the outstation allowance (the final approval), then it goes to finance.
     { step: "hod_verify", label: "approval.step.hod_final", resource: "expenses.admin.outstation.hod" },
   ],
+  // Petty cash is approved by the fleet manager (the amount), then the HOD.
   petty_cash_requests: [
-    { step: "approval", label: "approval.step.fleet_manager_verify_amount", resource: "expenses.admin.petty_cash" },
-    { step: "hod_approval", label: "approval.step.hod_verify", resource: "expenses.admin.petty_cash.hod" },
+    { step: "approval", label: "approval.step.fleet_manager_amount", resource: "expenses.admin.petty_cash" },
+    { step: "hod_approval", label: "approval.step.hod_approval", resource: "expenses.admin.petty_cash.hod" },
   ],
-  petty_cash_transactions: [
-    { step: "approval", label: "approval.step.fleet_manager_verify", resource: "expenses.admin.petty_cash" },
-    { step: "hod_verify", label: "approval.step.hod_verify", resource: "expenses.admin.petty_cash.hod" },
-  ],
+  // Each spend is verified by the fleet manager only (the HOD verifies the whole list when the balance is low).
+  petty_cash_transactions: [{ step: "approval", label: "approval.step.fleet_manager_verify", resource: "expenses.admin.petty_cash" }],
   timesheets: [
     { step: "approval", label: "approval.step.fleet_manager", resource: "expenses.timesheet" },
     { step: "hod_approval", label: "approval.step.hod_approval", resource: "expenses.timesheet.hod" },
@@ -34,7 +33,7 @@ export const STAGED_STEPS: Record<string, ApprovalStep[]> = {
 };
 
 /** Requests that are verified rather than approved (the same steps, other words). */
-export const VERIFY_TABLES = new Set(["petty_cash_requests", "petty_cash_transactions"]);
+export const VERIFY_TABLES = new Set(["petty_cash_transactions"]);
 
 /** Tables whose approval sends email and SMS links. */
 export const LINK_TABLES = new Set(["leave_requests", "vehicle_requests", ...Object.keys(STAGED_STEPS)]);

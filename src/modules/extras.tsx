@@ -10,6 +10,7 @@ import type { DocRef } from "@/components/patterns/doc-button";
 import { WorkOrderEmail } from "@/components/modules/work-order-email";
 import { TravelNotify } from "@/components/modules/travel-notify";
 import { ViewAllDialog } from "@/components/modules/view-all-dialog";
+import { PettyCashHodVerify } from "@/components/modules/petty-cash-hod-verify";
 import { ExportMenu } from "@/components/patterns/export-menu";
 import { DocButton } from "@/components/patterns/doc-button";
 import { ToolboxCoverage, type CoverageTopic } from "@/components/modules/toolbox-coverage";
@@ -27,6 +28,9 @@ import { createClient } from "@/lib/supabase/server";
 import type { LoadedOptions } from "@/lib/data/records";
 import { daysFromNowISO, formatDate, formatNumber, formatTzs, todayISO } from "@/lib/utils";
 import { t } from "@/i18n";
+
+/** Below this balance in hand (TZS) the HOD verifies the list of a petty cash's transactions (as in the database). */
+const PETTY_CASH_HOD_THRESHOLD = 30000;
 
 /** Total topics and subtopics, and how many of each are covered. */
 function toolboxTiles(c: { topics: number; topicsCovered: number; subtopics: number; subtopicsCovered: number }) {
@@ -172,7 +176,7 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
                   {rows.map((r) => (
                     <tr key={r.id} className={r.id === record.id ? "border-t bg-muted/40" : "border-t"}>
                       <td className="py-1.5 pr-3">
-                        <Link href={`/administration/outstation/${r.id}`} className="font-medium hover:underline">
+                        <Link href={r.id === record.id ? `/administration/outstation/${r.id}` : `/peek/expenses.admin.outstation/${r.id}`} className="font-medium hover:underline">
                           {formatDate(r.date_from)}
                         </Link>
                       </td>
@@ -200,10 +204,10 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
       // recorded and verified one by one. Spending needs the proof of payment.
       const id = record.id as string;
       const [{ data: txns }, { data: proof }] = await Promise.all([
-        supabase.from("petty_cash_transactions").select("id, txn_date, description, quantity, unit, price_tzs, amount_tzs, status, approval_step, verified_by").eq("petty_cash_request_id", id).is("deleted_at", null).order("txn_date", { ascending: false }),
+        supabase.from("petty_cash_transactions").select("id, txn_date, description, quantity, unit, price_tzs, amount_tzs, status, approval_step, verified_by, vehicle:vehicles(registration)").eq("petty_cash_request_id", id).is("deleted_at", null).order("txn_date", { ascending: false }),
         supabase.from("attachments").select("id").eq("table_name", "petty_cash_requests").eq("row_id", id).is("deleted_at", null).ilike("label", `${t("admin.petty_cash.doc.proof_of_payment")}%`).limit(1),
       ]);
-      const rows = (txns ?? []) as { id: string; txn_date: string; description: string; quantity: number; unit: string | null; price_tzs: number; amount_tzs: number; status: string; verified_by: string | null }[];
+      const rows = (txns ?? []) as unknown as { id: string; txn_date: string; description: string; quantity: number; unit: string | null; price_tzs: number; amount_tzs: number; status: string; verified_by: string | null; vehicle: { registration: string } | null }[];
       const approved = record.status === "approved";
       const hasProof = (proof ?? []).length > 0;
       const canRecord = approved && hasProof && session.can("expenses.admin.petty_cash", "create");
@@ -215,6 +219,7 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
       const exportColumns = [
         { key: "date", header: t("common.date") },
         { key: "description", header: t("admin.petty_cash.description_field") },
+        { key: "vehicle", header: t("inspections.vehicle") },
         { key: "quantity", header: t("expenses.misc.quantity") },
         { key: "unit", header: t("expenses.misc.unit") },
         { key: "price", header: t("admin.petty_cash.price") },
@@ -225,6 +230,7 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
       const exportRows = rows.map((r) => ({
         date: formatDate(r.txn_date),
         description: r.description,
+        vehicle: r.vehicle?.registration ?? "",
         quantity: Number(r.quantity),
         unit: r.unit ?? "",
         price: Number(r.price_tzs),
@@ -241,8 +247,30 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
       pq = record.requester_id ? pq.eq("requester_id", record.requester_id as string) : pq.ilike("requester_name", String(record.requester_name ?? ""));
       const { data: theirs } = await pq;
       const requests = (theirs ?? []) as { id: string; request_date: string; purpose: string | null; amount_requested_tzs: number | null; amount_approved_tzs: number | null; amount_received_tzs: number | null; amount_spent_tzs: number | null; status: string }[];
+      // Balance in hand below the threshold: the HOD verifies the list of all the transactions.
+      const balance = received - spent;
+      const verifiedAt = (record.hod_list_verified_at as string | null) ?? null;
+      const verifiedCount = Number(record.hod_list_count ?? 0);
+      const verifiedNow = rows.filter((r) => r.status === "approved").length;
+      const lowBalance = approved && received > 0 && balance < PETTY_CASH_HOD_THRESHOLD;
+      const hodBlock = verifiedAt ? (
+        <div className="rounded-lg border border-success/40 bg-success-bg/40 p-3 text-sm">
+          <p className="font-medium text-success">{t("admin.petty_cash.hod_verified", { name: String(record.hod_list_verifier_name ?? ""), date: formatDate(verifiedAt, true) })}</p>
+          <p className="text-xs text-muted-foreground">{t("admin.petty_cash.hod_verified_detail", { count: verifiedCount, total: formatTzs(Number(record.hod_list_total_tzs ?? 0)) })}</p>
+          {verifiedNow > verifiedCount ? <p className="mt-1 text-xs text-warning">{t("admin.petty_cash.hod_new_since", { count: verifiedNow - verifiedCount })}</p> : null}
+        </div>
+      ) : lowBalance ? (
+        <div className="space-y-2 rounded-lg border border-warning/40 bg-warning-bg/40 p-3 text-sm">
+          <p className="font-medium">{t("admin.petty_cash.hod_verify_due", { amount: formatTzs(PETTY_CASH_HOD_THRESHOLD) })}</p>
+          <p className="text-xs text-muted-foreground">
+            {pending ? t("admin.petty_cash.hod_verify_wait") : t("admin.petty_cash.hod_verify_hint", { count: verifiedNow, total: formatTzs(spent) })}
+          </p>
+          {session.can("expenses.admin.petty_cash.hod", "approve") && !pending && verifiedNow > 0 ? <PettyCashHodVerify requestId={id} count={verifiedNow} total={spent} /> : null}
+        </div>
+      ) : null;
       return (
         <div className="space-y-2">
+        {hodBlock}
         <ViewAllDialog label={t("admin.petty_cash.view_all_transactions")} title={t("admin.petty_cash.transactions")} description={t("admin.petty_cash.view_all_hint", { count: rows.length })}>
         <div className="space-y-4">
           <HubSummary
@@ -289,6 +317,7 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
                     <tr>
                       <th className="py-1 pr-3">{t("common.date")}</th>
                       <th className="py-1 pr-3">{t("admin.petty_cash.description_field")}</th>
+                      <th className="py-1 pr-3">{t("inspections.vehicle")}</th>
                       <th className="py-1 pr-3 text-right">{t("expenses.misc.quantity")}</th>
                       <th className="py-1 pr-3 text-right">{t("admin.petty_cash.price")}</th>
                       <th className="py-1 pr-3 text-right">{t("expenses.misc.amount")}</th>
@@ -308,6 +337,7 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
                           </Link>
                         </td>
                         <td className="py-1.5 pr-3">{r.description}</td>
+                        <td className="py-1.5 pr-3 whitespace-nowrap">{r.vehicle?.registration ?? <span className="text-muted-foreground">—</span>}</td>
                         <td className="py-1.5 pr-3 text-right tabular-nums">
                           {formatNumber(Number(r.quantity), 2)} {r.unit ?? ""}
                         </td>
@@ -362,7 +392,7 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
                   <td className="py-1.5 pr-3 text-right tabular-nums">{formatTzs(Number(r.amount_spent_tzs ?? 0))}</td>
                   <td className="py-1.5 pr-3 text-right font-medium tabular-nums">{formatTzs(Number(r.amount_received_tzs ?? 0) - Number(r.amount_spent_tzs ?? 0))}</td>
                   <td className="py-1.5">
-                    <StatusChip status={r.status} label={r.status === "approved" ? t("status.verified") : undefined} />
+                    <StatusChip status={r.status} />
                   </td>
                 </tr>
               ))}
@@ -470,6 +500,99 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
         </Card>
       );
     }
+    case "misc_petty_cash": {
+      // A misc expense from petty cash: whose petty cash it is, and where it is changed.
+      if (record.source !== "petty_cash") return null;
+      return (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="text-base">{t("expenses.misc.from_petty_cash", { name: String(record.petty_cash_owner ?? "") })}</CardTitle>
+            <CardDescription>{t("expenses.misc.from_petty_cash_hint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            {record.petty_cash_transaction_id ? (
+              <Button asChild variant="outline" className="h-10">
+                <Link href={`/administration/petty-cash/transactions/${record.petty_cash_transaction_id as string}`}>{t("expenses.misc.open_transaction")}</Link>
+              </Button>
+            ) : null}
+            {record.petty_cash_request_id ? (
+              <Button asChild variant="outline" className="h-10">
+                <Link href={`/administration/petty-cash/${record.petty_cash_request_id as string}`}>{t("expenses.misc.open_petty_cash")}</Link>
+              </Button>
+            ) : null}
+          </CardContent>
+        </Card>
+      );
+    }
+    case "driver_done_courses": {
+      // Above a new training record for a driver: each course they have done (the latest of each), when,
+      // by whom and until when, so a course still valid is not recorded again by mistake.
+      const driverId = record.driver_id as string | null;
+      if (!driverId) return null;
+      const [{ data }, { data: driver }] = await Promise.all([
+        supabase
+          .from("mandatory_training_courses")
+          .select("id, training_id, course, trainer, date_completed, refresher_date, training:mandatory_trainings!inner(driver_id, deleted_at)")
+          .eq("training.driver_id", driverId)
+          .is("training.deleted_at", null)
+          .is("deleted_at", null)
+          .order("date_completed", { ascending: false, nullsFirst: false }),
+        supabase.from("drivers").select("full_name").eq("id", driverId).maybeSingle(),
+      ]);
+      const seen = new Set<string>();
+      const list = ((data ?? []) as unknown as { id: string; training_id: string; course: string; trainer: string | null; date_completed: string | null; refresher_date: string | null }[]).filter((x) => {
+        if (seen.has(x.course)) return false;
+        seen.add(x.course);
+        return true;
+      });
+      const name = (driver as { full_name?: string } | null)?.full_name ?? "";
+      const today = todayISO();
+      const yearAgo = daysFromNowISO(-365);
+      return (
+        <Card className="mb-4">
+          <CardHeader>
+            <CardTitle className="text-base">{t("training.done_courses_title", { name })}</CardTitle>
+            <CardDescription>{list.length ? t("training.done_courses_hint") : t("training.done_courses_none")}</CardDescription>
+          </CardHeader>
+          {list.length ? (
+            <CardContent className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-sm">
+                <thead className="text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="py-1 pr-3">{t("expenses.trainings.course")}</th>
+                    <th className="py-1 pr-3">{t("expenses.trainings.date_completed")}</th>
+                    <th className="py-1 pr-3">{t("expenses.trainings.trainer")}</th>
+                    <th className="py-1 pr-3">{t("expenses.trainings.refresher")}</th>
+                    <th className="py-1">{t("common.status")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.map((x) => {
+                    const valid = x.refresher_date ? x.refresher_date >= today : true;
+                    const recent = !!x.date_completed && x.date_completed >= yearAgo;
+                    return (
+                      <tr key={x.id} className="border-t">
+                        <td className="py-1.5 pr-3 font-medium">{t(`expenses.trainings.course.${x.course}`)}</td>
+                        <td className="py-1.5 pr-3 whitespace-nowrap">{formatDate(x.date_completed)}</td>
+                        <td className="py-1.5 pr-3">{x.trainer ?? ""}</td>
+                        <td className="py-1.5 pr-3">{x.refresher_date ? <ReminderChip date={x.refresher_date} showDate /> : <span className="text-muted-foreground">{t("expenses.trainings.done_once")}</span>}</td>
+                        <td className="py-1.5">
+                          {valid ? (
+                            <StatusChip status="valid" tone="success" label={recent ? t("training.done_this_year") : t("training.still_valid")} />
+                          ) : (
+                            <StatusChip status="expired" tone="danger" label={t("training.needs_refresher")} />
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </CardContent>
+          ) : null}
+        </Card>
+      );
+    }
     case "toolbox_coverage": {
       // The talk's totals, then each topic with its subtopics to tick and its proof.
       const id = record.id as string;
@@ -568,7 +691,7 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
                   {list.map((x) => (
                     <tr key={x.id} className={x.id === record.id ? "border-t bg-muted/40" : "border-t"}>
                       <td className="py-2 pr-3 whitespace-nowrap">
-                        <Link href={`/daily-use/trip-requests/${x.id}`} className="font-medium hover:underline">
+                        <Link href={x.id === record.id ? `/daily-use/trip-requests/${x.id}` : `/peek/daily_use.trip_requests/${x.id}`} className="font-medium hover:underline">
                           {formatDate(x.requested_at, true)}
                         </Link>
                       </td>
@@ -714,8 +837,17 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
               </thead>
               <tbody>
                 {((taken ?? []) as Record<string, unknown>[]).map((r) => (
-                  <tr key={r.id as string} className="border-t">
-                    <td className="py-1.5">{formatDate(r.date_from as string)}</td>
+                  <tr key={r.id as string} className={r.id === record.id ? "border-t bg-muted/40" : "border-t"}>
+                    <td className="py-1.5">
+                      {/* Another leave of the person: all its details in a dialog, then back here. */}
+                      {r.id === record.id ? (
+                        formatDate(r.date_from as string)
+                      ) : (
+                        <Link href={`/peek/expenses.leave.requests/${r.id as string}`} className="font-medium hover:underline">
+                          {formatDate(r.date_from as string)}
+                        </Link>
+                      )}
+                    </td>
                     <td className="py-1.5">{formatDate(r.date_to as string)}</td>
                     <td className="py-1.5 tabular-nums">{r.total_days as number}</td>
                     <td className="py-1.5">{(r.category as { name?: string } | null)?.name ?? ""}</td>
@@ -805,18 +937,18 @@ export async function ListExtra({ name, searchParams, landOn }: { name: string; 
         supabase.from("drivers").select("id, full_name, driver_categories").is("deleted_at", null).eq("is_active", true).order("full_name"),
         supabase
           .from("mandatory_training_courses")
-          .select("course, date_completed, refresher_date, training:mandatory_trainings!inner(driver_id, deleted_at)")
+          .select("course, trainer, training_id, date_completed, refresher_date, training:mandatory_trainings!inner(driver_id, deleted_at)")
           .is("training.deleted_at", null)
           .is("deleted_at", null)
           .not("date_completed", "is", null)
           .limit(20000),
         supabase.from("training_plans").select("id, driver_id, course, planned_date, notes, created_at").is("deleted_at", null).order("planned_date", { ascending: true }).limit(20000),
       ]);
-      const latest = new Map<string, { done: string; until: string | null }>();
-      for (const l of (lines ?? []) as unknown as { course: string; date_completed: string; refresher_date: string | null; training: { driver_id: string } }[]) {
+      const latest = new Map<string, { done: string; until: string | null; trainer: string | null; trainingId: string }>();
+      for (const l of (lines ?? []) as unknown as { course: string; trainer: string | null; training_id: string; date_completed: string; refresher_date: string | null; training: { driver_id: string } }[]) {
         const k = `${l.training.driver_id}|${l.course}`;
         const cur = latest.get(k);
-        if (!cur || l.date_completed > cur.done) latest.set(k, { done: l.date_completed, until: l.refresher_date });
+        if (!cur || l.date_completed > cur.done) latest.set(k, { done: l.date_completed, until: l.refresher_date, trainer: l.trainer, trainingId: l.training_id });
       }
       // A plan stays open until a training of that course is done on or after the day it was made.
       const planOf = new Map<string, MatrixPlan>();
@@ -845,7 +977,7 @@ export async function ListExtra({ name, searchParams, landOn }: { name: string; 
           if (isRequired(need) && (state === "missing" || state === "expired")) missing++;
           const plan = planOf.get(`${d.id}|${course}`) ?? null;
           if (plan) planned++;
-          return { course, need, done, until, state, plan } as MatrixDriver["cells"][number];
+          return { course, need, done, until, state, plan, trainer: got?.trainer ?? null, trainingId: got?.trainingId ?? null } as MatrixDriver["cells"][number];
         });
         if (cats.length && missing === 0) compliant++;
         if (missing) gaps++;

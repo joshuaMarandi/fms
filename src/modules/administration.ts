@@ -187,13 +187,13 @@ export const pettyCash: ModuleDef = {
   exportName: "petty-cash",
   optionSources: [],
   isRequest: true,
-  // Verified by the fleet manager (the amount) and the HOD, then emailed to finance, who give the money
+  // Approved by the fleet manager (the amount) and the HOD, then emailed to finance, who give the money
   // and upload the proof of payment from the email link; each spend is a transaction of its own.
   editableStatuses: ["draft", "rejected", "approved"],
   listExtra: "petty_cash_summary",
-  // Under the decision: View all transactions (the totals, every spend, and Add transaction).
+  // Under the decision: the HOD's check of the transactions when the balance is low, and View all
+  // transactions (the totals, every spend, and Add transaction).
   sideExtra: "petty_cash_transactions",
-  statusLabels: { approved: "status.verified" },
   approvalExtra: (_options, record) => [{ name: "amount_approved", label: t("admin.petty_cash.amount_approved"), control: "number", required: true, defaultValue: (record.amount_requested_tzs as number | null) ?? "" }],
   titleOf: (r) => `${r.requester_name ?? ""} ${r.request_date ?? ""}`.trim(),
   schema: {
@@ -365,7 +365,7 @@ const travelModule = (direction: "departure" | "arrival"): ModuleDef => ({
   },
 });
 
-/** One spend of a petty cash request, with its receipt. Verified by the fleet manager, then the HOD. */
+/** One spend of a petty cash request, on a vehicle, with its receipt. Verified by the fleet manager. */
 export const pettyCashTransactions: ModuleDef = {
   key: "expenses.admin.petty_cash.transactions",
   path: "/administration/petty-cash/transactions",
@@ -376,10 +376,11 @@ export const pettyCashTransactions: ModuleDef = {
   description: "admin.petty_cash.transactions_description",
   newLabel: "admin.petty_cash.add_transaction",
   exportName: "petty-cash-transactions",
-  optionSources: ["petty_cash_requests"],
+  optionSources: ["petty_cash_requests", "vehicles"],
   isRequest: true,
   editableStatuses: ["draft", "rejected"],
-  // Transactions are verified (fleet manager, then HOD), not approved.
+  // Transactions are verified by the fleet manager, not approved. Once verified each is also a
+  // miscellaneous expense (from petty cash).
   statusLabels: { approved: "status.verified" },
   titleOf: (r) => `${r.description ?? ""} ${r.txn_date ?? ""}`.trim(),
   schema: {
@@ -394,6 +395,7 @@ export const pettyCashTransactions: ModuleDef = {
           { name: "petty_cash_request_id", label: "admin.petty_cash.request_for", control: "select", source: "petty_cash_requests", required: true, description: "admin.petty_cash.request_for_hint" },
           { name: "txn_date", label: "common.date", control: "date", required: true },
           { name: "description", label: "admin.petty_cash.description_field", control: "text", required: true },
+          { name: "vehicle_id", label: "admin.petty_cash.vehicle_used", control: "select", source: "vehicles", required: true, description: "admin.petty_cash.vehicle_used_hint" },
           { name: "quantity", label: "expenses.misc.quantity", control: "number", min: 0, step: 0.01, required: true },
           { name: "unit", label: "expenses.misc.unit", control: "text" },
           { name: "price_tzs", label: "admin.petty_cash.price", control: "number", min: 0, unit: "TZS", required: true },
@@ -408,19 +410,20 @@ export const pettyCashTransactions: ModuleDef = {
     ],
   },
   list: {
-    select: "*, request:petty_cash_requests(requester_name, purpose)",
+    select: "*, request:petty_cash_requests(requester_name, purpose), vehicle:vehicles(registration)",
     orderBy: { column: "txn_date", ascending: false },
-    searchKeys: ["description", "request.requester_name", "status"],
+    searchKeys: ["description", "request.requester_name", "vehicle.registration", "status"],
     statusColumn: "status",
     columns: [
       { key: "txn_date", header: "common.date", type: "date" },
       { key: "request.requester_name", header: "admin.petty_cash.requester" },
       { key: "description", header: "admin.petty_cash.description_field" },
+      { key: "vehicle.registration", header: "inspections.vehicle" },
       { key: "quantity", header: "expenses.misc.quantity", type: "number" },
       { key: "price_tzs", header: "admin.petty_cash.price", type: "tzs" },
       { key: "amount_tzs", header: "expenses.misc.amount", type: "tzs" },
       { key: "status", header: "common.status", type: "status" },
-      // Who verified it: the fleet manager, then the HOD (kept by the database).
+      // Who verified it: the fleet manager (kept by the database).
       { key: "verified_by", header: "admin.petty_cash.verified_by", type: "items" },
     ],
   },
@@ -429,7 +432,16 @@ export const pettyCashTransactions: ModuleDef = {
 export const travelDepartures = travelModule("departure");
 export const travelArrivals = travelModule("arrival");
 
-/** Fleet expenses: anything bought for the fleet that has no page of its own. */
+const MISC_SOURCES: Option[] = [
+  { value: "direct", label: "expenses.misc.source.direct" },
+  { value: "petty_cash", label: "expenses.misc.source.petty_cash" },
+];
+
+/**
+ * Vehicle operations: anything bought for the fleet that has no page of its own. Verified petty cash
+ * transactions are here too (from petty cash, with whose petty cash it is); they are changed on the
+ * transaction.
+ */
 export const miscExpenses: ModuleDef = {
   key: "expenses.misc",
   path: "/expenses/misc",
@@ -442,8 +454,11 @@ export const miscExpenses: ModuleDef = {
   exportName: "miscellaneous-expenses",
   optionSources: ["vehicles"],
   titleOf: (r) => `${r.description ?? ""} ${r.expense_date ?? ""}`.trim(),
+  lockedWhen: (r) => r.source === "petty_cash",
+  detailExtra: "misc_petty_cash",
   schema: {
     table: "misc_expenses",
+    omitOnSave: ["source", "petty_cash_transaction_id", "petty_cash_request_id", "petty_cash_owner"],
     resource: "expenses.misc",
     sections: [
       {
@@ -471,15 +486,30 @@ export const miscExpenses: ModuleDef = {
   list: {
     select: "*, vehicle:vehicles(registration)",
     orderBy: { column: "expense_date", ascending: false },
-    searchKeys: ["vehicle.registration", "description", "supplier"],
+    searchKeys: ["vehicle.registration", "description", "supplier", "petty_cash_owner"],
     columns: [
       { key: "expense_date", header: "common.date", type: "date" },
       { key: "vehicle.registration", header: "inspections.vehicle" },
       { key: "description", header: "expenses.misc.description_field" },
+      // Recorded here, or a verified petty cash transaction (with whose petty cash it is).
+      { key: "source", header: "expenses.misc.source", type: "label", options: MISC_SOURCES },
+      { key: "petty_cash_owner", header: "expenses.misc.petty_cash_owner" },
       { key: "quantity", header: "expenses.misc.quantity", type: "number", digits: 2 },
       { key: "unit", header: "expenses.misc.unit" },
       { key: "unit_price_tzs", header: "expenses.misc.unit_price", type: "tzs" },
       { key: "amount_tzs", header: "expenses.misc.amount", type: "tzs" },
     ],
   },
+};
+
+/** Fleet expenses > Miscellaneous expenses records: read from Vehicle operations > Miscellaneous expenses. */
+export const miscExpenseRecords: ModuleDef = {
+  ...miscExpenses,
+  key: "expenses.misc.records",
+  path: "/expenses/misc-records",
+  viewOnly: true,
+  recordPath: "/expenses/misc",
+  title: "expenses.misc_records.title",
+  description: "expenses.misc_records.description",
+  exportName: "miscellaneous-expenses-records",
 };

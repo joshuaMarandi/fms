@@ -18,7 +18,17 @@ import { t } from "@/i18n";
 
 /** A training planned for a driver (no document); open until the training is recorded. */
 export type MatrixPlan = { id: string; date: string; notes: string | null };
-export type MatrixCell = { course: TrainingCourse; need: Need | null; done: string | null; until: string | null; state: "valid" | "due" | "expired" | "missing"; plan?: MatrixPlan | null };
+export type MatrixCell = {
+  course: TrainingCourse;
+  need: Need | null;
+  done: string | null;
+  until: string | null;
+  state: "valid" | "due" | "expired" | "missing";
+  plan?: MatrixPlan | null;
+  /** The latest training of the course: its trainer and the record it is on. */
+  trainer?: string | null;
+  trainingId?: string | null;
+};
 export type MatrixDriver = { id: string; name: string; categories: string[]; cells: MatrixCell[]; missing: number };
 
 /** Short column headings (the full name is the tooltip). */
@@ -91,8 +101,9 @@ export function TrainingMatrix({ drivers, canAdd, canPlan = false }: { drivers: 
                 </th>
                 {d.cells.map((cell) => (
                   <td key={cell.course} className="border-b px-1 py-1.5">
-                    {canPlan && cell.need !== "N" ? (
-                      <button type="button" className="block w-full rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => setPlanning({ driver: d, cell })} aria-label={`${t("training.plan.add")}: ${d.name}, ${t(`expenses.trainings.course.${cell.course}`)}`}>
+                    {/* A course done opens its details; a gap opens the plan (for those who plan). */}
+                    {cell.done || cell.plan || (canPlan && cell.need !== "N") ? (
+                      <button type="button" className="block w-full rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => setPlanning({ driver: d, cell })} aria-label={`${cell.done ? t("training.view_course") : t("training.plan.add")}: ${d.name}, ${t(`expenses.trainings.course.${cell.course}`)}`}>
                         <Cell cell={cell} />
                       </button>
                     ) : (
@@ -119,15 +130,15 @@ export function TrainingMatrix({ drivers, canAdd, canPlan = false }: { drivers: 
           </tbody>
         </table>
       </CardContent>
-      {planning ? <PlanDialog driver={planning.driver} cell={planning.cell} onClose={() => setPlanning(null)} /> : null}
+      {planning ? <PlanDialog driver={planning.driver} cell={planning.cell} canPlan={canPlan && planning.cell.need !== "N"} onClose={() => setPlanning(null)} /> : null}
     </Card>
   );
 }
 
 const REVALIDATE = ["/expenses/trainings/mandatory", "/expenses/trainings/matrix"];
 
-/** Plan a training for a driver: the course and a date, no document. */
-function PlanDialog({ driver, cell, onClose }: { driver: MatrixDriver; cell: MatrixCell; onClose: () => void }) {
+/** A course of a driver: when it was last done (by whom, until when), and its plan: a date, no document. */
+function PlanDialog({ driver, cell, canPlan, onClose }: { driver: MatrixDriver; cell: MatrixCell; canPlan: boolean; onClose: () => void }) {
   const router = useRouter();
   const [date, setDate] = React.useState(cell.plan?.date ?? todayISO());
   const [notes, setNotes] = React.useState(cell.plan?.notes ?? "");
@@ -141,11 +152,35 @@ function PlanDialog({ driver, cell, onClose }: { driver: MatrixDriver; cell: Mat
     <Dialog open onOpenChange={(o) => (o ? null : onClose())}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{cell.plan ? t("training.plan.edit") : t("training.plan.add")}</DialogTitle>
+          <DialogTitle>{cell.done ? t(`expenses.trainings.course.${cell.course}`) : cell.plan ? t("training.plan.edit") : t("training.plan.add")}</DialogTitle>
           <DialogDescription>
-            {driver.name} · {t(`expenses.trainings.course.${cell.course}`)} ({t(frequencyKey(cell.course))})
+            {driver.name} · {cell.done ? "" : `${t(`expenses.trainings.course.${cell.course}`)} `}({t(frequencyKey(cell.course))})
           </DialogDescription>
         </DialogHeader>
+        {cell.done ? (
+          <div className="space-y-3 rounded-lg border p-3 text-sm">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+              <div>
+                <dt className="text-xs text-muted-foreground">{t("expenses.trainings.date_completed")}</dt>
+                <dd className="font-medium">{formatDate(cell.done)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">{t("expenses.trainings.trainer")}</dt>
+                <dd className="font-medium">{cell.trainer || "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">{t("expenses.trainings.refresher")}</dt>
+                <dd className="font-medium">{cell.until ? formatDate(cell.until) : t("expenses.trainings.done_once")}</dd>
+              </div>
+            </dl>
+            {cell.trainingId ? (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/expenses/trainings/mandatory/${cell.trainingId}`}>{t("training.open_record")}</Link>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {canPlan ? (
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -194,10 +229,17 @@ function PlanDialog({ driver, cell, onClose }: { driver: MatrixDriver; cell: Mat
               {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={pending}>
-              {t("common.save")}
+              {cell.done && !cell.plan ? t("training.plan.save_next") : t("common.save")}
             </Button>
           </DialogFooter>
         </form>
+        ) : (
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("common.close")}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

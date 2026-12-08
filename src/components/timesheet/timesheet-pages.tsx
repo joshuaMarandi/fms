@@ -21,6 +21,13 @@ const n = (v: unknown) => (v === null || v === undefined || v === "" ? 0 : Numbe
 const hhmm = (v: unknown) => (v ? String(v).slice(0, 5) : "—");
 const notDeleted = <T extends { deleted_at?: string | null }>(rows: T[] | null | undefined) => (rows ?? []).filter((r) => !r.deleted_at);
 
+/** The day after an ISO date. */
+function nextDay(iso: string) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
 /** Months (index 0–11) of the year that a leave period touches. */
 function monthsTouched(from: string, to: string, year: number): number[] {
   const out: number[] = [];
@@ -40,7 +47,7 @@ export async function TimesheetEmployees({ searchParams }: { searchParams: SP })
   const year = Number.isInteger(yearParam) && yearParam >= 2000 && yearParam <= 2100 ? yearParam : thisYear;
   const supabase = await createClient();
 
-  const [{ data: sheets }, { data: plans }, { data: users }, { data: hiddenRoles }] = await Promise.all([
+  const [{ data: sheets }, { data: plans }, { data: users }, { data: hiddenRoles }, { data: onLeave }] = await Promise.all([
     supabase
       .from("timesheets")
       .select("id, employee_id, employee_name, employment_number, job_title, period_month, days:timesheet_days(work_date, day_type, deleted_at)")
@@ -53,7 +60,13 @@ export async function TimesheetEmployees({ searchParams }: { searchParams: SP })
       : Promise.resolve({ data: [] }),
     // Roles switched off for the timesheet in Settings, Roles.
     companyId ? supabase.from("timesheet_hidden_roles").select("role_id").eq("company_id", companyId) : Promise.resolve({ data: [] }),
+    // Who is on approved leave today.
+    supabase.from("leave_requests").select("employee_id, date_to").in("status", ["approved", "completed"]).is("deleted_at", null).lte("date_from", today).gte("date_to", today),
   ]);
+  const leaveUntil = new Map<string, string>();
+  for (const l of (onLeave ?? []) as { employee_id: string | null; date_to: string }[]) {
+    if (l.employee_id && (!leaveUntil.has(l.employee_id) || l.date_to > leaveUntil.get(l.employee_id)!)) leaveUntil.set(l.employee_id, l.date_to);
+  }
   const hidden = new Set(((hiddenRoles ?? []) as { role_id: string }[]).map((r) => r.role_id));
 
   type Acc = EmployeeRow & { months: Set<number>; periods: { from: string; to: string }[] };
@@ -62,7 +75,7 @@ export async function TimesheetEmployees({ searchParams }: { searchParams: SP })
     const key = id ?? `name:${name}`;
     let p = people.get(key);
     if (!p) {
-      p = { id: key, href: id ? `/expenses/timesheet?employee=${id}` : null, employee: name, employment_number: "", position: "", latest: null, absent: 0, planned: "", taken: [], months: new Set(), periods: [] };
+      p = { id: key, href: id ? `/expenses/timesheet?employee=${id}` : null, employee: name, employment_number: "", position: "", latest: null, absent: 0, planned: "", taken: [], onLeaveUntil: id ? (leaveUntil.get(id) ?? null) : null, months: new Set(), periods: [] };
       people.set(key, p);
     }
     return p;
@@ -213,7 +226,7 @@ export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { emp
   const supabase = await createClient();
 
   const valid = /^[0-9a-f-]{36}$/i.test(employeeId);
-  const [{ data: person }, { data: days }, { data: sheetData }] = valid
+  const [{ data: person }, { data: days }, { data: sheetData }, { data: leaveData }] = valid
     ? await Promise.all([
         supabase.from("profiles").select("full_name, employment_number, job_title, department, employer, company:companies(name, settings)").eq("id", employeeId).maybeSingle(),
         supabase
@@ -226,8 +239,17 @@ export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { emp
           .lte("work_date", to)
           .order("work_date"),
         supabase.from("timesheets").select("*").eq("employee_id", employeeId).eq("period_month", from).is("deleted_at", null).maybeSingle(),
+        // Approved leave in the month: those days read "On leave".
+        supabase
+          .from("leave_requests")
+          .select("id, date_from, date_to, category:leave_categories(name)")
+          .eq("employee_id", employeeId)
+          .in("status", ["approved", "completed"])
+          .is("deleted_at", null)
+          .lte("date_from", to)
+          .gte("date_to", from),
       ])
-    : [{ data: null }, { data: [] }, { data: null }];
+    : [{ data: null }, { data: [] }, { data: null }, { data: [] }];
 
   type Day = { id: string; timesheet_id: string; work_date: string; day_type: string; shift: string; time_in: string | null; time_out: string | null; break_from: string | null; break_to: string | null; total_hours: number; overtime_hours: number; special_overtime_hours: number; allowance_tzs: number };
   const list = (days ?? []) as unknown as Day[];
@@ -267,6 +289,41 @@ export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { emp
     };
   });
 
+  // Days of approved leave: a recorded day on them says so; a day not recorded is shown as on leave.
+  const leaveOn = new Map<string, { id: string; category: string }>();
+  for (const l of (leaveData ?? []) as unknown as { id: string; date_from: string; date_to: string; category: { name?: string } | null }[]) {
+    for (let d = l.date_from < from ? from : l.date_from; d <= (l.date_to > to ? to : l.date_to); d = nextDay(d)) leaveOn.set(d, { id: l.id, category: l.category?.name ?? "" });
+  }
+  const recordedDates = new Set(rows.map((r) => r.work_date));
+  for (const r of rows) {
+    const l = leaveOn.get(r.work_date);
+    if (l) Object.assign(r, { onLeave: l.category, leaveId: l.id });
+  }
+  for (const [date, l] of leaveOn) {
+    if (recordedDates.has(date)) continue;
+    rows.push({
+      id: `leave-${date}`,
+      timesheet_id: "",
+      work_date: date,
+      day_type: "leave",
+      shift: "",
+      time_in: "—",
+      time_out: "—",
+      total: 0,
+      day_time: 0,
+      night_time: 0,
+      overtime: 0,
+      special: 0,
+      allowance: 0,
+      values: { work_date: date, day_type: "leave", shift: "", time_in: "", break_from: "", break_to: "", time_out: "", overtime_hours: "", special_overtime_hours: "", allowance_tzs: "" },
+      onLeave: l.category,
+      leaveId: l.id,
+      fromLeave: true,
+    });
+  }
+  rows.sort((a, b) => a.work_date.localeCompare(b.work_date));
+  const leaveDays = leaveOn.size;
+
   const worked = rows.filter((r) => r.total > 0);
   const sum = (pick: (r: DayRow) => number, of: DayRow[] = rows) => of.reduce((s, r) => s + pick(r), 0);
   const byShift = Object.fromEntries(shifts.map((s) => [s.code, worked.filter((r) => r.shift === s.code)])) as Record<string, DayRow[]>;
@@ -274,7 +331,11 @@ export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { emp
   const absent = rows.filter((r) => r.day_type === "absent").length;
 
   const tiles: Tile[] = [
-    { label: t("timesheet.tile.records"), value: formatNumber(rows.length), lines: [t("timesheet.tile.worked_absent", { worked: worked.length, absent })] },
+    {
+      label: t("timesheet.tile.records"),
+      value: formatNumber(rows.filter((r) => !r.fromLeave).length),
+      lines: [t("timesheet.tile.worked_absent", { worked: worked.length, absent }), ...(leaveDays ? [t("timesheet.tile.on_leave", { count: leaveDays })] : [])],
+    },
     {
       label: t("timesheet.tile.working_hours"),
       value: h(sum((r) => r.total)),

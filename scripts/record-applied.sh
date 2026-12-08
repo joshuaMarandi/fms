@@ -87,6 +87,9 @@ marker() {
     20261230005600_*) fn "roster_set_shift(uuid,date,text)" ;;
     20261231005700_*) tbl company_shifts ;;
     20270101005800_*) col roles is_developer ;;
+    20270102005900_*) fn "incidents_crash_category()" ;;
+    20270103006000_*) tbl mandatory_training_courses ;;
+    20270104006100_*) col misc_expenses petty_cash_transaction_id ;;
     *) echo "" ;;
   esac
 }

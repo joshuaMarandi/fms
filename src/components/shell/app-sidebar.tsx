@@ -121,6 +121,16 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
   const groupActive = (node: ResourceNode) =>
     isActive(node.path) || node.children.some((c) => isActive(c.path) || c.children.some((g) => isActive(g.path)));
 
+  // One group open at a time: opening another closes the one open. The group of the page shown opens
+  // when the page changes.
+  const activeGroup = tree.find((n) => n.children.length > 0 && groupActive(n))?.key ?? null;
+  const [openGroup, setOpenGroup] = React.useState<string | null>(activeGroup);
+  const [lastPath, setLastPath] = React.useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    if (activeGroup) setOpenGroup(activeGroup);
+  }
+
   const badgeFor = (key: string) => {
     if (key === "daily_use" || key === "expenses") return counts.pendingApprovals > 0 ? counts.pendingApprovals : null;
     if (key === "fleet_safety") return counts.openAnomalies > 0 ? counts.openAnomalies : null;
@@ -176,7 +186,7 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
                 }
 
                 return (
-                  <Collapsible key={node.key} asChild defaultOpen={groupActive(node)} className="group/collapsible">
+                  <Collapsible key={node.key} asChild open={openGroup === node.key} onOpenChange={(o) => setOpenGroup(o ? node.key : null)} className="group/collapsible">
                     <SidebarMenuItem>
                       <CollapsibleTrigger asChild>
                         <SidebarMenuButton tooltip={numbered} isActive={isActive(node.path) && pathname === basePath(node.path)} className="h-10 data-active:bg-sidebar-active data-active:text-sidebar-accent-foreground">

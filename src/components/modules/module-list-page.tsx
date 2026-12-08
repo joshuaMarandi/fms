@@ -15,6 +15,7 @@ export async function ModuleListPage({ moduleKey, searchParams, embedded = false
 
   let query = supabase.from(def.table).select(def.list.select).is("deleted_at", null);
   for (const [k, v] of Object.entries(def.list.eq ?? {})) query = query.eq(k, v);
+  for (const [k, v] of Object.entries(def.list.in ?? {})) query = query.in(k, v);
   if (def.list.orderBy) query = query.order(def.list.orderBy.column, { ascending: def.list.orderBy.ascending ?? true });
   query = query.limit(1000);
   const { data, error } = await query;
@@ -52,6 +53,35 @@ export async function ModuleListPage({ moduleKey, searchParams, embedded = false
         const k = String(r[key] ?? "") || r.id;
         return { ...r, ...(merged.get(k) ?? {}), records_count: counts.get(k) ?? 1 };
       });
+  }
+  // A list shown as lines: without deleted items, one per value of uniqueBy, in order, with their documents.
+  const lines = def.list.lines;
+  if (lines) {
+    const desc = lines.descending ? -1 : 1;
+    for (const r of rows) {
+      const all = (Array.isArray(r[lines.field]) ? (r[lines.field] as Record<string, unknown>[]) : []).filter((x) => !x.deleted_at);
+      all.sort((a, b) => desc * String(a[lines.sortBy] ?? "").localeCompare(String(b[lines.sortBy] ?? "")));
+      const seen = new Set<string>();
+      r[lines.field] = lines.uniqueBy
+        ? all.filter((x) => {
+            const k = String(x[lines.uniqueBy!] ?? "");
+            if (seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          })
+        : all;
+    }
+    if (lines.docs) {
+      const cfg = lines.docs;
+      const items = rows.flatMap((r) => r[lines.field] as Record<string, unknown>[]);
+      const docs = await loadDocs(cfg.table, [...new Set(items.map((x) => String(x[cfg.parentKey] ?? "")).filter(Boolean))]);
+      for (const x of items) {
+        const of = docs.get(String(x[cfg.parentKey] ?? "")) ?? [];
+        const label = cfg.label?.(x);
+        const own = label ? of.filter((d) => d.label === label) : of;
+        x._docs = own.length ? own : of;
+      }
+    }
   }
   const docsCol = def.list.columns.find((c) => c.type === "docs");
   if (docsCol && rows.length) {

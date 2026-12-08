@@ -2,7 +2,7 @@ import { allFields, type Field } from "@/lib/forms/schema";
 import type { ColumnSpec, ModuleDef } from "./types";
 import { dailyInspections, mobilizationInspections, thirdPartyInspections, weeklyInspections } from "./inspections";
 import { fuelIssues, fuelLog, kmLogs, tripRequests } from "./daily-use";
-import { fleetRoster, miscExpenses, outstationAllowances, pettyCash, pettyCashTransactions, travelArrivals, travelDepartures } from "./administration";
+import { fleetRoster, miscExpenseRecords, miscExpenses, outstationAllowances, pettyCash, pettyCashTransactions, travelArrivals, travelDepartures } from "./administration";
 import {
   fuelExpenses,
   incidents,
@@ -19,7 +19,9 @@ import {
   mandatoryTrainings,
   timesheets,
   toolboxPlans,
+  tyreCost,
   tyreRequests,
+  washCost,
   washRequests,
 } from "./expenses";
 
@@ -42,6 +44,8 @@ const DEFINED: ModuleDef[] = [
   repairCostOnly,
   tyreRequests,
   washRequests,
+  tyreCost,
+  washCost,
   mandatoryTrainings,
   toolboxPlans,
   timesheets,
@@ -54,6 +58,7 @@ const DEFINED: ModuleDef[] = [
   pettyCash,
   pettyCashTransactions,
   miscExpenses,
+  miscExpenseRecords,
   travelDepartures,
   travelArrivals,
 ];

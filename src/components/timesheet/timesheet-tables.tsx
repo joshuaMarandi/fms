@@ -26,6 +26,8 @@ export type EmployeeRow = {
   absent: number;
   planned: string;
   taken: string[];
+  /** On approved leave today: the last day of it. */
+  onLeaveUntil: string | null;
 };
 
 const dash = <span className="text-muted-foreground">—</span>;
@@ -35,7 +37,17 @@ export function EmployeesTable({ rows }: { rows: EmployeeRow[] }) {
   const can = useCan();
   const columns = React.useMemo<ColumnDef<EmployeeRow, unknown>[]>(
     () => [
-      { id: "employee", header: t("expenses.timesheet.employee_name"), accessorKey: "employee", cell: ({ row }) => <span className="font-medium">{row.original.employee}</span> },
+      {
+        id: "employee",
+        header: t("expenses.timesheet.employee_name"),
+        accessorKey: "employee",
+        cell: ({ row }) => (
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{row.original.employee}</span>
+            {row.original.onLeaveUntil ? <StatusChip status="leave" tone="info" label={t("timesheet.on_leave_until", { date: formatDate(row.original.onLeaveUntil) })} /> : null}
+          </span>
+        ),
+      },
       { id: "employment_number", header: t("timesheet.col.emp_no"), accessorKey: "employment_number", cell: ({ row }) => row.original.employment_number || dash },
       { id: "position", header: t("expenses.timesheet.position"), accessorKey: "position", cell: ({ row }) => row.original.position || dash },
       { id: "latest", header: t("timesheet.col.latest"), accessorKey: "latest", cell: ({ row }) => (row.original.latest ? formatDate(row.original.latest) : dash) },
@@ -98,6 +110,11 @@ export type DayRow = {
   allowance: number;
   /** The day as entered, for changing it. */
   values: DayValues;
+  /** On approved leave that day: the leave category (may be empty), and the leave request. */
+  onLeave?: string;
+  leaveId?: string;
+  /** Not recorded on the timesheet: shown from the approved leave only. */
+  fromLeave?: boolean;
 };
 
 const hours = (v: number) => (v ? `${formatNumber(v, 2)} h` : "—");
@@ -118,7 +135,7 @@ export function DaysTable({ rows, employeeId, month, editable, signature, shifts
   const mayEdit = editable && can("expenses.timesheet", "edit");
 
   // A new day: the day after the last one recorded, on the same shift.
-  const sorted = [...rows].sort((a, b) => a.work_date.localeCompare(b.work_date));
+  const sorted = rows.filter((r) => !r.fromLeave).sort((a, b) => a.work_date.localeCompare(b.work_date));
   const lastRow = sorted[sorted.length - 1];
   let nextDate = `${month}-01`;
   if (lastRow) {
@@ -145,7 +162,21 @@ export function DaysTable({ rows, employeeId, month, editable, signature, shifts
     const cols: ColumnDef<DayRow, unknown>[] = [
       { id: "work_date", header: t("expenses.timesheet.work_date"), accessorKey: "work_date", cell: ({ row }) => formatDate(row.original.work_date) },
       { id: "weekday", header: t("expenses.timesheet.day"), accessorFn: (r) => new Date(`${r.work_date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" }) },
-      { id: "day_type", header: t("expenses.timesheet.day_type"), accessorFn: (r) => t(`expenses.timesheet.day_type.${r.day_type}`) },
+      {
+        id: "day_type",
+        header: t("expenses.timesheet.day_type"),
+        accessorFn: (r) => (r.onLeave !== undefined ? t("timesheet.on_leave") : t(`expenses.timesheet.day_type.${r.day_type}`)),
+        // Approved leave reads "On leave" (with its category), whether or not the day is recorded.
+        cell: ({ row }) =>
+          row.original.onLeave !== undefined ? (
+            <span className="flex flex-col gap-0.5">
+              <StatusChip status="leave" tone="info" label={t("timesheet.on_leave")} />
+              {row.original.onLeave ? <span className="text-xs text-muted-foreground">{row.original.onLeave}</span> : null}
+            </span>
+          ) : (
+            t(`expenses.timesheet.day_type.${row.original.day_type}`)
+          ),
+      },
       { id: "shift", header: t("expenses.timesheet.shift"), accessorFn: (r) => (r.total ? shiftName(r.shift, shifts) : "—") },
       { id: "time_in", header: t("expenses.timesheet.time_in"), accessorKey: "time_in" },
       { id: "time_out", header: t("expenses.timesheet.time_out"), accessorKey: "time_out" },
@@ -180,7 +211,8 @@ export function DaysTable({ rows, employeeId, month, editable, signature, shifts
         header: () => <span className="sr-only">{t("common.actions")}</span>,
         enableHiding: false,
         enableSorting: false,
-        cell: ({ row }) => (
+        cell: ({ row }) =>
+          row.original.fromLeave ? null : (
           <span className="flex gap-1">
             <Button
               type="button"

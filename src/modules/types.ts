@@ -2,11 +2,18 @@ import type { FormSchema, Option, OptionSource } from "@/lib/forms/schema";
 import type { LoadedOptions } from "@/lib/data/records";
 import type { ApprovalExtraField } from "@/components/patterns/approval-panel";
 
-export type ColumnType = "text" | "number" | "tzs" | "date" | "datetime" | "time" | "status" | "reminder" | "reminder_date" | "bool" | "tags" | "km" | "litres" | "hours" | "label" | "actions" | "action_required" | "action_taken" | "items" | "multiline" | "docs" | "discrepancy";
+export type ColumnType = "text" | "number" | "tzs" | "date" | "datetime" | "time" | "status" | "reminder" | "reminder_date" | "bool" | "tags" | "km" | "litres" | "hours" | "label" | "actions" | "action_required" | "action_taken" | "items" | "multiline" | "docs" | "discrepancy" | "lines";
 
 export type ColumnSpec = {
   /** Dot path into the row (joins come back nested, for example vehicle.registration) */
   key: string;
+  /** Column id when several columns read the same key (for example lines). Defaults to key. */
+  id?: string;
+  /**
+   * type "lines": the key holds a list (see ListDef.lines); each item is shown on its own line, one under
+   * another, so the lines of the columns reading the same list stay level with each other.
+   */
+  line?: { key: string; type?: ColumnType; options?: Option[]; digits?: number; /** i18n key shown when the value is empty. */ empty?: string };
   /** i18n key */
   header: string;
   type?: ColumnType;
@@ -29,6 +36,8 @@ export type ListDef = {
   previous?: { group: string; date: string; as: string };
   /** Extra equality filters applied to the list query */
   eq?: Record<string, string | number | boolean>;
+  /** Extra "one of" filters applied to the list query (for example only approved requests). */
+  in?: Record<string, string[]>;
   /** Extra values worked out from each row on the server (for example km start from the trips). */
   derive?: (row: Record<string, unknown>) => Record<string, unknown>;
   /**
@@ -41,6 +50,18 @@ export type ListDef = {
   /** With latestPer: the person's newest row with one of these values (for example still waiting) is
    *  the one shown, before their newest row of any kind; those people come first. */
   latestPrefer?: { column: string; values: string[] };
+  /**
+   * A list field shown as lines (columns of type "lines"): items marked deleted are left out, one item per
+   * value of uniqueBy is kept (the first after sorting), sorted by sortBy. docs: each item's documents,
+   * from the record it belongs to (parentKey), those with the item's label when it has any.
+   */
+  lines?: {
+    field: string;
+    sortBy: string;
+    descending?: boolean;
+    uniqueBy?: string;
+    docs?: { table: string; parentKey: string; label?: (item: Record<string, unknown>) => string };
+  };
   /** "All details" view: every field of every record in one table. */
   detailColumns?: ColumnSpec[];
   /** Select used by the "All details" view (defaults to select). */
@@ -67,11 +88,15 @@ export type ModuleDef = {
   isRequest?: boolean;
   /** Records are written elsewhere (for example fuel cost from the fuel log): no Add button here. */
   viewOnly?: boolean;
+  /** Records that are changed elsewhere (for example a misc expense from petty cash): read only, no Edit or Delete. */
+  lockedWhen?: (row: Record<string, unknown>) => boolean;
   /** Where a record opens and is edited, when that is another page (defaults to path). */
   recordPath?: string;
   approvalExtra?: (options: LoadedOptions, record: Record<string, unknown>) => ApprovalExtraField[];
   /** Name of a custom detail block rendered under the form (see modules/extras.tsx) */
   detailExtra?: string;
+  /** A custom block above a new record's form, given the values it opens with (for example the driver). */
+  newExtra?: string;
   /** A custom block under the decision card (requests), for example a button opening related records. */
   sideExtra?: string;
   /** Data added to a loaded record on the server (for example documents for a table's rows). */

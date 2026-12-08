@@ -530,6 +530,24 @@ export const washRequests: ModuleDef = {
   },
 };
 
+/**
+ * Fleet expenses > Tyres cost and Car wash cost: the approved tyre and wash requests of Vehicle
+ * operations, read only (they are recorded and opened there).
+ */
+const costView = (base: ModuleDef, key: string, path: string, title: string, description: string, exportName: string): ModuleDef => ({
+  ...base,
+  key,
+  path,
+  viewOnly: true,
+  recordPath: base.path,
+  title,
+  description,
+  exportName,
+  list: { ...base.list, in: { status: ["approved", "completed"] } },
+});
+export const tyreCost = costView(tyreRequests, "expenses.tyres.cost", "/expenses/tyres-cost", "expenses.tyres_cost.title", "expenses.tyres_cost.description", "tyres-cost");
+export const washCost = costView(washRequests, "expenses.washing.cost", "/expenses/wash-cost", "expenses.wash_cost.title", "expenses.wash_cost.description", "car-wash-cost");
+
 /** The trainings of the driver training matrix (plus first aid), each with its own certificate. */
 const COURSES: Option[] = COURSE_OPTIONS;
 const isCourse = (c: string): c is TrainingCourse => (TRAINING_COURSES as readonly string[]).includes(c);
@@ -546,6 +564,8 @@ export const mandatoryTrainings: ModuleDef = {
   optionSources: ["drivers"],
   // Inside a record: every training of the driver, newest first (the list shows one row per driver).
   detailExtra: "driver_trainings",
+  // Adding for a driver (from the training matrix or the driver's page): the courses they have done.
+  newExtra: "driver_done_courses",
   titleOf: (r) => `${(r.driver as { full_name?: string } | undefined)?.full_name ?? ""}`,
   schema: {
     table: "mandatory_trainings",
@@ -604,23 +624,30 @@ export const mandatoryTrainings: ModuleDef = {
       }
     ],
   },
+  // The certificates are shown on each course line (below), not as one column for the record.
+  listDocs: false,
   list: {
-    select: "*, driver:drivers(full_name)",
+    select: "*, driver:drivers(full_name), course_lines:mandatory_training_courses(id, training_id, course, trainer, date_completed, refresher_date, deleted_at)",
     orderBy: { column: "date_completed", ascending: false },
     searchKeys: ["driver.full_name", "trainer"],
-    // One row per driver: their latest training, with every course they have done; the others
-    // are inside the record.
+    // One row per driver, with every course they have done on a line of its own: its date completed,
+    // trainer, refresher date and certificate (the latest of each course; older ones are inside the record).
     latestPer: "driver_id",
-    latestMerge: ["courses"],
+    latestMerge: ["courses", "course_lines"],
+    lines: {
+      field: "course_lines",
+      sortBy: "date_completed",
+      descending: true,
+      uniqueBy: "course",
+      docs: { table: "mandatory_trainings", parentKey: "training_id", label: (x) => t(`expenses.trainings.doc.cert.${String(x.course)}`) },
+    },
     columns: [
       { key: "driver.full_name", header: "inspections.driver_name" },
-      { key: "courses", header: "expenses.trainings.courses", type: "tags", options: COURSES },
-      { key: "records_count", header: "training.records_count", type: "number", digits: 0 },
-      { key: "date_completed", header: "expenses.trainings.date_completed", type: "date" },
-      { key: "trainer", header: "expenses.trainings.trainer" },
-      { key: "refresher_date", header: "expenses.trainings.refresher", type: "reminder_date" },
-      // The eye lists the certificates (one per course) to choose which to view.
-      { key: "docs", header: "docs.column", type: "docs", sortable: false },
+      { id: "line_course", key: "course_lines", header: "expenses.trainings.course", type: "lines", sortable: false, line: { key: "course", type: "label", options: COURSES } },
+      { id: "line_date", key: "course_lines", header: "expenses.trainings.date_completed", type: "lines", sortable: false, line: { key: "date_completed", type: "date" } },
+      { id: "line_trainer", key: "course_lines", header: "expenses.trainings.trainer", type: "lines", sortable: false, line: { key: "trainer" } },
+      { id: "line_refresher", key: "course_lines", header: "expenses.trainings.refresher", type: "lines", sortable: false, line: { key: "refresher_date", type: "reminder_date", empty: "expenses.trainings.done_once" } },
+      { id: "line_docs", key: "course_lines", header: "docs.column", type: "lines", sortable: false, line: { key: "_docs", type: "docs" } },
     ],
   },
 };
@@ -952,7 +979,7 @@ export const leavePlans: ModuleDef = {
     orderBy: { column: "plan_year", ascending: false },
     searchKeys: ["employee_name", "employment_number"],
     columns: [
-      { key: "plan_year", header: "expenses.leave.plan.year", type: "number", digits: 0 },
+      { key: "plan_year", header: "expenses.leave.plan.year" },
       { key: "employee_name", header: "expenses.leave.name" },
       { key: "employment_number", header: "expenses.leave.employment_number" },
       { key: "planned_months", header: "expenses.leave.plan.planned_months", type: "tags", options: MONTH_OPTIONS },
@@ -1038,7 +1065,7 @@ export const leaveBalances: ModuleDef = {
     orderBy: { column: "balance_year", ascending: false },
     searchKeys: ["employee.full_name"],
     columns: [
-      { key: "balance_year", header: "expenses.leave.year", type: "number", digits: 0 },
+      { key: "balance_year", header: "expenses.leave.year" },
       { key: "employee.full_name", header: "expenses.leave.name" },
       { key: "entitled_days", header: "expenses.leave.entitled", type: "number", digits: 1 },
       { key: "carried_over_days", header: "expenses.leave.carried_over", type: "number", digits: 1 },
@@ -1103,11 +1130,11 @@ export const incidents: ModuleDef = {
               { value: "near_miss", label: "expenses.safety.type.near_miss" },
             ],
           },
-          // Crash category: the four of the company HSE document, each with what it covers.
+          // Crash category: the four of the company HSE document; what the chosen one covers shows under it.
           {
             name: "crash_category",
             label: "expenses.safety.crash_category",
-            control: "radio",
+            control: "select",
             required: true,
             showWhen: { field: "incident_type", equals: "accident" },
             options: CRASH_CATEGORY_OPTIONS,

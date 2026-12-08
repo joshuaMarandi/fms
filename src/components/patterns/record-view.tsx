@@ -49,6 +49,17 @@ function formatAuto(v: unknown, format?: string, digits?: number) {
   }
 }
 
+/** An option and its explanation under it (for example a crash category and what it covers). */
+function withHint(label: React.ReactNode, hint?: string): React.ReactNode {
+  if (!hint) return label;
+  return (
+    <span className="block">
+      <span className="block">{label}</span>
+      <span className="block text-xs font-normal text-muted-foreground">{optionLabel(hint)}</span>
+    </span>
+  );
+}
+
 /** The value of one field as text (or a small element); null when there is nothing to show. */
 export function display(f: Field, v: unknown, values: Values, ctx: FormComputeContext): React.ReactNode | null {
   if (f.control === "auto") {
@@ -73,11 +84,11 @@ export function display(f: Field, v: unknown, values: Values, ctx: FormComputeCo
     case "select": {
       const opts = (f.optionsBy ? f.optionsBy(values) : f.options) ?? (f.source ? (ctx.options[f.source] ?? []) : []);
       const o = opts.find((x) => String(x.value) === String(v));
-      return o ? optionLabel(o.label) : String(v);
+      return o ? withHint(optionLabel(o.label), o.hint) : String(v);
     }
     case "radio": {
       const o = f.options.find((x) => String(x.value) === String(v));
-      return o ? optionLabel(o.label) : String(v);
+      return o ? withHint(optionLabel(o.label), o.hint) : String(v);
     }
     case "checkbox":
     case "switch":

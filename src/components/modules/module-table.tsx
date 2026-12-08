@@ -26,7 +26,29 @@ export function getPath(obj: unknown, path: string): unknown {
 
 const tl = (k: string) => (hasKey(k) ? t(k) : k);
 
+/** One column of a list shown as lines: the items one under another, each on a line of the same height. */
+function LinesCell({ spec, value }: { spec: ColumnSpec; value: unknown }) {
+  const items = Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
+  if (!spec.line || items.length === 0) return <span className="text-muted-foreground">{"—"}</span>;
+  const line = spec.line;
+  const lineSpec: ColumnSpec = { key: line.key, header: spec.header, type: line.type, options: line.options, digits: line.digits };
+  return (
+    <span className="flex flex-col">
+      {items.map((x, i) => {
+        const v = x[line.key];
+        const empty = v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
+        return (
+          <span key={String(x.id ?? i)} className="flex min-h-9 items-center border-t border-dashed py-1 whitespace-nowrap first:border-t-0">
+            {empty && line.empty ? <span className="text-muted-foreground">{tl(line.empty)}</span> : renderCell(lineSpec, v)}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 export function renderCell(spec: ColumnSpec, value: unknown): React.ReactNode {
+  if (spec.type === "lines") return <LinesCell spec={spec} value={value} />;
   if (value === null || value === undefined || value === "") return <span className="text-muted-foreground">{"—"}</span>;
   switch (spec.type) {
     case "number":
@@ -114,6 +136,15 @@ export const CONSUMPTION_TOLERANCE = 2;
 
 export function exportValue(spec: ColumnSpec, value: unknown): unknown {
   if (value === null || value === undefined) return "";
+  if (spec.type === "lines") {
+    const line = spec.line;
+    if (!line || !Array.isArray(value)) return "";
+    const lineSpec: ColumnSpec = { key: line.key, header: spec.header, type: line.type, options: line.options, digits: line.digits };
+    return (value as Record<string, unknown>[]).map((x) => {
+      const v = exportValue(lineSpec, x[line.key]);
+      return v === "" && line.empty ? tl(line.empty) : String(v);
+    }).join("; ");
+  }
   if (spec.type === "discrepancy") {
     const d = Number(value);
     return `${d > 0 ? "+" : ""}${formatNumber(d, 2)} (${d >= -CONSUMPTION_TOLERANCE ? t("expenses.fuel.good") : t("expenses.fuel.poor")})`;
@@ -149,8 +180,8 @@ export function ModuleTable({ moduleKey, rows, pathPrefix, hiddenColumns, varian
 
   const columns = React.useMemo<ColumnDef<Row, unknown>[]>(
     () =>
-      (variant === "details" && def.list.detailColumns ? def.list.detailColumns : def.list.columns).filter((spec) => !hiddenKey.split(",").includes(spec.key)).map((spec) => ({
-        id: spec.key,
+      (variant === "details" && def.list.detailColumns ? def.list.detailColumns : def.list.columns).filter((spec) => !hiddenKey.split(",").includes(spec.id ?? spec.key)).map((spec) => ({
+        id: spec.id ?? spec.key,
         header: tl(spec.headerBy ? spec.headerBy(rows) : spec.header),
         accessorFn: (row) => exportValue(spec, getPath(row, spec.key)),
         cell: ({ row }) =>
@@ -202,8 +233,8 @@ export function ModuleTable({ moduleKey, rows, pathPrefix, hiddenColumns, varian
         rowActions={[
           { label: t("common.view"), href: (r) => `${base}/${r.id}` },
           // Opens the record straight in its form. A draft may also be changed by whoever the module allows.
-          { label: t("common.edit"), href: (r) => `${base}/${r.id}?edit=1`, hidden: (r) => !(canEdit || (draftEditable(def.schema.creatorEditsDraft, r, session.userId) && can(def.resource, "create"))) },
-          { label: t("common.delete"), destructive: true, onSelect: (r) => setPendingDelete(r), hidden: () => !canDelete },
+          { label: t("common.edit"), href: (r) => `${base}/${r.id}?edit=1`, hidden: (r) => !!def.lockedWhen?.(r) || !(canEdit || (draftEditable(def.schema.creatorEditsDraft, r, session.userId) && can(def.resource, "create"))) },
+          { label: t("common.delete"), destructive: true, onSelect: (r) => setPendingDelete(r), hidden: (r) => !canDelete || !!def.lockedWhen?.(r) },
         ]}
       />
       <CloseAnomalyDialog anomaly={closingAnomaly} onOpenChange={(o) => !o && setClosingAnomaly(null)} onClosed={() => router.refresh()} revalidate={[base]} />

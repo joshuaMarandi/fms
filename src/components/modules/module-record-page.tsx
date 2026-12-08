@@ -38,7 +38,10 @@ export async function loadRecordWithChildren(moduleKey: string, id: string) {
   return rec;
 }
 
-export async function ModuleRecordPage({ moduleKey, id, preset }: { moduleKey: string; id?: string; preset?: Record<string, unknown> }) {
+/** Blocks that list a person's other records: left out when one of those records is opened from them. */
+const HISTORY_EXTRAS = new Set(["requester_requests", "outstation_driver", "driver_trainings"]);
+
+export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: { moduleKey: string; id?: string; preset?: Record<string, unknown>; /** An earlier record opened from a history list: read only, without its own history. */ peek?: boolean }) {
   const def = getModule(moduleKey);
   const session = await requirePermission(def.resource, id ? "view" : "create");
   const supabase = await createClient();
@@ -54,7 +57,7 @@ export async function ModuleRecordPage({ moduleKey, id, preset }: { moduleKey: s
   if (record && def.enrich) await enrichRecord(def.enrich, record);
 
   const status = (record?.status as string | undefined) ?? undefined;
-  const locked = !!record && !!def.isRequest && !!def.editableStatuses && !def.editableStatuses.includes(status ?? "");
+  const locked = (!!record && !!def.isRequest && !!def.editableStatuses && !def.editableStatuses.includes(status ?? "")) || (!!record && !!def.lockedWhen?.(record));
   const title = record ? def.titleOf(record) || t(def.title) : t(def.newLabel);
 
   let approverName: string | null = null;
@@ -75,7 +78,7 @@ export async function ModuleRecordPage({ moduleKey, id, preset }: { moduleKey: s
 
   return (
     <>
-      <RecordTitle title={record ? title : null} />
+      {peek ? null : <RecordTitle title={record ? title : null} />}
       <PageHeader
         title={title}
         description={record ? undefined : t(def.description)}
@@ -96,18 +99,26 @@ export async function ModuleRecordPage({ moduleKey, id, preset }: { moduleKey: s
       {record ? <DriverConfirmationCard table={def.table} id={record.id as string} /> : null}
       <div className={showApproval ? "grid gap-6 lg:grid-cols-3" : undefined}>
         <div className={showApproval ? "lg:col-span-2" : undefined}>
+          {/* A new record opened with values (for example from the training matrix): what is there already. */}
+          {!record && def.newExtra && preset ? <DetailExtra name={def.newExtra} record={preset} options={options} /> : null}
           <SchemaForm
             schemaKey={def.key}
             record={record ?? (preset || def.fixed ? { ...def.fixed, ...preset } : null)}
             extra={def.fixed}
             options={options}
-            readOnly={locked}
+            readOnly={locked || peek}
             cancelHref={def.path}
             afterSavePath={def.path}
             revalidate={[def.path]}
           />
           {/* One or more blocks under the form (names separated by commas). */}
-          {def.detailExtra && record ? def.detailExtra.split(",").map((n) => <DetailExtra key={n} name={n.trim()} record={record} options={options} />) : null}
+          {def.detailExtra && record
+            ? def.detailExtra
+                .split(",")
+                .map((n) => n.trim())
+                .filter((n) => !peek || !HISTORY_EXTRAS.has(n))
+                .map((n) => <DetailExtra key={n} name={n} record={record} options={options} />)
+            : null}
         </div>
         {showApproval ? (
           <div className="space-y-6">
@@ -124,7 +135,7 @@ export async function ModuleRecordPage({ moduleKey, id, preset }: { moduleKey: s
                 (!!def.schema.creatorEditsDraft && (def.schema.creatorEditsDraft === "anyone" || record.created_by === session.userId) && session.can(def.resource, "create"))
               }
             />
-            {def.sideExtra ? <DetailExtra name={def.sideExtra} record={record} options={options} /> : null}
+            {def.sideExtra && !(peek && HISTORY_EXTRAS.has(def.sideExtra)) ? <DetailExtra name={def.sideExtra} record={record} options={options} /> : null}
           </div>
         ) : null}
       </div>
