@@ -804,7 +804,7 @@
   "expenses.tyres.unit_cost": "Cost of each (TZS)",
   "expenses.tyres.total": "Total (TZS)",
   "expenses.washing.title": "Car washing",
-  "expenses.washing.description": "Wash requests priced from the company price list, and the wash cost report.",
+  "expenses.washing.description": "Wash requests priced from the company price list. One row per vehicle: open it to see all the washes of that vehicle.",
   "expenses.washing.new": "New wash request",
   "expenses.washing.category": "Wash category (more than one allowed)",
   "expenses.washing.category.full": "Full",
@@ -813,7 +813,6 @@
   "expenses.washing.category.engine": "Engine",
   "expenses.washing.cost": "Cost (TZS)",
   "expenses.washing.provider": "Service provider",
-  "expenses.washing.report": "Wash cost report",
   "expenses.trainings.title": "Trainings",
   "expenses.trainings.mandatory.title": "Mandatory training records",
   "expenses.trainings.mandatory.description": "Completed courses per driver, with trainer, cost and refresher date.",
@@ -2732,5 +2731,12 @@
   "expenses.wash_cost.description": "The approved car wash requests of Vehicle operations. Nothing is added here: a request opens where it was recorded.",
   "resource.expenses.tyres.cost": "Tyres cost",
   "resource.expenses.washing.cost": "Car wash cost",
-  "resource.expenses.misc.records": "Miscellaneous expenses records"
+  "resource.expenses.misc.records": "Miscellaneous expenses records",
+  "expenses.washing.washes_count": "Washes",
+  "expenses.washing.view_all_vehicle": "View all washes of this vehicle",
+  "expenses.washing.vehicle_washes_of": "Car washes of {registration}",
+  "expenses.washing.vehicle_washes": "This vehicle's washes",
+  "expenses.washing.vehicle_washes_hint": "Every wash request of the vehicle. Click a date to see that wash in full; close it to come back. The one open is highlighted.",
+  "expenses.washing.tile.total_cost": "Total cost",
+  "expenses.washing.tile.approved": "{count} approved washes"
 }

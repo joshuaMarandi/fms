@@ -39,7 +39,7 @@ export async function loadRecordWithChildren(moduleKey: string, id: string) {
 }
 
 /** Blocks that list a person's other records: left out when one of those records is opened from them. */
-const HISTORY_EXTRAS = new Set(["requester_requests", "outstation_driver", "driver_trainings"]);
+const HISTORY_EXTRAS = new Set(["requester_requests", "outstation_driver", "driver_trainings", "wash_vehicle"]);
 
 export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: { moduleKey: string; id?: string; preset?: Record<string, unknown>; /** An earlier record opened from a history list: read only, without its own history. */ peek?: boolean }) {
   const def = getModule(moduleKey);
@@ -117,7 +117,7 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
                 .split(",")
                 .map((n) => n.trim())
                 .filter((n) => !peek || !HISTORY_EXTRAS.has(n))
-                .map((n) => <DetailExtra key={n} name={n} record={record} options={options} />)
+                .map((n) => <DetailExtra key={n} name={n} record={record} options={options} peek={peek} />)
             : null}
         </div>
         {showApproval ? (
@@ -135,7 +135,7 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
                 (!!def.schema.creatorEditsDraft && (def.schema.creatorEditsDraft === "anyone" || record.created_by === session.userId) && session.can(def.resource, "create"))
               }
             />
-            {def.sideExtra && !(peek && HISTORY_EXTRAS.has(def.sideExtra)) ? <DetailExtra name={def.sideExtra} record={record} options={options} /> : null}
+            {def.sideExtra && !(peek && HISTORY_EXTRAS.has(def.sideExtra)) ? <DetailExtra name={def.sideExtra} record={record} options={options} peek={peek} /> : null}
           </div>
         ) : null}
       </div>

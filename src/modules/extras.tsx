@@ -118,7 +118,7 @@ export async function enrichRecord(name: string, record: Record<string, unknown>
 }
 
 /** Custom blocks rendered under a record form. */
-export async function DetailExtra({ name, record }: { name: string; record: Record<string, unknown>; options: LoadedOptions }) {
+export async function DetailExtra({ name, record, peek = false }: { name: string; record: Record<string, unknown>; options: LoadedOptions; /** Shown inside a pop-up of an earlier record: no actions. */ peek?: boolean }) {
   const session = await getSession();
   if (!session) return null;
   const supabase = await createClient();
@@ -199,6 +199,77 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
         </ViewAllDialog>
       );
     }
+    case "wash_vehicle": {
+      // Under the decision: a button opening every wash of this vehicle (totals, then each wash).
+      const vehicleId = record.vehicle_id as string | null;
+      if (!vehicleId) return null;
+      const { data } = await supabase
+        .from("wash_requests")
+        .select("id, request_date, odometer_km, categories, service_provider, cost_tzs, status, driver:drivers(full_name), vehicle:vehicles(registration)")
+        .eq("vehicle_id", vehicleId)
+        .is("deleted_at", null)
+        .order("request_date", { ascending: false })
+        .limit(500);
+      const rows = (data ?? []) as unknown as { id: string; request_date: string; odometer_km: number | null; categories: string[] | null; service_provider: string | null; cost_tzs: number | null; status: string; driver: { full_name: string } | null; vehicle: { registration: string } | null }[];
+      const counted = rows.filter((r) => r.status === "approved" || r.status === "completed");
+      const total = counted.reduce((s, r) => s + Number(r.cost_tzs ?? 0), 0);
+      const reg = rows[0]?.vehicle?.registration ?? "";
+      return (
+        <ViewAllDialog
+          label={t("expenses.washing.view_all_vehicle")}
+          title={reg ? t("expenses.washing.vehicle_washes_of", { registration: reg }) : t("expenses.washing.vehicle_washes")}
+          description={t("expenses.washing.vehicle_washes_hint")}
+        >
+          <div className="space-y-4">
+            <HubSummary
+              tiles={[
+                { label: t("expenses.washing.tile.total_cost"), value: formatTzs(total), sub: t("expenses.washing.tile.approved", { count: counted.length }) },
+                { label: t("expenses.washing.washes_count"), value: String(rows.length) },
+              ]}
+            />
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{t("expenses.washing.vehicle_washes")}</CardTitle>
+              </CardHeader>
+              <CardContent className="overflow-x-auto">
+                <table className="w-full min-w-160 text-sm">
+                  <thead className="text-left text-xs text-muted-foreground">
+                    <tr>
+                      <th className="py-1 pr-3">{t("common.date")}</th>
+                      <th className="py-1 pr-3">{t("inspections.driver_name")}</th>
+                      <th className="py-1 pr-3 text-right">{t("expenses.maintenance.odometer")}</th>
+                      <th className="py-1 pr-3">{t("expenses.washing.category")}</th>
+                      <th className="py-1 pr-3">{t("expenses.washing.provider")}</th>
+                      <th className="py-1 pr-3 text-right">{t("expenses.washing.cost")}</th>
+                      <th className="py-1">{t("common.status")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.id} className={r.id === record.id ? "border-t bg-muted/40" : "border-t"}>
+                        <td className="py-1.5 pr-3">
+                          <Link href={r.id === record.id ? `/expenses/washing/${r.id}` : `/peek/expenses.washing/${r.id}`} scroll={false} className="font-medium hover:underline">
+                            {formatDate(r.request_date)}
+                          </Link>
+                        </td>
+                        <td className="py-1.5 pr-3">{r.driver?.full_name ?? ""}</td>
+                        <td className="py-1.5 pr-3 text-right tabular-nums">{r.odometer_km == null ? "" : `${formatNumber(Number(r.odometer_km), 0)} km`}</td>
+                        <td className="py-1.5 pr-3">{(r.categories ?? []).map((c) => t(`expenses.washing.category.${c}`)).join(", ")}</td>
+                        <td className="py-1.5 pr-3">{r.service_provider ?? ""}</td>
+                        <td className="py-1.5 pr-3 text-right font-medium tabular-nums">{formatTzs(Number(r.cost_tzs ?? 0))}</td>
+                        <td className="py-1.5">
+                          <StatusChip status={r.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+          </div>
+        </ViewAllDialog>
+      );
+    }
     case "petty_cash_transactions": {
       // Under the decision: a button opening the totals and every spend of this petty cash, each
       // recorded and verified one by one. Spending needs the proof of payment.
@@ -210,9 +281,9 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
       const rows = (txns ?? []) as unknown as { id: string; txn_date: string; description: string; quantity: number; unit: string | null; price_tzs: number; amount_tzs: number; status: string; verified_by: string | null; vehicle: { registration: string } | null }[];
       const approved = record.status === "approved";
       const hasProof = (proof ?? []).length > 0;
-      const canRecord = approved && hasProof && session.can("expenses.admin.petty_cash", "create");
+      const canRecord = !peek && approved && hasProof && session.can("expenses.admin.petty_cash", "create");
       // A draft (or rejected) transaction can be changed by anyone who records petty cash.
-      const canChangeDraft = session.can("expenses.admin.petty_cash", "create") || session.can("expenses.admin.petty_cash", "edit");
+      const canChangeDraft = !peek && (session.can("expenses.admin.petty_cash", "create") || session.can("expenses.admin.petty_cash", "edit"));
       const verifiedWord = (s: string) => (s === "approved" ? t("status.verified") : undefined);
       const statusText = (s: string) => verifiedWord(s) ?? t(`status.${s}`);
       // Export: the transactions as shown (with who verified each).
@@ -265,7 +336,7 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
           <p className="text-xs text-muted-foreground">
             {pending ? t("admin.petty_cash.hod_verify_wait") : t("admin.petty_cash.hod_verify_hint", { count: verifiedNow, total: formatTzs(spent) })}
           </p>
-          {session.can("expenses.admin.petty_cash.hod", "approve") && !pending && verifiedNow > 0 ? <PettyCashHodVerify requestId={id} count={verifiedNow} total={spent} /> : null}
+          {!peek && session.can("expenses.admin.petty_cash.hod", "approve") && !pending && verifiedNow > 0 ? <PettyCashHodVerify requestId={id} count={verifiedNow} total={spent} /> : null}
         </div>
       ) : null;
       return (
@@ -332,7 +403,8 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
                     {rows.map((r) => (
                       <tr key={r.id} className="border-t">
                         <td className="py-1.5 pr-3">
-                          <Link href={`/administration/petty-cash/transactions/${r.id}`} className="font-medium hover:underline">
+                          {/* Opens in a pop-up over this petty cash; closing it comes back here. */}
+                          <Link href={`/peek/expenses.admin.petty_cash.transactions/${r.id}`} scroll={false} className="font-medium hover:underline">
                             {formatDate(r.txn_date)}
                           </Link>
                         </td>
@@ -365,7 +437,7 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
           </Card>
         </div>
         </ViewAllDialog>
-        <ViewAllDialog label={t("admin.petty_cash.view_all_requests")} title={t("admin.petty_cash.requests_of", { name: String(record.requester_name ?? "") })} description={t("admin.petty_cash.requests_hint", { count: requests.length })}>
+        {peek ? null : <ViewAllDialog label={t("admin.petty_cash.view_all_requests")} title={t("admin.petty_cash.requests_of", { name: String(record.requester_name ?? "") })} description={t("admin.petty_cash.requests_hint", { count: requests.length })}>
           <table className="w-full min-w-160 text-sm">
             <thead className="text-left text-xs text-muted-foreground">
               <tr>
@@ -382,7 +454,7 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
               {requests.map((r) => (
                 <tr key={r.id} className={r.id === record.id ? "border-t bg-muted/40" : "border-t"}>
                   <td className="py-1.5 pr-3">
-                    <Link href={`/administration/petty-cash/${r.id}`} className="font-medium hover:underline">
+                    <Link href={r.id === record.id ? `/administration/petty-cash/${r.id}` : `/peek/expenses.admin.petty_cash/${r.id}`} scroll={false} className="font-medium hover:underline">
                       {formatDate(r.request_date)}
                     </Link>
                   </td>
@@ -398,7 +470,7 @@ export async function DetailExtra({ name, record }: { name: string; record: Reco
               ))}
             </tbody>
           </table>
-        </ViewAllDialog>
+        </ViewAllDialog>}
         </div>
       );
     }
@@ -1067,46 +1139,6 @@ export async function ListExtra({ name, searchParams, landOn }: { name: string; 
           ]}
         />
         </>
-      );
-    }
-    case "wash_report": {
-      if (!session.can("expenses.washing", "view") || session.scope("expenses.washing", "view") === "own") return null;
-      const { data } = await supabase.from("v_wash_cost_report").select("*").in("status", ["approved", "completed"]).order("request_date", { ascending: false }).limit(500);
-      const rows = (data ?? []) as Record<string, unknown>[];
-      const total = rows.reduce((s, r) => s + Number(r.cost_tzs ?? 0), 0);
-      return (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("expenses.washing.report")}</CardTitle>
-            <CardDescription>
-              {t("common.total")}: {formatTzs(total)} · {t("common.results", { count: rows.length })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="py-1 pr-3">{t("fleet.registration")}</th>
-                  <th className="py-1 pr-3">{t("common.date")}</th>
-                  <th className="py-1 pr-3">{t("expenses.washing.category")}</th>
-                  <th className="py-1 pr-3">{t("expenses.washing.provider")}</th>
-                  <th className="py-1 text-right">{t("expenses.washing.cost")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.slice(0, 12).map((r) => (
-                  <tr key={r.id as string} className="border-t">
-                    <td className="py-1.5 pr-3">{r.registration as string}</td>
-                    <td className="py-1.5 pr-3">{formatDate(r.request_date as string)}</td>
-                    <td className="py-1.5 pr-3">{((r.categories as string[]) ?? []).map((c) => t(`expenses.washing.category.${c}`)).join(", ")}</td>
-                    <td className="py-1.5 pr-3">{(r.service_provider as string) ?? ""}</td>
-                    <td className="py-1.5 text-right tabular-nums">{formatTzs(r.cost_tzs as number)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </CardContent>
-        </Card>
       );
     }
     case "leave_balance_view": {

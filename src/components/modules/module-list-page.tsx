@@ -62,6 +62,7 @@ export async function ModuleListPage({ moduleKey, searchParams, embedded = false
       const all = (Array.isArray(r[lines.field]) ? (r[lines.field] as Record<string, unknown>[]) : []).filter((x) => !x.deleted_at);
       all.sort((a, b) => desc * String(a[lines.sortBy] ?? "").localeCompare(String(b[lines.sortBy] ?? "")));
       const seen = new Set<string>();
+      if (lines.docs) r[`${lines.field}__all`] = all;
       r[lines.field] = lines.uniqueBy
         ? all.filter((x) => {
             const k = String(x[lines.uniqueBy!] ?? "");
@@ -72,14 +73,26 @@ export async function ModuleListPage({ moduleKey, searchParams, embedded = false
         : all;
     }
     if (lines.docs) {
+      // Each line gets its own documents only (matched by label), never every file of the record.
+      // A record with a single line gives that line all of its files.
       const cfg = lines.docs;
       const items = rows.flatMap((r) => r[lines.field] as Record<string, unknown>[]);
       const docs = await loadDocs(cfg.table, [...new Set(items.map((x) => String(x[cfg.parentKey] ?? "")).filter(Boolean))]);
+      const linesOf = new Map<string, number>();
+      for (const r of rows) {
+        const all = (Array.isArray(r[`${lines.field}__all`]) ? (r[`${lines.field}__all`] as Record<string, unknown>[]) : []);
+        for (const x of all) {
+          const p = String(x[cfg.parentKey] ?? "");
+          linesOf.set(p, (linesOf.get(p) ?? 0) + 1);
+        }
+        delete r[`${lines.field}__all`];
+      }
+      const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
       for (const x of items) {
-        const of = docs.get(String(x[cfg.parentKey] ?? "")) ?? [];
+        const parent = String(x[cfg.parentKey] ?? "");
+        const of = docs.get(parent) ?? [];
         const label = cfg.label?.(x);
-        const own = label ? of.filter((d) => d.label === label) : of;
-        x._docs = own.length ? own : of;
+        x._docs = !label || (linesOf.get(parent) ?? 0) <= 1 ? of : of.filter((d) => norm(d.label) === norm(label));
       }
     }
   }

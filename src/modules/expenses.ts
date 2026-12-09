@@ -494,7 +494,8 @@ export const washRequests: ModuleDef = {
   optionSources: ["vehicles", "drivers"],
   isRequest: true,
   editableStatuses: ["draft", "rejected"],
-  listExtra: "wash_report",
+  // Inside a request: every wash of the vehicle (the list shows one row per vehicle).
+  sideExtra: "wash_vehicle",
   titleOf: (r) => `${(r.vehicle as { registration?: string } | undefined)?.registration ?? ""} ${r.request_date ?? ""}`.trim(),
   schema: {
     table: "wash_requests",
@@ -519,12 +520,15 @@ export const washRequests: ModuleDef = {
     orderBy: { column: "request_date", ascending: false },
     searchKeys: ["vehicle.registration", "service_provider", "status"],
     statusColumn: "status",
+    // One row per vehicle: its latest wash; the others are in View all washes of the vehicle.
+    latestPer: "vehicle_id",
     columns: [
       { key: "request_date", header: "common.date", type: "date" },
       { key: "vehicle.registration", header: "inspections.vehicle" },
       { key: "categories", header: "expenses.washing.category", type: "tags", options: WASH_CATEGORIES },
       { key: "service_provider", header: "expenses.washing.provider" },
       { key: "cost_tzs", header: "expenses.washing.cost", type: "tzs" },
+      { key: "records_count", header: "expenses.washing.washes_count", type: "number", digits: 0 },
       { key: "status", header: "common.status", type: "status" },
     ],
   },
@@ -543,7 +547,8 @@ const costView = (base: ModuleDef, key: string, path: string, title: string, des
   title,
   description,
   exportName,
-  list: { ...base.list, in: { status: ["approved", "completed"] } },
+  // Every request (a cost list): not one row per vehicle.
+  list: { ...base.list, latestPer: undefined, columns: base.list.columns.filter((c) => c.key !== "records_count"), in: { status: ["approved", "completed"] } },
 });
 export const tyreCost = costView(tyreRequests, "expenses.tyres.cost", "/expenses/tyres-cost", "expenses.tyres_cost.title", "expenses.tyres_cost.description", "tyres-cost");
 export const washCost = costView(washRequests, "expenses.washing.cost", "/expenses/wash-cost", "expenses.wash_cost.title", "expenses.wash_cost.description", "car-wash-cost");
