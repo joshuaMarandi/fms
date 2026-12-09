@@ -53,6 +53,8 @@ export type SessionContext = {
   isDriverOnly: boolean;
   /** Owner working on the platform, outside any company. */
   platformMode: boolean;
+  /** When the user signed in (ms), from the login token; null when it does not say. */
+  signedInAt: number | null;
 };
 
 /**
@@ -161,8 +163,15 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
     scope: (resource, action) => permissionScope(permissions, resource, action),
     isDriverOnly: driverOnly,
     platformMode: isOwner && !company,
+    signedInAt: signedInAtOf(claims.amr),
   };
 });
+
+/** The latest sign in among the token's authentication methods (seconds there, ms here). */
+function signedInAtOf(amr: unknown): number | null {
+  const times = (Array.isArray(amr) ? amr : []).map((a) => Number((a as { timestamp?: unknown })?.timestamp)).filter((n) => Number.isFinite(n) && n > 0);
+  return times.length ? Math.max(...times) * 1000 : null;
+}
 
 export async function requireSession(): Promise<SessionContext> {
   const session = await getSession();

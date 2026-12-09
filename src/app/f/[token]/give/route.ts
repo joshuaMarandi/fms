@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { allowIp } from "@/lib/rate-limit";
 
 /**
  * Finance gives the petty cash (or pays an outstation allowance) from the email link (no sign-in): the amount, their name and the proof
@@ -12,11 +13,22 @@ const TOKEN = /^[0-9a-f]{32}$/;
 const TYPES: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const MAX = 10 * 1024 * 1024;
 
+/** The first bytes of each allowed type. */
+function looksLike(type: string, b: Uint8Array): boolean {
+  const at = (i: number, ...v: number[]) => v.every((x, k) => b[i + k] === x);
+  if (type === "application/pdf") return at(0, 0x25, 0x50, 0x44, 0x46); // %PDF
+  if (type === "image/jpeg") return at(0, 0xff, 0xd8, 0xff);
+  if (type === "image/png") return at(0, 0x89, 0x50, 0x4e, 0x47);
+  if (type === "image/webp") return at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50); // RIFF....WEBP
+  return false;
+}
+
 const fail = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!TOKEN.test(token)) return fail("This link is not valid.", 404);
+  if (!(await allowIp("link-give", 20, 10 * 60_000))) return fail("Too many attempts. Wait a few minutes and try again.", 429);
   let form: FormData;
   try {
     form = await request.formData();
@@ -31,6 +43,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!(file instanceof File) || file.size === 0) return fail("Choose the proof of payment (PDF or photo).");
   if (!TYPES[file.type]) return fail("The proof must be a PDF or a photo (JPG, PNG or WebP).");
   if (file.size > MAX) return fail("The file is larger than 10 MB.");
+  // The file must really be what its type says (a page or script renamed to .pdf is refused).
+  if (!looksLike(file.type, new Uint8Array(await file.slice(0, 12).arrayBuffer()))) return fail("The proof must be a PDF or a photo (JPG, PNG or WebP).");
 
   const admin = createAdminClient();
   const { data: target } = await admin.rpc("finance_link_target", { p_token: token });

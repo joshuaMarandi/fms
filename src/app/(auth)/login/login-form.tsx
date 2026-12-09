@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
+import { IDLE_MINUTES, startSession } from "@/lib/session-idle";
 import { t } from "@/i18n";
 
 const schema = z.object({
@@ -23,7 +24,7 @@ type Values = z.infer<typeof schema>;
 /** Inputs sit slightly sunk into the card. */
 const INPUT = "h-12 rounded-xl border-[#0f3d34]/20 bg-white text-base shadow-[inset_0_2px_0_rgba(15,61,52,0.08)] focus-visible:border-[#0f5c4d]";
 
-export function LoginForm({ next, inactive }: { next: string; inactive: boolean }) {
+export function LoginForm({ next, inactive, idle = false }: { next: string; inactive: boolean; idle?: boolean }) {
   const router = useRouter();
   const [error, setError] = React.useState<string | null>(inactive ? t("auth.inactive") : null);
   // Signed in and on the way to the dashboard: the button stays pressed until the next page shows.
@@ -40,6 +41,7 @@ export function LoginForm({ next, inactive }: { next: string; inactive: boolean 
       return;
     }
     setLeaving(true);
+    startSession();
     router.replace(next.startsWith("/") ? next : "/dashboard");
     router.refresh();
   }
@@ -49,6 +51,11 @@ export function LoginForm({ next, inactive }: { next: string; inactive: boolean 
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate aria-busy={busy}>
+      {idle && !error ? (
+        <Alert>
+          <AlertDescription>{t("auth.signed_out_idle", { minutes: IDLE_MINUTES })}</AlertDescription>
+        </Alert>
+      ) : null}
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>

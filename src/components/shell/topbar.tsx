@@ -8,6 +8,7 @@ import { ProfileBlock } from "./profile-menu";
 import { QuickAction } from "./quick-action";
 import { ThemeToggle } from "./theme-toggle";
 import { HeaderToolsSlot } from "./header-tools";
+import { SessionTimer } from "./session-timer";
 import { t } from "@/i18n";
 
 /**
@@ -32,6 +33,7 @@ export function Topbar({ notifications, unread }: { notifications: NotificationR
         <Suspense fallback={null}>
           <QuickAction />
         </Suspense>
+        <SessionTimer />
         <ThemeToggle />
         <NotificationsBell initial={notifications} initialUnread={unread} />
         <ProfileBlock variant="topbar" />

@@ -2738,5 +2738,13 @@
   "expenses.washing.vehicle_washes": "This vehicle's washes",
   "expenses.washing.vehicle_washes_hint": "Every wash request of the vehicle. Click a date to see that wash in full; close it to come back. The one open is highlighted.",
   "expenses.washing.tile.total_cost": "Total cost",
-  "expenses.washing.tile.approved": "{count} approved washes"
+  "expenses.washing.tile.approved": "{count} approved washes",
+  "session.timer": "Session",
+  "session.timer_label": "Time since you signed in",
+  "session.timer_hint": "Time since you signed in. You are signed out after {minutes} minutes without touching anything.",
+  "session.idle_title": "Are you still there?",
+  "session.idle_body": "Nothing was touched for a while. You will be signed out in {seconds} seconds (after {minutes} minutes without activity). Anything not saved will be lost.",
+  "session.stay": "Stay signed in",
+  "session.sign_out_now": "Sign out now",
+  "auth.signed_out_idle": "You were signed out after {minutes} minutes without activity. Sign in again to continue."
 }

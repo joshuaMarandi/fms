@@ -45,6 +45,7 @@ export default async function AppLayout({ children, modal }: LayoutProps<"/">) {
     isOwner: session.permissions.isOwner,
     isDeveloper: maintenance.is_developer,
     platformMode: session.platformMode,
+    signedInAt: session.signedInAt,
   };
 
   return (

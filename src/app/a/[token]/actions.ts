@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendMessagesSoon } from "@/lib/messaging/soon";
+import { allowIp } from "@/lib/rate-limit";
 
 export type LinkDecision = { decision: "approved" | "rejected"; reason?: string; extra?: Record<string, string> };
 export type LinkDecisionResult = { ok: true; next: string | null } | { ok: false; error: string };
@@ -15,6 +16,7 @@ const TOKEN = /^[0-9a-f]{32}$/;
  */
 export async function decideByLink(token: string, input: LinkDecision): Promise<LinkDecisionResult> {
   if (!TOKEN.test(token)) return { ok: false, error: "This link is not valid." };
+  if (!(await allowIp("link-decide", 30, 10 * 60_000))) return { ok: false, error: "Too many attempts. Wait a few minutes and try again." };
   if (input.decision !== "approved" && input.decision !== "rejected") return { ok: false, error: "Choose approve or reject." };
   if (input.decision === "rejected" && !input.reason?.trim()) return { ok: false, error: "Give the reason for rejecting." };
 

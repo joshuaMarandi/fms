@@ -6,6 +6,7 @@ import { getModule } from "@/modules/registry";
 import { ModuleTable } from "./module-table";
 import { ListExtra } from "@/modules/extras";
 import { loadDocs } from "@/lib/data/docs";
+import { rangeFromParams } from "@/lib/date-range";
 import { t } from "@/i18n";
 
 export async function ModuleListPage({ moduleKey, searchParams, embedded = false }: { moduleKey: string; searchParams?: Record<string, string | string[] | undefined>; /** Inside a tab: no page header (the page has one). */ embedded?: boolean }) {
@@ -16,6 +17,22 @@ export async function ModuleListPage({ moduleKey, searchParams, embedded = false
   let query = supabase.from(def.table).select(def.list.select).is("deleted_at", null);
   for (const [k, v] of Object.entries(def.list.eq ?? {})) query = query.eq(k, v);
   for (const [k, v] of Object.entries(def.list.in ?? {})) query = query.in(k, v);
+  // Pages with the dates in the top bar: only the records of those dates come from the database (the
+  // table used to get up to 1,000 records and filter them in the browser). Same column as the table's
+  // filter: the first date column. Lists of one row per person keep every record (their counts).
+  if (def.landOn && !def.list.latestPer) {
+    const range = rangeFromParams(searchParams ?? {}, { defaultMonth: def.landOn === "month", defaultDay: def.landOn === "day" });
+    const col = def.list.columns.find((c) => c.type === "date" || c.type === "datetime" || c.type === "reminder_date");
+    if (range && col && /^[a-z_][a-z0-9_]*$/.test(col.key)) {
+      if (col.type === "datetime") {
+        const next = new Date(`${range.to}T00:00:00Z`);
+        next.setUTCDate(next.getUTCDate() + 1);
+        query = query.gte(col.key, range.from).lt(col.key, next.toISOString().slice(0, 10));
+      } else {
+        query = query.gte(col.key, range.from).lte(col.key, range.to);
+      }
+    }
+  }
   if (def.list.orderBy) query = query.order(def.list.orderBy.column, { ascending: def.list.orderBy.ascending ?? true });
   query = query.limit(1000);
   const { data, error } = await query;

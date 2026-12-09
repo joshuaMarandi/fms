@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sendMail } from "@/lib/email/mailer";
 import { passwordResetEmail } from "@/lib/email/templates";
 import { appUrl, authLink } from "@/lib/app-url";
+import { allow, allowIp } from "@/lib/rate-limit";
 
 /**
  * Sends a password reset email from the app. Always reports success to the visitor,
@@ -12,6 +13,8 @@ import { appUrl, authLink } from "@/lib/app-url";
 export async function requestPasswordReset(email: string): Promise<{ ok: true }> {
   const address = email.trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) return { ok: true };
+  // Quietly ignore floods (the answer is the same, so nothing is revealed).
+  if (!(await allowIp("reset", 10, 15 * 60_000)) || !allow(`reset-email:${address}`, 3, 15 * 60_000)) return { ok: true };
   try {
     const admin = createAdminClient();
     const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email: address });

@@ -18,8 +18,24 @@ const version = appVersion();
 // The server works in East Africa Time (dates such as "today" and times on documents).
 process.env.TZ = "Africa/Dar_es_Salaam";
 
+// Security headers on every page and file.
+const securityHeaders = [
+  // Pages cannot be shown inside another site (clickjacking).
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+  // Always HTTPS once visited (this site only, not the other subdomains).
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  // Links to other sites do not carry the page address (approval links hold a personal code).
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self), payment=()" },
+];
+
 const nextConfig: NextConfig = {
   deploymentId: version,
+  // The server builds into a second folder while the running one keeps serving (scripts/deploy.sh).
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+  poweredByHeader: false,
   env: { NEXT_PUBLIC_APP_VERSION: version },
   // Every page is per-user and permission-aware, so render dynamically; no cache components.
   turbopack: {
@@ -37,15 +53,9 @@ const nextConfig: NextConfig = {
     // Import only what is used from these packages.
     optimizePackageImports: ["recharts", "date-fns", "radix-ui", "@tanstack/react-table"],
   },
-  images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "**",
-      },
-    ],
-  },
+  // Images are the app's own files only: the image service does not fetch other websites.
   headers: async () => [
+    { source: "/:path*", headers: securityHeaders },
     {
       source: "/sw.js",
       headers: [

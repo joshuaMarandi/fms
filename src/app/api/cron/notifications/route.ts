@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { publicOrigin } from "@/lib/public-origin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { cronAuthorized } from "@/lib/cron-auth";
 import { sendMail, emailConfigured } from "@/lib/email/mailer";
 import { notificationDigestEmail, type DigestItem } from "@/lib/email/templates";
 import { dispatchOutbox } from "@/lib/messaging/dispatch";
@@ -16,9 +17,7 @@ import { dispatchOutbox } from "@/lib/messaging/dispatch";
 export const dynamic = "force-dynamic";
 
 async function handle(request: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  const auth = request.headers.get("authorization") ?? "";
-  if (!secret || auth !== `Bearer ${secret}`) {
+  if (!cronAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!emailConfigured()) {

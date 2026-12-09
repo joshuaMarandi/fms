@@ -15,6 +15,10 @@
 
 # next.js
 /.next/
+/.next-a/
+/.next-b/
+/.deploy-active
+/.deploy-lock-hash
 /out/
 
 # production

@@ -9,9 +9,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const sp = await searchParams;
   const next = typeof sp.next === "string" ? sp.next : "/dashboard";
   const inactive = sp.inactive === "1";
+  // Signed out after a while without activity.
+  const idle = sp.idle === "1";
   return (
     <AuthShell title={t("auth.sign_in_title")} description={t("auth.sign_in_description")}>
-      <LoginForm next={next} inactive={inactive} />
+      <LoginForm next={next} inactive={inactive} idle={idle} />
     </AuthShell>
   );
 }

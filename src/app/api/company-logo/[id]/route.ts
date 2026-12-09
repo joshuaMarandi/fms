@@ -20,6 +20,9 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/company-
     headers: {
       "content-type": match[1]!,
       "cache-control": versioned ? "private, max-age=31536000, immutable" : "private, max-age=300",
+      // A logo is only an image: an SVG opened on its own cannot run scripts or load anything.
+      "content-security-policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox",
+      "x-content-type-options": "nosniff",
     },
   });
 }

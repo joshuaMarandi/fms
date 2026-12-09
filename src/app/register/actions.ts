@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sendMail } from "@/lib/email/mailer";
 import { registrationAlertEmail, registrationReceivedEmail } from "@/lib/email/templates";
 import { appUrl } from "@/lib/app-url";
+import { allowIp } from "@/lib/rate-limit";
 
 export type RegistrationInput = {
   company_name: string;
@@ -23,6 +24,7 @@ export type RegistrationInput = {
  * then emails the applicant a confirmation and every owner an alert. Email failures never block the registration.
  */
 export async function submitRegistration(input: RegistrationInput): Promise<{ ok: boolean; error?: string }> {
+  if (!(await allowIp("register", 5, 60 * 60_000))) return { ok: false, error: "Too many registrations from this connection. Try again in an hour." };
   const row = {
     company_name: input.company_name.trim().slice(0, 200),
     contact_name: input.contact_name.trim().slice(0, 200),

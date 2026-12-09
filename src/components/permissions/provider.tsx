@@ -30,6 +30,8 @@ export type SessionLite = {
   /** Developer role: can switch maintenance mode. */
   isDeveloper?: boolean;
   platformMode: boolean;
+  /** When the user signed in (ms), for the session clock in the header. */
+  signedInAt?: number | null;
 };
 
 type Ctx = {

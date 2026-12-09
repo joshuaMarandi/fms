@@ -6,6 +6,7 @@ import { loadHubVehicles, num } from "./hub-data";
 import { after } from "next/server";
 import { requirePermission } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { dueEvery } from "@/lib/throttle";
 import { createClient } from "@/lib/supabase/server";
 import { rangeFromParams } from "@/lib/date-range";
 import { daysFromNowISO, formatDate, formatNumber, formatTzs, todayISO } from "@/lib/utils";
@@ -49,10 +50,12 @@ export async function DailyUseHub({ kind, searchParams }: { kind: "km_log" | "fu
   const totals = new Map(((totalRows ?? []) as Totals[]).map((r) => [r.vehicle_id, r]));
   const sumOf = (k: keyof Pick<Totals, "records" | "trips" | "km" | "litres" | "cost" | "pending">) => [...totals.values()].reduce((s, r) => s + num(r[k]), 0);
   // Missed km logs raise in-app alerts even where the daily cron job is not set up (once a day each).
-  if (kind === "km_log")
+  // At most every 30 minutes per server process (it checks every vehicle of every company).
+  if (kind === "km_log" && dueEvery("missed-km-logs", 30 * 60_000)) {
     after(async () => {
       await createAdminClient().rpc("notify_missed_km_logs");
     });
+  }
   const today = todayISO();
   const yesterday = daysFromNowISO(-1);
   const [cy, cm] = today.split("-").map(Number) as [number, number];

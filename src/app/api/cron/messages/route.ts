@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { publicOrigin } from "@/lib/public-origin";
 import { dispatchOutbox } from "@/lib/messaging/dispatch";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { cronAuthorized } from "@/lib/cron-auth";
 
 /**
  * Sends timesheets that are due to their employees (the month's last day, from 16:00), then the
@@ -13,8 +14,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 async function handle(request: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || (request.headers.get("authorization") ?? "") !== `Bearer ${secret}`) {
+  if (!cronAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   // Timesheets whose month has ended go to their employees to sign (from 16:00 on the last day).
