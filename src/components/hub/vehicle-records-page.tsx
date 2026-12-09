@@ -27,9 +27,6 @@ type Tile = { label: string; value: string; sub?: string; tone?: "danger" | "war
 const MAINT_TABS = [
   { tab: "work_orders", module: "expenses.maintenance.work_orders", date: "order_date", label: "maint.tab.work_orders" },
   { tab: "job_cards", module: "expenses.maintenance.costs", date: "cost_date", label: "maint.tab.job_cards" },
-  { tab: "spare_parts", module: "expenses.maintenance.spare_parts", date: "part_date", label: "maint.tab.spare_parts" },
-  { tab: "invoices", module: "expenses.maintenance.invoices", date: "invoice_date", label: "maint.tab.invoices" },
-  { tab: "purchase_orders", module: "expenses.maintenance.purchase_orders", date: "po_date", label: "maint.tab.purchase_orders" },
 ] as const;
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
@@ -101,26 +98,23 @@ function summaryFor(moduleKey: string, rows: Row[], extra: Record<string, Row[]>
       ];
     }
     case "expenses.maintenance.costs": {
-      // One vehicle and month: work orders, job cards, spare parts, and the labour cost of PM and CR job cards.
-      const cost = (w: string) => rows.filter((r) => r.work_type === w).reduce((s, r) => s + n(r.cost_tzs), 0);
-      const parts = extra.spare_parts ?? [];
+      // One vehicle and month, from the job cards: spare parts, labour, then PM and CR (labour + spare parts).
+      const cost = (w: string) => rows.filter((r) => r.work_type === w).reduce((s, r) => s + n(r.total_cost_tzs), 0);
       return [
-        { label: t("maint.work_orders"), value: formatNumber((extra.work_orders ?? []).length) },
-        { label: t("maint.job_cards"), value: formatNumber(rows.length) },
-        { label: t("maint.spare_parts"), value: formatTzs(parts.reduce((s, r) => s + n(r.cost_tzs), 0)) },
+        { label: t("maint.spare_parts_cost"), value: formatTzs(rows.reduce((s, r) => s + n(r.parts_cost_tzs), 0)) },
+        { label: t("maint.labour_cost"), value: formatTzs(rows.reduce((s, r) => s + n(r.cost_tzs), 0)) },
         { label: t("maint.pm_cost"), value: formatTzs(cost("maintenance")) },
         { label: t("maint.cr_cost"), value: formatTzs(cost("repairs")) },
       ];
     }
     case "expenses.maintenance.costs.maintenance":
     case "expenses.maintenance.costs.repairs": {
-      const total = rows.reduce((s, r) => s + n(r.cost_tzs), 0);
-      const part = (w: string) => rows.filter((r) => r.work_type === w).reduce((s, r) => s + n(r.cost_tzs), 0);
+      // Job cards of one kind: labour + spare parts.
       return [
-        { label: t("expenses.hub.total_cost"), value: formatTzs(total) },
+        { label: t("expenses.hub.total_cost"), value: formatTzs(rows.reduce((s, r) => s + n(r.total_cost_tzs), 0)) },
         { label: t("expenses.hub.records"), value: formatNumber(rows.length) },
-        { label: t("expenses.hub.maintenance_part"), value: formatTzs(part("maintenance")) },
-        { label: t("expenses.hub.repair_part"), value: formatTzs(part("repairs")) },
+        { label: t("maint.labour_cost"), value: formatTzs(rows.reduce((s, r) => s + n(r.cost_tzs), 0)) },
+        { label: t("maint.spare_parts_cost"), value: formatTzs(rows.reduce((s, r) => s + n(r.parts_cost_tzs), 0)) },
       ];
     }
     default:

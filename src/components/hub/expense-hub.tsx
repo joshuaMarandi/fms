@@ -78,16 +78,17 @@ export async function ExpenseHub({ kind, searchParams }: { kind: ExpenseKind; se
     ];
   } else if (kind === "maintenance_records") {
     // PM (preventive maintenance) and CR (corrective repair) per vehicle, for the chosen dates.
-    let q = supabase.from("maintenance_costs").select("vehicle_id, work_type, cost_date, cost_tzs").is("deleted_at", null);
+    let q = supabase.from("maintenance_costs").select("vehicle_id, work_type, cost_date, total_cost_tzs").is("deleted_at", null);
     if (range) q = q.gte("cost_date", range.from).lte("cost_date", range.to);
     const { data: recs } = await q.limit(20000);
     type Side = { count: number; last: string | null; cost: number };
     const per = new Map<string, { pm: Side; cr: Side }>();
-    for (const r of (recs ?? []) as { vehicle_id: string; work_type: string; cost_date: string; cost_tzs: number | null }[]) {
+    // Cost of a job card: labour + spare parts.
+    for (const r of (recs ?? []) as { vehicle_id: string; work_type: string; cost_date: string; total_cost_tzs: number | null }[]) {
       const p = per.get(r.vehicle_id) ?? { pm: { count: 0, last: null, cost: 0 }, cr: { count: 0, last: null, cost: 0 } };
       const side = r.work_type === "repairs" ? p.cr : p.pm;
       side.count++;
-      side.cost += num(r.cost_tzs);
+      side.cost += num(r.total_cost_tzs);
       if (!side.last || r.cost_date > side.last) side.last = r.cost_date;
       per.set(r.vehicle_id, p);
     }

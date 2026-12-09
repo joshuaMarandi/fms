@@ -8,7 +8,7 @@ import { t } from "@/i18n";
 export type Option = { value: string; label: string; /** i18n key: a line under the choice (radio), for example what a category means. */ hint?: string };
 
 /** Dynamic option sources loaded server-side and passed to the form as `options`. */
-export type OptionSource = "vehicles" | "drivers" | "sites" | "profiles" | "leave_categories" | "roles" | "companies" | "fuel_requests" | "petty_cash_requests";
+export type OptionSource = "vehicles" | "drivers" | "sites" | "profiles" | "leave_categories" | "roles" | "companies" | "fuel_requests" | "petty_cash_requests" | "wash_categories" | "wash_providers";
 
 export type Condition = { field: string; equals?: string | boolean | number; in?: (string | number)[]; truthy?: boolean; includes?: string };
 
@@ -63,7 +63,7 @@ export type Field =
   | (Base & { control: "radio"; options: Option[]; inline?: boolean })
   | (Base & { control: "checkbox" })
   | (Base & { control: "switch" })
-  | (Base & { control: "checkbox_group"; options: Option[]; columns?: 1 | 2 | 3 })
+  | (Base & { control: "checkbox_group"; options: Option[]; /** Choices kept in the database (instead of options). */ source?: OptionSource; columns?: 1 | 2 | 3 })
   | (Base & {
       control: "signature";
       /**

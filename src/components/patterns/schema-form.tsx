@@ -530,7 +530,7 @@ function FieldRenderer({ field: f, form, ctx, disabled, recordId, schema, prefix
               const current = (field.value as string[]) ?? [];
               return (
                 <div className={cn("grid gap-2", f.columns === 3 ? "sm:grid-cols-3" : f.columns === 1 ? "" : "sm:grid-cols-2")}>
-                  {f.options.map((o) => (
+                  {(f.source ? (ctx.options[f.source] ?? []) : f.options).map((o) => (
                     <label key={o.value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary/5">
                       <Checkbox
                         id={`${id}-${o.value}`}

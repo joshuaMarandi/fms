@@ -19,12 +19,16 @@ import { createClient } from "@/lib/supabase/client";
 import { useSession } from "@/components/permissions/provider";
 import { exportCsv, exportExcel, exportPdf } from "@/lib/export";
 import { formatDate, formatNumber, humanize, todayISO } from "@/lib/utils";
-import { t } from "@/i18n";
+import { hasKey, t } from "@/i18n";
 
 export type Preset = { id: string; name: string; report_type: string; filters: Record<string, string> };
 type Row = Record<string, unknown>;
 
-const DATE_KEYS = new Set(["date", "month", "from", "to", "due_date", "date_completed", "refresher_date", "occurred_at"]);
+const DATE_KEYS = new Set(["date", "month", "from", "to", "due_date", "date_completed", "refresher_date", "occurred_at", "closed_at"]);
+/** Kilometre columns: not added up in the chart. */
+const KM_KEYS = new Set(["km_start", "km_end", "odometer_km"]);
+/** Column heading: its own label when there is one, else the key in words. */
+const header = (k: string) => (hasKey(`expenses.reports.col.${k}`) ? t(`expenses.reports.col.${k}`) : humanize(k));
 
 export function ReportBuilder({ types, presets, vehicles, drivers, canExport, companyId }: { types: string[]; presets: Preset[]; vehicles: { id: string; registration: string }[]; drivers: { id: string; full_name: string }[]; canExport: boolean; companyId: string }) {
   const router = useRouter();
@@ -82,13 +86,14 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, co
     () =>
       keys.map((k) => ({
         id: k,
-        header: humanize(k),
+        header: header(k),
         accessorFn: (r) => r[k],
         cell: ({ row }) => {
           const v = row.original[k];
           if (v === null || v === undefined) return "";
-          if (DATE_KEYS.has(k) && typeof v === "string") return formatDate(v, k === "occurred_at");
-          if (typeof v === "number") return <span className="tabular-nums">{formatNumber(v, k.includes("km_per_l") ? 2 : 0)}</span>;
+          if (k === "month" && typeof v === "string") return new Date(`${v.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+          if (DATE_KEYS.has(k) && typeof v === "string") return formatDate(v, k === "occurred_at" || k === "closed_at");
+          if (typeof v === "number") return <span className="tabular-nums">{formatNumber(v, k.includes("per_") ? 2 : 0)}</span>;
           if (Array.isArray(v)) return v.map((x) => humanize(String(x))).join(", ");
           return String(v);
         },
@@ -100,7 +105,9 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, co
   const chart = React.useMemo(() => {
     if (!rows || rows.length === 0) return null;
     const dateKey = keys.find((k) => DATE_KEYS.has(k) && typeof rows[0]![k] === "string");
-    const numKeys = keys.filter((k) => typeof rows.find((r) => r[k] !== null)?.[k] === "number" && !k.includes("per_l") && k !== "age" && k !== "status");
+    // Costs (TZS) when the report has them, else its other numbers; never readings or rates.
+    const allNum = keys.filter((k) => typeof rows.find((r) => r[k] !== null)?.[k] === "number" && !k.includes("per_") && !KM_KEYS.has(k) && k !== "age" && k !== "status");
+    const numKeys = allNum.some((k) => k.endsWith("_tzs")) ? allNum.filter((k) => k.endsWith("_tzs") && k !== "total_tzs") : allNum;
     if (!dateKey || numKeys.length === 0) return null;
     const byMonth = new Map<string, Record<string, number>>();
     for (const r of rows) {
@@ -112,10 +119,10 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, co
     const data = Array.from(byMonth.entries())
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([m, v]) => ({ label: new Date(m + "-01T00:00:00").toLocaleDateString("en-GB", { month: "short", year: "2-digit" }), ...v }));
-    return { data, series: numKeys.slice(0, 4).map((k) => ({ key: k, label: humanize(k) })), unit: numKeys.some((k) => k.includes("tzs")) ? ("tzs" as const) : ("number" as const) };
+    return { data, series: numKeys.slice(0, 6).map((k) => ({ key: k, label: header(k) })), unit: numKeys.some((k) => k.includes("tzs")) ? ("tzs" as const) : ("number" as const) };
   }, [rows, keys]);
 
-  const exportCols = keys.map((k) => ({ key: k, header: humanize(k) }));
+  const exportCols = keys.map((k) => ({ key: k, header: header(k) }));
   const vehicleName = vehicles.find((v) => v.id === vehicle)?.registration;
   const driverName = drivers.find((d) => d.id === driver)?.full_name;
   const docCtx = {

@@ -16,7 +16,7 @@ import { useSession } from "@/components/permissions/provider";
 import { t } from "@/i18n";
 
 type Site = { id: string; name: string; region: string | null };
-type Price = { id: string; category: string; price_tzs: number };
+type Price = { id: string; name: string; price_tzs: number };
 type Category = { id: string; name: string; counts_against_balance: boolean };
 type Vehicle = { id: string; registration: string; make: string; model: string; target_km_per_l: number | null };
 
@@ -40,7 +40,7 @@ export function CompanyClient({ company, sites, prices, categories, vehicles, ca
   const fuelPrice = String(company.settings.fuel_price_per_litre ?? "");
   const [defaultTarget, setDefaultTarget] = React.useState(String(company.settings.default_target_km_per_l ?? ""));
   const [siteRows, setSiteRows] = React.useState<Site[]>(sites);
-  const [priceRows, setPriceRows] = React.useState<Price[]>(() => ["full", "body", "interior", "engine"].map((c) => prices.find((p) => p.category === c) ?? { id: "", category: c, price_tzs: 0 }));
+  const [priceRows, setPriceRows] = React.useState<Price[]>(prices);
   const [catRows, setCatRows] = React.useState<Category[]>(categories);
   const [vehicleRows, setVehicleRows] = React.useState<Vehicle[]>(vehicles);
   const [busy, setBusy] = React.useState(false);
@@ -70,14 +70,20 @@ export function CompanyClient({ company, sites, prices, categories, vehicles, ca
         if (error) throw error;
       }
 
+      // Wash categories: name and price (the code of a new one comes from its name, in the database).
       for (const p of priceRows) {
+        if (!p.name.trim()) continue;
         if (p.id) {
-          const { error } = await supabase.from("wash_prices").update({ price_tzs: p.price_tzs }).eq("id", p.id);
+          const { error } = await supabase.from("wash_prices").update({ name: p.name.trim(), price_tzs: p.price_tzs }).eq("id", p.id);
           if (error) throw error;
         } else {
-          const { error } = await supabase.from("wash_prices").insert({ company_id: company.id, category: p.category, price_tzs: p.price_tzs });
+          const { error } = await supabase.from("wash_prices").insert({ company_id: company.id, name: p.name.trim(), price_tzs: p.price_tzs });
           if (error) throw error;
         }
+      }
+      for (const p of prices.filter((x) => !priceRows.some((r) => r.id === x.id))) {
+        const { error } = await supabase.from("wash_prices").update({ deleted_at: new Date().toISOString() }).eq("id", p.id);
+        if (error) throw error;
       }
 
       for (const c of catRows) {
@@ -187,18 +193,28 @@ export function CompanyClient({ company, sites, prices, categories, vehicles, ca
         <Card>
           <CardHeader>
             <CardTitle className="text-base">{t("settings.company.wash_prices")}</CardTitle>
-            <CardDescription>{t("expenses.washing.description")}</CardDescription>
+            <CardDescription>{t("settings.company.wash_prices_hint")}</CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2">
+          <CardContent className="space-y-2">
             {priceRows.map((p, i) => (
-              <Field key={p.category}>
-                <FieldLabel htmlFor={`price-${p.category}`}>{t(`expenses.washing.category.${p.category}`)}</FieldLabel>
-                <div className="relative">
-                  <Input id={`price-${p.category}`} type="number" inputMode="numeric" value={p.price_tzs} onChange={(e) => setPriceRows(priceRows.map((x, j) => (j === i ? { ...x, price_tzs: Number(e.target.value) } : x)))} disabled={ro} className="h-10 pr-12" />
+              <div key={p.id || `new-${i}`} className="flex items-center gap-2">
+                <Input value={p.name} onChange={(e) => setPriceRows(priceRows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder={t("settings.company.wash_category_name")} aria-label={t("settings.company.wash_category_name")} disabled={ro} className="h-10" />
+                <div className="relative w-40 shrink-0">
+                  <Input type="number" inputMode="numeric" min={0} value={p.price_tzs} onChange={(e) => setPriceRows(priceRows.map((x, j) => (j === i ? { ...x, price_tzs: Number(e.target.value) } : x)))} aria-label={t("settings.company.wash_category_price")} disabled={ro} className="h-10 pr-12" />
                   <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">TZS</span>
                 </div>
-              </Field>
+                {!ro ? (
+                  <Button variant="ghost" size="icon" className="size-10 shrink-0 text-danger" onClick={() => setPriceRows(priceRows.filter((_, j) => j !== i))} aria-label={t("common.remove_row")}>
+                    <Trash2 />
+                  </Button>
+                ) : null}
+              </div>
             ))}
+            {!ro ? (
+              <Button variant="outline" size="sm" onClick={() => setPriceRows([...priceRows, { id: "", name: "", price_tzs: 0 }])}>
+                <Plus /> {t("settings.company.add_wash_category")}
+              </Button>
+            ) : null}
           </CardContent>
         </Card>
 

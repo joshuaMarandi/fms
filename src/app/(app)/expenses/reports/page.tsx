@@ -12,8 +12,9 @@ export default async function ReportsPage() {
     supabase.from("vehicles").select("id, registration").is("deleted_at", null).order("registration"),
     supabase.from("drivers").select("id, full_name").is("deleted_at", null).order("full_name"),
   ]);
-  const types = ["fuel", "fleet_cost", "maintenance", "compliance", "training", "leave", "timesheet", "incidents"].filter((ty) => {
-    const res: Record<string, string> = { fuel: "expenses.fuel", fleet_cost: "expenses", maintenance: "expenses.maintenance", compliance: "fleet", training: "expenses.trainings", leave: "expenses.leave", timesheet: "expenses.timesheet", incidents: "expenses.safety" };
+  // Cost reports (one row per vehicle and month, from Km start to Odometer, then the costs), then the others.
+  const types = ["fleet_cost", "fuel", "maintenance", "tyres", "car_wash", "compliance", "training", "leave", "timesheet", "incidents"].filter((ty) => {
+    const res: Record<string, string> = { fuel: "expenses.fuel", fleet_cost: "expenses", maintenance: "expenses.maintenance", tyres: "expenses.tyres", car_wash: "expenses.washing", compliance: "fleet", training: "expenses.trainings", leave: "expenses.leave", timesheet: "expenses.timesheet", incidents: "expenses.safety" };
     return session.can(res[ty]!, "view");
   });
   return (

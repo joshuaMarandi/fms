@@ -39,7 +39,7 @@ export async function loadRecordWithChildren(moduleKey: string, id: string) {
 }
 
 /** Blocks that list a person's other records: left out when one of those records is opened from them. */
-const HISTORY_EXTRAS = new Set(["requester_requests", "outstation_driver", "driver_trainings", "wash_vehicle"]);
+const HISTORY_EXTRAS = new Set(["requester_requests", "outstation_driver", "driver_trainings", "wash_vehicle", "tyre_vehicle", "incident_vehicle_history"]);
 
 export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: { moduleKey: string; id?: string; preset?: Record<string, unknown>; /** An earlier record opened from a history list: read only, without its own history. */ peek?: boolean }) {
   const def = getModule(moduleKey);

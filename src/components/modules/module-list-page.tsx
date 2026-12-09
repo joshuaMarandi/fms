@@ -20,7 +20,7 @@ export async function ModuleListPage({ moduleKey, searchParams, embedded = false
   // Pages with the dates in the top bar: only the records of those dates come from the database (the
   // table used to get up to 1,000 records and filter them in the browser). Same column as the table's
   // filter: the first date column. Lists of one row per person keep every record (their counts).
-  if (def.landOn && !def.list.latestPer) {
+  if (def.landOn && (!def.list.latestPer || def.list.latestInRange)) {
     const range = rangeFromParams(searchParams ?? {}, { defaultMonth: def.landOn === "month", defaultDay: def.landOn === "day" });
     const col = def.list.columns.find((c) => c.type === "date" || c.type === "datetime" || c.type === "reminder_date");
     if (range && col && /^[a-z_][a-z0-9_]*$/.test(col.key)) {

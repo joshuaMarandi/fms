@@ -180,6 +180,18 @@ export async function loadOptions(sources: OptionSource[]): Promise<LoadedOption
           out.petty_cash_requests = (data ?? []).map((x: Record<string, unknown>) => ({ ...x, value: x.id as string, label: `${x.request_date} ${x.requester_name ?? ""}${x.purpose ? ` · ${x.purpose}` : ""}` }));
           break;
         }
+        case "wash_categories": {
+          // The company's wash categories and prices (kept in Company settings).
+          const { data } = await supabase.from("wash_prices").select("id, category, name, price_tzs, sort_order").is("deleted_at", null).order("sort_order").order("name");
+          out.wash_categories = (data ?? []).map((x: Record<string, unknown>) => ({ ...x, value: x.category as string, label: `${(x.name as string) ?? x.category} (${Number(x.price_tzs ?? 0).toLocaleString("en-US")} TZS)` }));
+          break;
+        }
+        case "wash_providers": {
+          // Car wash service providers (Company settings); the request keeps the name.
+          const { data } = await supabase.from("service_providers").select("id, name, phone").eq("service_type", "car_wash").is("deleted_at", null).order("name");
+          out.wash_providers = (data ?? []).map((x: Record<string, unknown>) => ({ ...x, value: x.name as string, label: x.name as string }));
+          break;
+        }
         case "fuel_requests": {
           const { data } = await supabase.from("fuel_requests").select("id, request_date, vehicle_id, driver_id, fuel_required_l, approved_l, status, previous_odometer, current_odometer").is("deleted_at", null).in("status", ["approved", "submitted"]).order("request_date", { ascending: false }).limit(200);
           out.fuel_requests = (data ?? []).map((x: Record<string, unknown>) => ({ ...x, value: x.id as string, label: `${x.request_date} (${x.fuel_required_l} L)` }));

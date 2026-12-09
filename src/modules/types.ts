@@ -45,6 +45,8 @@ export type ListDef = {
    * with records_count; the others are opened from inside the record.
    */
   latestPer?: string;
+  /** With latestPer on a page with dates: only the chosen dates count (one row per person in that period). */
+  latestInRange?: boolean;
   /** With latestPer: list fields (arrays) joined over all the person's records, for example every course done. */
   latestMerge?: string[];
   /** With latestPer: the person's newest row with one of these values (for example still waiting) is

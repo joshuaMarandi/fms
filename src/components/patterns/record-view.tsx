@@ -107,7 +107,7 @@ export function display(f: Field, v: unknown, values: Values, ctx: FormComputeCo
         <span className="flex flex-wrap gap-1">
           {arr.map((x) => (
             <span key={x} className="status-chip status-chip-neutral">
-              {optionLabel(f.options.find((o) => o.value === x)?.label ?? x)}
+              {optionLabel((f.source ? (ctx.options[f.source] ?? []) : f.options).find((o) => o.value === x)?.label ?? x)}
             </span>
           ))}
         </span>

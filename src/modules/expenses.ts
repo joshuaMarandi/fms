@@ -1,7 +1,7 @@
 import type { ModuleDef } from "./types";
 import type { Field, Option } from "@/lib/forms/schema";
 import { MONTH_OPTIONS } from "@/lib/forms/schema";
-import { formatDate, toISODate } from "@/lib/utils";
+import { formatDate, toISODate, todayISO } from "@/lib/utils";
 import { TRAINING_COURSES, COURSE_OPTIONS, courseCertificate, expiryOf, type TrainingCourse } from "@/lib/training-matrix";
 import { t } from "@/i18n";
 import { SHIFT_TIMES, splitHours, type Shift } from "@/lib/timesheet-hours";
@@ -129,7 +129,11 @@ const descriptionLines = (name: string, label: string, childTable: string, fk: s
 const vehicleTitle = (r: Record<string, unknown>, date: unknown, ref?: unknown) =>
   [ref, (r.vehicle as { registration?: string } | undefined)?.registration, date].filter((x) => x !== null && x !== undefined && x !== "").join(" ");
 
-/** Job card: the work carried out on a vehicle (preventive or corrective) and its labour cost. */
+/** Spare parts cost of a job card line (blank counts as nothing). */
+const linePartsCost = (r: Record<string, unknown>) => (Number.isNaN(num(r.parts_cost_tzs)) ? 0 : num(r.parts_cost_tzs));
+const jobCardParts = (v: Record<string, unknown>) => (Array.isArray(v.activity_lines) ? (v.activity_lines as Record<string, unknown>[]).reduce((t, r) => t + linePartsCost(r), 0) : num(v.parts_cost_tzs));
+
+/** Job card: the work carried out on a vehicle (preventive or corrective), the spare parts used on each line, labour and total cost. */
 export const maintenanceCosts: ModuleDef = {
   key: "expenses.maintenance.costs",
   path: "/expenses/maintenance/costs",
@@ -152,11 +156,37 @@ export const maintenanceCosts: ModuleDef = {
           { name: "work_type", label: "maint.maintenance_type", control: "radio", required: true, inline: true, options: MAINT_TYPES },
           { name: "cost_tzs", label: "maint.labour_cost", control: "number", min: 0, unit: "TZS", required: true },
           { name: "service_provider", label: "expenses.maintenance.provider", control: "text" },
+          // Worked out from the lines below (spare parts cost of each line) and the labour cost.
+          { name: "parts_cost_tzs", label: "maint.spare_parts_cost", control: "auto", format: "tzs", compute: (v) => jobCardParts(v) },
+          {
+            name: "total_cost_tzs",
+            label: "maint.total_cost",
+            control: "auto",
+            format: "tzs",
+            compute: (v) => (Number.isNaN(num(v.cost_tzs)) ? 0 : num(v.cost_tzs)) + jobCardParts(v),
+          },
         ],
       },
       {
         title: "maint.work_carried_out",
-        fields: [descriptionLines("activity_lines", "maint.work_carried_out", "maintenance_cost_lines", "maintenance_cost_id")],
+        fields: [
+          {
+            name: "activity_lines",
+            label: "maint.work_carried_out",
+            control: "rows",
+            childTable: "maintenance_cost_lines",
+            fk: "maintenance_cost_id",
+            minRows: 1,
+            addLabel: "maint.add_description_line",
+            fields: [
+              { name: "description", label: "maint.description", control: "text", required: true, colSpan: 2 },
+              { name: "spare_parts", label: "maint.spare_parts_used", control: "text", placeholder: "maint.spare_parts_used_hint" },
+              { name: "parts_cost_tzs", label: "maint.spare_parts_cost", control: "number", min: 0, unit: "TZS" },
+            ],
+            defaultRow: () => ({ description: "", spare_parts: "", parts_cost_tzs: "" }),
+            totals: [{ label: "maint.spare_parts_cost", compute: (rows) => rows.reduce((t, r) => t + linePartsCost(r), 0), format: "tzs" }],
+          },
+        ],
       },
       {
         title: "maint.garage_stay",
@@ -186,13 +216,15 @@ export const maintenanceCosts: ModuleDef = {
   list: {
     select: "*, vehicle:vehicles(registration)",
     orderBy: { column: "cost_date", ascending: false },
-    searchKeys: ["vehicle.registration", "service_provider", "activities"],
+    searchKeys: ["vehicle.registration", "service_provider", "activities", "spare_parts"],
+    // The work carried out and the spare parts used on each line are inside the job card.
     columns: [
       { key: "cost_date", header: "common.date", type: "date" },
       { key: "vehicle.registration", header: "fleet.reg" },
       { key: "work_type", header: "maint.maintenance_type", type: "label", options: MAINT_TYPES },
-      { key: "activities", header: "maint.work_carried_out", type: "multiline" },
       { key: "cost_tzs", header: "maint.labour_cost", type: "tzs" },
+      { key: "parts_cost_tzs", header: "maint.spare_parts_cost", type: "tzs" },
+      { key: "total_cost_tzs", header: "maint.total_cost", type: "tzs" },
     ],
   },
 };
@@ -438,6 +470,8 @@ export const tyreRequests: ModuleDef = {
   optionSources: ["vehicles", "drivers"],
   isRequest: true,
   editableStatuses: ["draft", "rejected"],
+  // Inside a request: every tyre request of the vehicle (the list shows one row per vehicle in the month).
+  sideExtra: "tyre_vehicle",
   titleOf: (r) => `${(r.vehicle as { registration?: string } | undefined)?.registration ?? ""} ${r.request_date ?? ""}`.trim(),
   schema: {
     table: "tyre_requests",
@@ -467,6 +501,9 @@ export const tyreRequests: ModuleDef = {
     orderBy: { column: "request_date", ascending: false },
     searchKeys: ["vehicle.registration", "tyre_make", "tyre_size", "status"],
     statusColumn: "status",
+    // One row per vehicle in the month: its latest request; the others are in its tyre history.
+    latestPer: "vehicle_id",
+    latestInRange: true,
     columns: [
       { key: "request_date", header: "expenses.tyres.request_date", type: "date" },
       { key: "vehicle.registration", header: "inspections.vehicle" },
@@ -474,12 +511,21 @@ export const tyreRequests: ModuleDef = {
       { key: "tyre_make", header: "expenses.tyres.make" },
       { key: "quantity", header: "expenses.tyres.quantity", type: "number", digits: 0 },
       { key: "total_cost_tzs", header: "expenses.tyres.total", type: "tzs" },
+      { key: "records_count", header: "expenses.tyres.requests_count", type: "number", digits: 0 },
       { key: "status", header: "common.status", type: "status" },
     ],
   },
 };
 
-const WASH_CATEGORIES: Option[] = ["full", "body", "interior", "engine"].map((k) => ({ value: k, label: `expenses.washing.category.${k}` }));
+/** Wash cost: the prices (Company settings) of the categories ticked. */
+const washPriceTotal = (v: Record<string, unknown>, ctx: { options: { wash_categories?: Record<string, unknown>[] }; record?: Record<string, unknown> | null }) => {
+  const ticked = Array.isArray(v.categories) ? (v.categories as string[]) : [];
+  const saved = ctx.record?.categories;
+  // A saved wash keeps the cost of its day unless the categories are changed.
+  if (ctx.record && Array.isArray(saved) && saved.length === ticked.length && saved.every((c) => ticked.includes(c as string))) return (ctx.record.cost_tzs as number) ?? null;
+  if (!ticked.length) return null;
+  return ticked.reduce((t, c) => t + Number((ctx.options.wash_categories ?? []).find((o) => o.value === c)?.price_tzs ?? 0), 0);
+};
 
 export const washRequests: ModuleDef = {
   key: "expenses.washing",
@@ -491,7 +537,7 @@ export const washRequests: ModuleDef = {
   description: "expenses.washing.description",
   newLabel: "expenses.washing.new",
   exportName: "wash-requests",
-  optionSources: ["vehicles", "drivers"],
+  optionSources: ["vehicles", "drivers", "wash_categories", "wash_providers"],
   isRequest: true,
   editableStatuses: ["draft", "rejected"],
   // Inside a request: every wash of the vehicle (the list shows one row per vehicle).
@@ -507,10 +553,18 @@ export const washRequests: ModuleDef = {
           vehicleField,
           driverField,
           { name: "request_date", label: "common.date", control: "date", required: true },
-          { name: "odometer_km", label: "expenses.maintenance.odometer", control: "number", min: 0, unit: "km", required: true },
-          { name: "categories", label: "expenses.washing.category", control: "checkbox_group", options: WASH_CATEGORIES, required: true },
-          { name: "service_provider", label: "expenses.washing.provider", control: "text" },
-          { name: "cost_tzs", label: "expenses.washing.cost", control: "auto", format: "tzs", description: "Auto: from the price list of the categories ticked, calculated when saved", compute: (v, ctx) => (v.cost_tzs as number) ?? (ctx.record?.cost_tzs as number) ?? null },
+          // The vehicle's latest reading (set when saved).
+          {
+            name: "odometer_km",
+            label: "expenses.maintenance.odometer",
+            control: "auto",
+            format: "km",
+            description: "expenses.washing.odometer_hint",
+            compute: (v, ctx) => (v.odometer_km as number | null | undefined) ?? ((ctx.options.vehicles ?? []).find((o) => o.value === v.vehicle_id)?.odometer_km as number | null | undefined) ?? null,
+          },
+          { name: "categories", label: "expenses.washing.category", control: "checkbox_group", options: [], source: "wash_categories", required: true },
+          { name: "service_provider", label: "expenses.washing.provider", control: "select", source: "wash_providers", description: "expenses.washing.provider_hint" },
+          { name: "cost_tzs", label: "expenses.washing.cost", control: "auto", format: "tzs", description: "expenses.washing.cost_hint", compute: washPriceTotal },
         ],
       },
     ],
@@ -525,7 +579,7 @@ export const washRequests: ModuleDef = {
     columns: [
       { key: "request_date", header: "common.date", type: "date" },
       { key: "vehicle.registration", header: "inspections.vehicle" },
-      { key: "categories", header: "expenses.washing.category", type: "tags", options: WASH_CATEGORIES },
+      { key: "category_names", header: "expenses.washing.category", type: "tags" },
       { key: "service_provider", header: "expenses.washing.provider" },
       { key: "cost_tzs", header: "expenses.washing.cost", type: "tzs" },
       { key: "records_count", header: "expenses.washing.washes_count", type: "number", digits: 0 },
@@ -1105,6 +1159,20 @@ const personRows = (name: string, label: string): Field => ({
   defaultRow: () => ({ name: "", sex: "", age: "", contact: "", address: "" }),
 });
 
+/** Whole days between two dates (the first 10 characters of each). */
+const dayCount = (from: string, to: string) => Math.max(0, Math.round((Date.parse(`${to.slice(0, 10)}T00:00:00Z`) - Date.parse(`${from.slice(0, 10)}T00:00:00Z`)) / 86400000));
+const daysText = (n: number) => t(n === 1 ? "expenses.safety.one_day" : "expenses.safety.days", { count: n });
+/** "Closed (12 Dec 2026) · 5 days" or "Open · 3 days so far", from the incident's date. */
+function incidentTimeTaken(v: Record<string, unknown>) {
+  if (!v.id || !v.occurred_at) return null;
+  const occurred = toISODate(new Date(String(v.occurred_at)));
+  if (v.status === "closed" && v.closed_at) {
+    const closed = toISODate(new Date(String(v.closed_at)));
+    return t("expenses.safety.closed_after", { date: formatDate(closed), days: daysText(dayCount(occurred, closed)) });
+  }
+  return t("expenses.safety.open_for", { days: daysText(dayCount(occurred, todayISO())) });
+}
+
 export const incidents: ModuleDef = {
   key: "expenses.safety.incidents",
   path: "/expenses/safety/incidents",
@@ -1155,6 +1223,8 @@ export const incidents: ModuleDef = {
             ],
             required: true,
           },
+          // Saved records: when it was closed and how long it took (or how long it has been open).
+          { name: "time_taken", label: "expenses.safety.time_taken", control: "auto", format: "text", compute: (v) => incidentTimeTaken(v) },
           { name: "region", label: "expenses.safety.region", control: "select", options: TZ_REGIONS.map((r) => ({ value: r, label: r })), required: true },
           { name: "district", label: "expenses.safety.district", control: "text", required: true },
           { name: "ward", label: "expenses.safety.ward", control: "text" },
@@ -1241,23 +1311,30 @@ export const incidents: ModuleDef = {
   },
   // Totals above the list: accidents and near misses, injuries, fatalities. No documents column.
   listExtra: "incident_summary",
-  // On the saved record: the post-crash response, step by step (I to V), each opened and closed.
-  detailExtra: "post_crash_response",
+  // On the saved record: the post-crash response, step by step (I to V), each opened and closed; then
+  // the earlier incidents of the same company vehicles.
+  detailExtra: "post_crash_response,incident_vehicle_history",
   listDocs: false,
   enrich: "incident_vehicle_docs",
   list: {
-    select: "*",
+    select: "*, involved:incident_vehicles(vehicle_source, deleted_at, vehicle:vehicles(registration))",
     orderBy: { column: "occurred_at", ascending: false },
-    searchKeys: ["region", "district", "road_name", "village_street", "location", "driver_name", "description", "status"],
+    searchKeys: ["region", "district", "road_name", "village_street", "location", "vehicles_involved", "driver_name", "description", "status"],
     statusColumn: "status",
     // Location: road name, street, district and region.
     derive: (r) => ({
       location: [r.road_name, r.village_street, r.district, r.region].map((x) => String(x ?? "").trim()).filter(Boolean).join(", "),
+      // Company vehicles involved (other road users' vehicles are inside the record).
+      vehicles_involved: ((r.involved as { vehicle_source?: string; deleted_at?: string | null; vehicle?: { registration?: string } | null }[] | null) ?? [])
+        .filter((x) => !x.deleted_at && x.vehicle_source !== "other" && x.vehicle?.registration)
+        .map((x) => x.vehicle!.registration)
+        .join(", "),
       category_label: r.incident_type === "near_miss" ? t("expenses.safety.type.near_miss") : r.crash_category ? t(`expenses.safety.category.${r.crash_category}`) : t("expenses.safety.category.not_set"),
     }),
     columns: [
       { key: "occurred_at", header: "expenses.safety.occurred_at", type: "datetime" },
       { key: "location", header: "expenses.safety.location" },
+      { key: "vehicles_involved", header: "expenses.safety.vehicle_involved" },
       { key: "category_label", header: "expenses.safety.crash_category" },
       { key: "injuries_count", header: "expenses.safety.injuries", type: "number", digits: 0 },
       { key: "fatalities_count", header: "expenses.safety.fatalities", type: "number", digits: 0 },

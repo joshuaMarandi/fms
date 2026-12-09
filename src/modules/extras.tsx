@@ -205,12 +205,12 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       if (!vehicleId) return null;
       const { data } = await supabase
         .from("wash_requests")
-        .select("id, request_date, odometer_km, categories, service_provider, cost_tzs, status, driver:drivers(full_name), vehicle:vehicles(registration)")
+        .select("id, request_date, odometer_km, category_names, service_provider, cost_tzs, status, driver:drivers(full_name), vehicle:vehicles(registration)")
         .eq("vehicle_id", vehicleId)
         .is("deleted_at", null)
         .order("request_date", { ascending: false })
         .limit(500);
-      const rows = (data ?? []) as unknown as { id: string; request_date: string; odometer_km: number | null; categories: string[] | null; service_provider: string | null; cost_tzs: number | null; status: string; driver: { full_name: string } | null; vehicle: { registration: string } | null }[];
+      const rows = (data ?? []) as unknown as { id: string; request_date: string; odometer_km: number | null; category_names: string[] | null; service_provider: string | null; cost_tzs: number | null; status: string; driver: { full_name: string } | null; vehicle: { registration: string } | null }[];
       const counted = rows.filter((r) => r.status === "approved" || r.status === "completed");
       const total = counted.reduce((s, r) => s + Number(r.cost_tzs ?? 0), 0);
       const reg = rows[0]?.vehicle?.registration ?? "";
@@ -254,7 +254,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
                         </td>
                         <td className="py-1.5 pr-3">{r.driver?.full_name ?? ""}</td>
                         <td className="py-1.5 pr-3 text-right tabular-nums">{r.odometer_km == null ? "" : `${formatNumber(Number(r.odometer_km), 0)} km`}</td>
-                        <td className="py-1.5 pr-3">{(r.categories ?? []).map((c) => t(`expenses.washing.category.${c}`)).join(", ")}</td>
+                        <td className="py-1.5 pr-3">{(r.category_names ?? []).join(", ")}</td>
                         <td className="py-1.5 pr-3">{r.service_provider ?? ""}</td>
                         <td className="py-1.5 pr-3 text-right font-medium tabular-nums">{formatTzs(Number(r.cost_tzs ?? 0))}</td>
                         <td className="py-1.5">
@@ -268,6 +268,145 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
             </Card>
           </div>
         </ViewAllDialog>
+      );
+    }
+    case "tyre_vehicle": {
+      // Under the decision: a button opening every tyre request of this vehicle (totals, then each one).
+      const vehicleId = record.vehicle_id as string | null;
+      if (!vehicleId) return null;
+      const { data } = await supabase
+        .from("tyre_requests")
+        .select("id, request_date, odometer_km, tyre_size, tyre_make, tyre_brand, quantity, total_cost_tzs, status, driver:drivers(full_name), vehicle:vehicles(registration)")
+        .eq("vehicle_id", vehicleId)
+        .is("deleted_at", null)
+        .order("request_date", { ascending: false })
+        .limit(500);
+      const rows = (data ?? []) as unknown as { id: string; request_date: string; odometer_km: number | null; tyre_size: string | null; tyre_make: string | null; tyre_brand: string | null; quantity: number | null; total_cost_tzs: number | null; status: string; driver: { full_name: string } | null; vehicle: { registration: string } | null }[];
+      const counted = rows.filter((r) => r.status === "approved" || r.status === "completed");
+      const reg = rows[0]?.vehicle?.registration ?? "";
+      return (
+        <ViewAllDialog
+          label={t("expenses.tyres.view_all_vehicle")}
+          title={reg ? t("expenses.tyres.vehicle_requests_of", { registration: reg }) : t("expenses.tyres.vehicle_requests")}
+          description={t("expenses.tyres.vehicle_requests_hint")}
+        >
+          <div className="space-y-4">
+            <HubSummary
+              tiles={[
+                { label: t("expenses.tyres.tile.total_cost"), value: formatTzs(counted.reduce((s, r) => s + Number(r.total_cost_tzs ?? 0), 0)), sub: t("expenses.tyres.tile.approved", { count: counted.length }) },
+                { label: t("expenses.tyres.tile.tyres"), value: formatNumber(counted.reduce((s, r) => s + Number(r.quantity ?? 0), 0)) },
+                { label: t("expenses.tyres.requests_count"), value: String(rows.length) },
+              ]}
+            />
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{t("expenses.tyres.vehicle_requests")}</CardTitle>
+              </CardHeader>
+              <CardContent className="overflow-x-auto">
+                <table className="w-full min-w-160 text-sm">
+                  <thead className="text-left text-xs text-muted-foreground">
+                    <tr>
+                      <th className="py-1 pr-3">{t("expenses.tyres.request_date")}</th>
+                      <th className="py-1 pr-3">{t("inspections.driver_name")}</th>
+                      <th className="py-1 pr-3 text-right">{t("expenses.tyres.odometer")}</th>
+                      <th className="py-1 pr-3">{t("expenses.tyres.size")}</th>
+                      <th className="py-1 pr-3">{t("expenses.tyres.make")}</th>
+                      <th className="py-1 pr-3 text-right">{t("expenses.tyres.quantity")}</th>
+                      <th className="py-1 pr-3 text-right">{t("expenses.tyres.total")}</th>
+                      <th className="py-1">{t("common.status")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.id} className={r.id === record.id ? "border-t bg-muted/40" : "border-t"}>
+                        <td className="py-1.5 pr-3">
+                          <Link href={r.id === record.id ? `/expenses/tyres/${r.id}` : `/peek/expenses.tyres/${r.id}`} scroll={false} className="font-medium hover:underline">
+                            {formatDate(r.request_date)}
+                          </Link>
+                        </td>
+                        <td className="py-1.5 pr-3">{r.driver?.full_name ?? ""}</td>
+                        <td className="py-1.5 pr-3 text-right tabular-nums">{r.odometer_km == null ? "" : `${formatNumber(Number(r.odometer_km), 0)} km`}</td>
+                        <td className="py-1.5 pr-3">{r.tyre_size ?? ""}</td>
+                        <td className="py-1.5 pr-3">{[r.tyre_make, r.tyre_brand].filter(Boolean).join(" ")}</td>
+                        <td className="py-1.5 pr-3 text-right tabular-nums">{r.quantity ?? ""}</td>
+                        <td className="py-1.5 pr-3 text-right font-medium tabular-nums">{formatTzs(Number(r.total_cost_tzs ?? 0))}</td>
+                        <td className="py-1.5">
+                          <StatusChip status={r.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+          </div>
+        </ViewAllDialog>
+      );
+    }
+    case "incident_vehicle_history": {
+      // Earlier (and later) incidents of the company vehicles in this one, each opened in a pop-up.
+      const involved = (Array.isArray(record.vehicles) ? (record.vehicles as { vehicle_source?: string; vehicle_id?: string | null }[]) : [])
+        .filter((v) => v.vehicle_source !== "other" && v.vehicle_id)
+        .map((v) => v.vehicle_id as string);
+      if (!involved.length) return null;
+      const { data } = await supabase
+        .from("incident_vehicles")
+        .select("vehicle_id, vehicle:vehicles(registration), incident:incidents!inner(id, occurred_at, status, closed_at, incident_type, crash_category, region, district, road_name, injuries_count, fatalities_count, deleted_at)")
+        .in("vehicle_id", [...new Set(involved)])
+        .neq("incident_id", record.id as string)
+        .is("deleted_at", null)
+        .is("incident.deleted_at", null)
+        .limit(500);
+      type Past = { vehicle_id: string; vehicle: { registration: string } | null; incident: { id: string; occurred_at: string; status: string; closed_at: string | null; incident_type: string; crash_category: string | null; region: string | null; district: string | null; road_name: string | null; injuries_count: number | null; fatalities_count: number | null } };
+      const rows = ((data ?? []) as unknown as Past[]).sort((a, b) => b.incident.occurred_at.localeCompare(a.incident.occurred_at));
+      return (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="text-base">{t("expenses.safety.vehicle_history")}</CardTitle>
+            <CardDescription>{t("expenses.safety.vehicle_history_hint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            {rows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("expenses.safety.vehicle_history_none")}</p>
+            ) : (
+              <table className="w-full min-w-160 text-sm">
+                <thead className="text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="py-1 pr-3">{t("expenses.safety.occurred_at")}</th>
+                    <th className="py-1 pr-3">{t("expenses.safety.vehicle_involved")}</th>
+                    <th className="py-1 pr-3">{t("expenses.safety.location")}</th>
+                    <th className="py-1 pr-3">{t("expenses.safety.crash_category")}</th>
+                    <th className="py-1 pr-3 text-right">{t("expenses.safety.injuries")}</th>
+                    <th className="py-1 pr-3 text-right">{t("expenses.safety.fatalities")}</th>
+                    <th className="py-1">{t("common.status")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={`${r.incident.id}-${r.vehicle_id}`} className="border-t">
+                      <td className="py-1.5 pr-3">
+                        <Link href={`/peek/expenses.safety.incidents/${r.incident.id}`} scroll={false} className="font-medium hover:underline">
+                          {formatDate(r.incident.occurred_at, true)}
+                        </Link>
+                      </td>
+                      <td className="py-1.5 pr-3">{r.vehicle?.registration ?? ""}</td>
+                      <td className="py-1.5 pr-3">{[r.incident.road_name, r.incident.district, r.incident.region].filter(Boolean).join(", ")}</td>
+                      <td className="py-1.5 pr-3">
+                        {r.incident.incident_type === "near_miss" ? t("expenses.safety.type.near_miss") : r.incident.crash_category ? t(`expenses.safety.category.${r.incident.crash_category}`) : t("expenses.safety.category.not_set")}
+                      </td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{r.incident.injuries_count ?? 0}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{r.incident.fatalities_count ?? 0}</td>
+                      <td className="py-1.5">
+                        <StatusChip status={r.incident.status} />
+                        {r.incident.status === "closed" && r.incident.closed_at ? <span className="ml-1 text-xs text-muted-foreground">{formatDate(r.incident.closed_at)}</span> : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </CardContent>
+        </Card>
       );
     }
     case "petty_cash_transactions": {

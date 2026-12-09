@@ -98,7 +98,7 @@ export default async function VehiclePage({ params, searchParams }: PageProps<"/
   const [{ data: recentTrips }, { data: recentFuel }, { data: recentWork }] = await Promise.all([
     supabase.from("km_logs").select("id, log_date, total_km, trip_count").eq("vehicle_id", id).is("deleted_at", null).order("log_date", { ascending: false }).limit(8),
     supabase.from("fuel_issues").select("id, issue_date, fuel_issued_l, total_cost_tzs, consumption_km_per_l").eq("vehicle_id", id).is("deleted_at", null).order("issue_date", { ascending: false }).limit(8),
-    supabase.from("maintenance_costs").select("id, cost_date, service_provider, cost_tzs").eq("vehicle_id", id).is("deleted_at", null).order("cost_date", { ascending: false }).limit(8),
+    supabase.from("maintenance_costs").select("id, cost_date, service_provider, total_cost_tzs").eq("vehicle_id", id).is("deleted_at", null).order("cost_date", { ascending: false }).limit(8),
   ]);
 
   return (
@@ -233,7 +233,7 @@ export default async function VehiclePage({ params, searchParams }: PageProps<"/
         <TabsContent value="history" className="grid gap-6 lg:grid-cols-3">
           <HistoryCard title={t("daily_use.km_log.title")} href="/daily-use/km-log" rows={((recentTrips ?? []) as Record<string, unknown>[]).map((r) => ({ id: r.id as string, a: formatDate(r.log_date as string), b: `${r.trip_count} ${t("nav.trips").toLowerCase()}`, c: `${formatNumber(r.total_km as number)} km` }))} base="/daily-use/km-log" />
           <HistoryCard title={t("daily_use.fuel.title")} href="/daily-use/fuel-log" rows={((recentFuel ?? []) as Record<string, unknown>[]).map((r) => ({ id: r.id as string, a: formatDate(r.issue_date as string), b: `${formatNumber(r.fuel_issued_l as number, 1)} L`, c: r.consumption_km_per_l ? `${formatNumber(r.consumption_km_per_l as number, 2)} km/L` : "" }))} base="/expenses/fuel" linkable={false} />
-          <HistoryCard title={t("expenses.maintenance.costs.title")} href="/expenses/maintenance/costs" rows={((recentWork ?? []) as Record<string, unknown>[]).map((r) => ({ id: r.id as string, a: formatDate(r.cost_date as string), b: (r.service_provider as string) ?? "", c: formatTzs(r.cost_tzs as number) }))} base="/expenses/maintenance/costs" />
+          <HistoryCard title={t("expenses.maintenance.costs.title")} href="/expenses/maintenance/costs" rows={((recentWork ?? []) as Record<string, unknown>[]).map((r) => ({ id: r.id as string, a: formatDate(r.cost_date as string), b: (r.service_provider as string) ?? "", c: formatTzs(r.total_cost_tzs as number) }))} base="/expenses/maintenance/costs" />
         </TabsContent>
       </Tabs>
     </>
