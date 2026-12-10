@@ -121,7 +121,7 @@ export function DateRangeFilter({
           <Button
             type="button"
             variant="outline"
-            className={cn("h-10 justify-start gap-2", compact ? "max-w-[220px] px-2.5 md:px-3" : "max-w-[260px]", active && "border-primary bg-primary/5 text-primary hover:bg-primary/10", clearable && "rounded-r-none")}
+            className={cn("h-10 justify-start gap-2", compact ? "max-w-55 px-2.5 md:px-3" : "max-w-65", active && "border-primary bg-primary/5 text-primary hover:bg-primary/10", clearable && "rounded-r-none")}
             aria-label={`${t("filter.date")}: ${dateValueLabel(value)}`}
           >
             <CalendarRange className="size-4 shrink-0" aria-hidden="true" />

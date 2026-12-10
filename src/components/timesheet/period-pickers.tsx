@@ -40,7 +40,7 @@ export function MonthPicker({ month }: { month: string }) {
         <Button type="button" variant="outline" size="icon" className="size-10" onClick={() => set("month", shift(month, -1))} aria-label={t("timesheet.previous_month")}>
           <ChevronLeft />
         </Button>
-        <Input type="month" className="h-10 w-[150px]" value={month} aria-label={t("expenses.timesheet.period")} onChange={(e) => e.target.value && set("month", e.target.value)} />
+        <Input type="month" className="h-10 w-37.5" value={month} aria-label={t("expenses.timesheet.period")} onChange={(e) => e.target.value && set("month", e.target.value)} />
         <Button type="button" variant="outline" size="icon" className="size-10" onClick={() => set("month", shift(month, 1))} aria-label={t("timesheet.next_month")}>
           <ChevronRight />
         </Button>
@@ -55,7 +55,7 @@ export function YearPicker({ year, years }: { year: number; years: number[] }) {
   return (
     <InHeader>
       <Select value={String(year)} onValueChange={(v) => v && set("year", v)}>
-        <SelectTrigger className="h-10 w-[110px]" aria-label={t("timesheet.year")}>
+        <SelectTrigger className="h-10 w-27.5" aria-label={t("timesheet.year")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

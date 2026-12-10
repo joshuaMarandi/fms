@@ -27,7 +27,7 @@ export function DriverBottomNav() {
               <Link
                 href={it.href}
                 aria-current={active ? "page" : undefined}
-                className={cn("flex min-h-[56px] flex-col items-center justify-center gap-1 text-xs font-medium", active ? "text-primary" : "text-muted-foreground")}
+                className={cn("flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium", active ? "text-primary" : "text-muted-foreground")}
               >
                 <Icon className="size-5" aria-hidden="true" />
                 <span>{t(it.label)}</span>

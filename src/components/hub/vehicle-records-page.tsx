@@ -49,7 +49,7 @@ async function loadModuleRows(supabase: Supa, moduleKey: string, vehicle: string
 }
 
 /** Summary cards above the records, for the kinds that have them. */
-function summaryFor(moduleKey: string, rows: Row[], extra: Record<string, Row[]> = {}): Tile[] | null {
+function summaryFor(moduleKey: string, rows: Row[]): Tile[] | null {
   switch (moduleKey) {
     case "inspections.daily":
     case "inspections.weekly":
@@ -253,7 +253,7 @@ export async function VehicleRecordsPage({
           : t("hub.all_time");
   const title = current ? `${current.registration} · ${t(def.title)}` : t(def.title);
   const description = [current ? `${current.make} ${current.model}` : t("hub.all_vehicles"), whenLabel].filter(Boolean).join(" · ");
-  const tiles = details ? null : summaryFor(def.key, rows, extra);
+  const tiles = details ? null : summaryFor(def.key, rows);
   const table = <ModuleTable moduleKey={def.key} rows={rows} variant={details ? "details" : "list"} hiddenColumns={vehicle && !def.list.keepVehicleColumn ? ["vehicle.registration"] : []} dateFilter={false} />;
 
   return (

@@ -161,11 +161,14 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
     for (const dep of new Set(fields.flatMap((f) => [...(f.prefill?.deps ?? []), ...(f.control === "rows" ? f.fields.flatMap((s) => s.prefill?.deps ?? []) : [])]))) {
       if (initial[dep] !== undefined && initial[dep] !== null && initial[dep] !== "") run(initial, dep, true);
     }
-    const sub = form.watch((values, { name: changed }) => {
-      if (!changed || changed.includes(".")) return;
-      run(values, changed, false);
+    // Each change of a top-level field (subscribe: the same updates as watch, without re-rendering).
+    return form.subscribe({
+      formState: { values: true },
+      callback: ({ values, name: changed }) => {
+        if (!changed || changed.includes(".")) return;
+        run(values, changed, false);
+      },
     });
-    return () => sub.unsubscribe();
   }, [isNew, schema, form, ctx]);
   const [busy, setBusy] = React.useState(false);
   const formId = React.useId();
@@ -261,7 +264,7 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
     <StagedFilesContext.Provider value={saved ? null : staging}>
     <form
       id={formId}
-      onSubmit={form.handleSubmit(onSubmit, () => toast.error(t("form.fix_errors")))}
+      onSubmit={(e) => form.handleSubmit(onSubmit, () => toast.error(t("form.fix_errors")))(e)}
       className="space-y-6"
       data-dirty={form.formState.isDirty ? "true" : undefined}
       noValidate
@@ -714,7 +717,7 @@ function DialogRows({ f, form, ctx, disabled, name, schema, recordId, rows, appe
         <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">{t("common.empty_title")}</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-[480px] text-sm">
+          <table className="w-full min-w-120 text-sm">
             <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="w-8 px-3 py-2 font-medium">#</th>
@@ -737,7 +740,7 @@ function DialogRows({ f, form, ctx, disabled, name, schema, recordId, rows, appe
                   <tr key={row.id} className="align-top">
                     <td className="px-3 py-2 text-muted-foreground tabular-nums">{idx + 1}</td>
                     {cols.map((c) => (
-                      <td key={c.name} className={cn("px-3 py-2", c.control === "textarea" ? "min-w-[200px] whitespace-pre-line" : "whitespace-nowrap")}>
+                      <td key={c.name} className={cn("px-3 py-2", c.control === "textarea" ? "min-w-50 whitespace-pre-line" : "whitespace-nowrap")}>
                         {displayValue(c, r[c.name], r, ctx) ?? <span className="text-muted-foreground">—</span>}
                       </td>
                     ))}

@@ -69,7 +69,7 @@ export function ShiftsCard({ companyId, shifts, mealAllowance, canEdit }: { comp
       </CardHeader>
       <CardContent className="space-y-5">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[620px] text-sm">
+          <table className="w-full min-w-155 text-sm">
             <thead className="text-left text-xs text-muted-foreground">
               <tr className="border-b">
                 <th className="py-2 pr-3 font-medium">#</th>

@@ -292,7 +292,7 @@ export function AttachmentsBox({
             const waiting = own ? undefined : queued.find((q) => q.label === l);
             if (waiting) {
               return (
-                <li key={l} className="flex min-h-[48px] items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+                <li key={l} className="flex min-h-12 items-center gap-2 rounded-lg border px-3 py-2 text-sm">
                   <span className="min-w-0 flex-1 truncate">
                     {l}
                     <span className="block truncate text-xs text-muted-foreground">{waiting.file.name}</span>
@@ -308,7 +308,7 @@ export function AttachmentsBox({
             const row: AttachmentRow | undefined = own ?? (other ? { id: other.id, label: other.label, file_name: other.file_name, mime_type: other.mime_type, size_bytes: null, expiry_date: other.expiry_date ?? null, bucket: other.bucket, path: other.path, created_at: "" } : undefined);
             const expired = row?.expiry_date ? (daysUntil(row.expiry_date) ?? 0) < 0 : false;
             return (
-              <li key={l} className="flex min-h-[48px] items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+              <li key={l} className="flex min-h-12 items-center gap-2 rounded-lg border px-3 py-2 text-sm">
                 <span className="min-w-0 flex-1 truncate">
                   {l}
                   {other ? <span className="block text-xs text-muted-foreground">{t("attachments.from_documents")}</span> : null}
@@ -349,7 +349,7 @@ export function AttachmentsBox({
             if (e.dataTransfer.files.length) stage(e.dataTransfer.files);
           }}
           className={cn(
-            "flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed p-4 text-center text-sm text-muted-foreground",
+            "flex min-h-22 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed p-4 text-center text-sm text-muted-foreground",
             dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40",
           )}
         >

@@ -45,7 +45,7 @@ export function Widget({
     <Card className={cn("relative pt-0", href && cn(CLICKABLE_CARD, c.ring, "group"), className)} onClick={open}>
       <span className={cn("h-1 w-full", c.bar)} aria-hidden="true" />
       <CardHeader className={cn("items-start gap-x-3", icon ? "grid-cols-[auto_1fr_auto]" : "grid-cols-[1fr_auto]")}>
-        {icon ? <span className={cn("row-span-2 flex size-9 items-center justify-center rounded-lg [&_svg]:size-[18px]", c.tile)} aria-hidden="true">{icon}</span> : null}
+        {icon ? <span className={cn("row-span-2 flex size-9 items-center justify-center rounded-lg [&_svg]:size-4.5", c.tile)} aria-hidden="true">{icon}</span> : null}
         <CardTitle className="text-base">
           {href ? (
             <Link href={href} className="outline-none hover:underline focus-visible:underline">
@@ -58,7 +58,7 @@ export function Widget({
         {href ? <ArrowUpRight className={cn("row-span-2 size-4 text-muted-foreground transition-colors group-hover:text-foreground")} aria-hidden="true" /> : null}
         <CardDescription className={icon ? "col-start-2" : "col-start-1"}>{description}</CardDescription>
       </CardHeader>
-      <CardContent>{empty ? <p className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">{t("dashboard.no_data")}</p> : children}</CardContent>
+      <CardContent>{empty ? <p className="flex h-55 items-center justify-center text-sm text-muted-foreground">{t("dashboard.no_data")}</p> : children}</CardContent>
     </Card>
   );
 }
@@ -71,7 +71,7 @@ export function WidgetSkeleton() {
         <Skeleton className="h-4 w-64" />
       </CardHeader>
       <CardContent>
-        <Skeleton className="h-[220px] w-full" />
+        <Skeleton className="h-55 w-full" />
       </CardContent>
     </Card>
   );
@@ -82,7 +82,7 @@ const grid = <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(-
 export function MonthlyLineChart({ data, series, unit }: { data: Record<string, unknown>[]; series: { key: string; label: string }[]; unit?: "tzs" | "number" }) {
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.label, color: SERIES[i % SERIES.length] }]));
   return (
-    <ChartContainer config={config} className="h-[240px] w-full">
+    <ChartContainer config={config} className="h-60 w-full">
       <LineChart data={data} margin={{ left: 8, right: 8 }}>
         {grid}
         <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
@@ -100,7 +100,7 @@ export function MonthlyLineChart({ data, series, unit }: { data: Record<string, 
 export function MonthlyBarChart({ data, series, stacked, unit, horizontal }: { data: Record<string, unknown>[]; series: { key: string; label: string }[]; stacked?: boolean; unit?: "tzs" | "number"; horizontal?: boolean }) {
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [s.key, { label: s.label, color: SERIES[i % SERIES.length] }]));
   return (
-    <ChartContainer config={config} className="h-[240px] w-full">
+    <ChartContainer config={config} className="h-60 w-full">
       <BarChart data={data} layout={horizontal ? "vertical" : "horizontal"} margin={{ left: 8, right: 8 }}>
         {grid}
         {horizontal ? (
@@ -129,7 +129,7 @@ export function TargetBarChart({ data }: { data: { label: string; attained: numb
   const config: ChartConfig = { attained: { label: t("dashboard.series.attained"), color: SERIES[0] }, target: { label: t("dashboard.series.target"), color: SERIES[2] } };
   const maxTarget = Math.max(...data.map((d) => d.target ?? 0), 0);
   return (
-    <ChartContainer config={config} className="h-[240px] w-full">
+    <ChartContainer config={config} className="h-60 w-full">
       <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16 }}>
         {grid}
         <XAxis type="number" tickLine={false} axisLine={false} fontSize={12} domain={[0, Math.ceil(Math.max(maxTarget, ...data.map((d) => d.attained)) * 1.15) || 1]} />
@@ -146,7 +146,7 @@ export function TargetBarChart({ data }: { data: { label: string; attained: numb
 export function SimpleAreaChart({ data, dataKey, label }: { data: Record<string, unknown>[]; dataKey: string; label: string }) {
   const config: ChartConfig = { [dataKey]: { label, color: SERIES[1] } };
   return (
-    <ChartContainer config={config} className="h-[240px] w-full">
+    <ChartContainer config={config} className="h-60 w-full">
       <AreaChart data={data} margin={{ left: 8, right: 8 }}>
         {grid}
         <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
@@ -162,7 +162,7 @@ export function DonutChart({ data, unit }: { data: { key: string; label: string;
   const config: ChartConfig = Object.fromEntries(data.map((d, i) => [d.key, { label: d.label, color: SERIES[i % SERIES.length] }]));
   const total = data.reduce((s, d) => s + d.value, 0);
   return (
-    <ChartContainer config={config} className="mx-auto h-[240px] w-full">
+    <ChartContainer config={config} className="mx-auto h-60 w-full">
       <PieChart>
         <ChartTooltip content={<ChartTooltipContent nameKey="key" formatter={(v, name) => [unit === "tzs" ? formatTzs(v as number) : formatNumber(v as number), config[String(name)]?.label as string]} />} />
         <Pie data={data} dataKey="value" nameKey="key" innerRadius={60} outerRadius={90} strokeWidth={2} stroke="var(--card)">

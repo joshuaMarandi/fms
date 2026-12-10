@@ -17,7 +17,8 @@ import { DataTable } from "@/components/patterns/data-table";
 import { MonthlyBarChart, MonthlyLineChart, Widget } from "@/app/(app)/dashboard/charts";
 import { createClient } from "@/lib/supabase/client";
 import { useSession } from "@/components/permissions/provider";
-import { exportCsv, exportExcel, exportExcelSections, exportPdf, exportPdfSections, type SheetSection } from "@/lib/export";
+import { exportCsv, exportExcel, exportPdf, exportPdfSections, type SheetSection } from "@/lib/export";
+import { exportFleetCostWorkbook } from "@/lib/fleet-cost-workbook";
 import { SHEET_COLUMNS, buildFleetCostSheets, monthsBetween, sheetCell, type MonthSheet, type SheetIncident, type SheetVehicle } from "@/lib/fleet-cost-sheet";
 import { FleetCostMonth } from "./fleet-cost-sheet";
 import { formatDate, formatNumber, humanize, todayISO } from "@/lib/utils";
@@ -223,7 +224,7 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, ca
               </DropdownMenuTrigger>
               <DropdownMenuContent>
                 <DropdownMenuItem onSelect={() => (sheetCsv ? exportCsv(sheetCsv.cols, sheetCsv.flat, name) : exportCsv(exportCols, rows, name))}>{t("common.export_csv")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => (sheets ? exportExcelSections(sheetSections(sheets), name, t("expenses.reports.type.fleet_cost"), docCtx) : exportExcel(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx))}>{t("common.export_excel")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => (sheets && ran ? exportFleetCostWorkbook({ rows: rows ?? [], vehicles: ran.vehicle === "all" ? vehicles : vehicles.filter((v) => v.id === ran.vehicle), from: ran.from, to: ran.to, incidents, vehiclesLabel: ran.vehicle === "all" ? "All vehicles" : (vehicles.find((v) => v.id === ran.vehicle)?.registration ?? ""), filename: name, ctx: docCtx }) : exportExcel(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx))}>{t("common.export_excel")}</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => (sheets ? exportPdfSections(sheetSections(sheets), name, t("expenses.reports.type.fleet_cost"), docCtx) : exportPdf(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx))}>{t("common.export_pdf")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

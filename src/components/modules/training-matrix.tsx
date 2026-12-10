@@ -70,7 +70,7 @@ export function TrainingMatrix({ drivers, canAdd, canPlan = false }: { drivers: 
         </div>
       </CardHeader>
       <CardContent className="overflow-x-auto">
-        <table className="w-full min-w-[1100px] border-separate border-spacing-0 text-xs">
+        <table className="w-full min-w-275 border-separate border-spacing-0 text-xs">
           <thead>
             <tr className="text-left text-muted-foreground">
               <th scope="col" className="sticky left-0 z-10 border-b bg-card py-2 pr-3 text-sm font-medium">

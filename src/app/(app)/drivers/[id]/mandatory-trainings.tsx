@@ -28,7 +28,7 @@ export function MandatoryTrainings({ driverId, rows, docs, canAdd, canAttach }: 
         <p className="text-sm text-muted-foreground">{t("drivers.no_mandatory_training")}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[620px] text-sm">
+          <table className="w-full min-w-155 text-sm">
             <thead>
               <tr className="border-b text-left text-xs tracking-wide text-muted-foreground uppercase">
                 <th className="py-2 pr-3 font-medium">{t("drivers.course")}</th>

@@ -115,7 +115,7 @@ export function RecordsFilter({
 
   return (
     <div className="page-card flex flex-wrap items-center gap-2 p-3">
-      <div className="min-w-[240px] flex-1 md:max-w-sm">
+      <div className="min-w-60 flex-1 md:max-w-sm">
         <SearchSelect id="records-vehicle" value={vehicle && vehicle !== "all" ? vehicle : ""} options={vehicles} placeholder={t("hub.all_vehicles")} onChange={(v) => go({ vehicle: v || null })} />
       </div>
       {/* W1 to W4 only while one month is shown (the page opens on this month); other dates hide them. */}

@@ -95,6 +95,8 @@ export function DataTable<T extends Record<string, unknown>>({
   dense,
   dateFilter = true,
 }: DataTableProps<T>) {
+  // TanStack Table keeps its own state that React Compiler cannot memoise safely: leave this component as written.
+  "use no memo";
   const router = useRouter();
   const session = useSession();
   const [sorting, setSorting] = React.useState<SortingState>([]);
@@ -183,6 +185,7 @@ export function DataTable<T extends Record<string, unknown>>({
     ];
   }, [columns, rowActions]);
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table is not compiler-safe; this component opts out ("use no memo")
   const table = useReactTable({
     data: rowsInRange,
     columns: allColumns,
@@ -377,7 +380,7 @@ export function DataTable<T extends Record<string, unknown>>({
         <div className="flex items-center gap-2">
           <span className="hidden sm:inline">{t("common.rows_per_page")}</span>
           <Select value={String(table.getState().pagination.pageSize)} onValueChange={(v) => table.setPageSize(Number(v))}>
-            <SelectTrigger className="h-9 w-[80px]" aria-label={t("common.rows_per_page")}>
+            <SelectTrigger className="h-9 w-20" aria-label={t("common.rows_per_page")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

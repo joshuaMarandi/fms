@@ -31,7 +31,7 @@ export function DashboardFilters({
     <>
       <HeaderDates defaultPeriod="last_30_days" allowAll={false} />
       <InHeader>
-        <div className="w-[140px] md:w-[180px]">
+        <div className="w-35 md:w-45">
           <SearchSelect
             value={vehicle === "all" ? "" : vehicle}
             onChange={(v) => update({ vehicle: v || "all" })}

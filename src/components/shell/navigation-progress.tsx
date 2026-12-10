@@ -69,7 +69,7 @@ function Progress() {
 
   if (state === "idle") return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[5px] bg-[#d98b1f]/15" role="progressbar" aria-label="Loading page" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(width)}>
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-1.25 bg-[#d98b1f]/15" role="progressbar" aria-label="Loading page" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(width)}>
       {/* Amber bar with a soft glow so it stands out on the dark green header and on white pages. */}
       <div
         className="relative h-full rounded-r-full bg-[#d98b1f] transition-[width] duration-200 ease-out"

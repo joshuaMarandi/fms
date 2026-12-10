@@ -62,7 +62,7 @@ export function InspectionHistory({
         <p className="text-sm text-muted-foreground">{t("fleet.history.none")}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] text-sm">
+          <table className="w-full min-w-130 text-sm">
             <thead>
               <tr className="border-b text-left text-xs tracking-wide text-muted-foreground uppercase">
                 <th className="py-2 pr-3 font-medium">{t("fleet.history.date")}</th>
@@ -85,7 +85,7 @@ export function InspectionHistory({
                     {i === 0 ? <span className="status-chip status-chip-success ml-2">{t("fleet.history.latest")}</span> : null}
                   </td>
                   <td className="py-2 pr-3">{r.next ? formatDate(r.next) : <span className="text-muted-foreground">—</span>}</td>
-                  {noteLabel ? <td className="max-w-[280px] py-2 pr-3 whitespace-pre-line">{r.note || <span className="text-muted-foreground">—</span>}</td> : null}
+                  {noteLabel ? <td className="max-w-70 py-2 pr-3 whitespace-pre-line">{r.note || <span className="text-muted-foreground">—</span>}</td> : null}
                   <td className="py-2">
                     <DocButton docs={r.docs} compact upload={r.upload} />
                   </td>

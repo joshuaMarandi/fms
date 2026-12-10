@@ -30,7 +30,7 @@ export function FleetCostMonth({ sheet }: { sheet: MonthSheet }) {
         </p>
       </div>
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full min-w-[1200px] text-xs">
+        <table className="w-full min-w-300 text-xs">
           <thead className="bg-muted/60 text-muted-foreground">
             <tr>
               {SHEET_COLUMNS.map((c) => (
@@ -58,7 +58,7 @@ export function FleetCostMonth({ sheet }: { sheet: MonthSheet }) {
       </div>
       {sheet.crashes ? (
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-[560px] text-xs">
+          <table className="w-full min-w-140 text-xs">
             <thead className="bg-muted/60">
               <tr>
                 <th className="px-2 py-1.5 text-left font-semibold">{t("expenses.reports.sheet.crashes")}</th>

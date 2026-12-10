@@ -231,7 +231,7 @@ function EditUserSheet({ user, roles, modules, drivers, isOwner, onClose }: { us
               {roles
                 .filter((r) => r.id !== primary && (isOwner || (!r.is_owner && !r.is_admin)))
                 .map((r) => (
-                  <label key={r.id} className="flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm">
+                  <label key={r.id} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm">
                     <Checkbox checked={extra.includes(r.id)} onCheckedChange={(c) => setExtra(c ? [...extra, r.id] : extra.filter((x) => x !== r.id))} />
                     {r.name}
                   </label>
@@ -262,7 +262,7 @@ function EditUserSheet({ user, roles, modules, drivers, isOwner, onClose }: { us
               <FieldDescription>{t("settings.users.ceiling_description")}</FieldDescription>
               <div className="grid gap-2 sm:grid-cols-2">
                 {modules.map((m) => (
-                  <label key={m.key} className="flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm">
+                  <label key={m.key} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm">
                     <Checkbox checked={ceiling.includes(m.key)} onCheckedChange={(c) => setCeiling(c ? [...ceiling, m.key] : ceiling.filter((x) => x !== m.key))} />
                     {label(m.key, m.name)}
                   </label>

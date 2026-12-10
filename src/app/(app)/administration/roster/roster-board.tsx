@@ -261,13 +261,13 @@ export function RosterBoard({
                 ))}
               </tr>
               <tr>
-                <th className="sticky left-0 z-20 w-[70px] border border-[#1f3864] bg-[#1f3864] px-2 py-1.5 text-center font-bold text-white">{t("roster.team")}</th>
-                <th className="sticky left-[70px] z-20 w-[96px] border border-[#1f3864] bg-[#1f3864] px-2 py-1.5 text-center font-bold text-white">{t("roster.employment_id")}</th>
-                <th className="sticky left-[166px] z-20 min-w-[180px] border border-[#1f3864] bg-[#1f3864] px-2 py-1.5 text-center font-bold text-white">{t("roster.name")}</th>
+                <th className="sticky left-0 z-20 w-17.5 border border-[#1f3864] bg-[#1f3864] px-2 py-1.5 text-center font-bold text-white">{t("roster.team")}</th>
+                <th className="sticky left-17.5 z-20 w-24 border border-[#1f3864] bg-[#1f3864] px-2 py-1.5 text-center font-bold text-white">{t("roster.employment_id")}</th>
+                <th className="sticky left-41.5 z-20 min-w-45 border border-[#1f3864] bg-[#1f3864] px-2 py-1.5 text-center font-bold text-white">{t("roster.name")}</th>
                 {days.map((d) => (
                   <th
                     key={d}
-                    className={cn("min-w-[46px] border border-[#1f3864] bg-[#1f3864] px-1 py-1 text-center font-bold text-white", weekStart.has(d) && "border-l-2 border-l-white", d === today && "bg-[#d98b1f] border-[#d98b1f]")}
+                    className={cn("min-w-11.5 border border-[#1f3864] bg-[#1f3864] px-1 py-1 text-center font-bold text-white", weekStart.has(d) && "border-l-2 border-l-white", d === today && "bg-[#d98b1f] border-[#d98b1f]")}
                     title={formatDate(d)}
                   >
                     <span className="block leading-tight">D{cycleDay(d)}</span>
@@ -279,9 +279,9 @@ export function RosterBoard({
             <tbody>
               {ordered.map((m) => (
                 <tr key={m.id}>
-                  <td className="sticky left-0 z-10 w-[70px] border border-[#c9d2e3] bg-white px-2 py-1 font-semibold">{m.team}</td>
-                  <td className="sticky left-[70px] z-10 w-[96px] border border-[#c9d2e3] bg-white px-2 py-1 text-center">{m.employment_id ?? ""}</td>
-                  <td className="sticky left-[166px] z-10 min-w-[180px] border border-[#c9d2e3] bg-white px-2 py-1">{m.person_name}</td>
+                  <td className="sticky left-0 z-10 w-17.5 border border-[#c9d2e3] bg-white px-2 py-1 font-semibold">{m.team}</td>
+                  <td className="sticky left-17.5 z-10 w-24 border border-[#c9d2e3] bg-white px-2 py-1 text-center">{m.employment_id ?? ""}</td>
+                  <td className="sticky left-41.5 z-10 min-w-45 border border-[#c9d2e3] bg-white px-2 py-1">{m.person_name}</td>
                   {days.map((d) => {
                     const { shift, changed, leave } = shiftOf(m, d);
                     const cell = (

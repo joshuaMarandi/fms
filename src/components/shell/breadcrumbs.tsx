@@ -136,9 +136,9 @@ export function Breadcrumbs() {
               <BreadcrumbSeparator className={i === 0 ? "hidden md:block" : undefined} />
               <BreadcrumbItem>
                 {last || !c.href ? (
-                  <BreadcrumbPage className="max-w-[180px] truncate text-muted-foreground">{c.label}</BreadcrumbPage>
+                  <BreadcrumbPage className="max-w-45 truncate text-muted-foreground">{c.label}</BreadcrumbPage>
                 ) : (
-                  <BreadcrumbLink asChild className="max-w-[140px] truncate">
+                  <BreadcrumbLink asChild className="max-w-35 truncate">
                     <Link href={c.href}>{c.label}</Link>
                   </BreadcrumbLink>
                 )}

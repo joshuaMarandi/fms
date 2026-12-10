@@ -84,7 +84,7 @@ export function renderCell(spec: ColumnSpec, value: unknown): React.ReactNode {
       if (list.length === 0) return <span className="text-muted-foreground">{"—"}</span>;
       const open = list.filter((a) => a.status === "open").length;
       return (
-        <span className="flex max-w-[360px] items-center gap-2">
+        <span className="flex max-w-90 items-center gap-2">
           <StatusChip status={open ? "open" : "closed"} tone={open ? "danger" : "success"} label={open ? t("inspections.actions_open", { count: open }) : t("inspections.actions_closed")} />
           <span className="truncate text-sm">{list.map((a) => a.action_required).filter(Boolean).join("; ")}</span>
         </span>
@@ -104,7 +104,7 @@ export function renderCell(spec: ColumnSpec, value: unknown): React.ReactNode {
     case "docs":
       return <DocButton docs={Array.isArray(value) ? (value as DocRef[]) : []} compact />;
     case "multiline":
-      return <span className="block min-w-[200px] max-w-[420px] whitespace-pre-line text-sm">{String(value)}</span>;
+      return <span className="block min-w-50 max-w-105 whitespace-pre-line text-sm">{String(value)}</span>;
     case "bool":
       return value ? t("common.yes") : t("common.no");
     case "label": {
@@ -114,7 +114,7 @@ export function renderCell(spec: ColumnSpec, value: unknown): React.ReactNode {
     case "tags": {
       const arr = Array.isArray(value) ? (value as string[]) : [String(value)];
       return (
-        <span className="flex max-w-[320px] flex-wrap gap-1">
+        <span className="flex max-w-80 flex-wrap gap-1">
           {arr.map((v) => {
             const opt = spec.options?.find((o) => o.value === v);
             return (
@@ -127,7 +127,7 @@ export function renderCell(spec: ColumnSpec, value: unknown): React.ReactNode {
       );
     }
     default:
-      return <span className="block max-w-[360px] truncate">{String(value)}</span>;
+      return <span className="block max-w-90 truncate">{String(value)}</span>;
   }
 }
 

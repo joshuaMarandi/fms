@@ -73,7 +73,7 @@ export function DashboardSkeleton() {
           <div key={i} className="page-card space-y-3 p-5">
             <Skeleton className="h-5 w-44" />
             <Skeleton className="h-3 w-64 max-w-full" />
-            <div className="flex h-[220px] items-end gap-2 pt-4">
+            <div className="flex h-55 items-end gap-2 pt-4">
               {[40, 65, 50, 80, 55, 70, 45, 90].map((h, j) => (
                 <Skeleton key={j} className="flex-1 rounded-t-md rounded-b-none" style={{ height: `${h}%` }} />
               ))}

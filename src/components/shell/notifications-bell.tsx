@@ -74,14 +74,14 @@ export function NotificationsBell({ initial, initialUnread }: { initial: Notific
           ) : null}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[360px] p-0">
+      <PopoverContent align="end" className="w-90 p-0">
         <div className="flex items-center justify-between border-b px-3 py-2">
           <p className="text-sm font-medium">{t("nav.notifications")}</p>
           <Button variant="ghost" size="sm" onClick={markAllRead} disabled={unread === 0}>
             <CheckCheck /> {t("nav.mark_all_read")}
           </Button>
         </div>
-        <ScrollArea className="max-h-[380px]">
+        <ScrollArea className="max-h-95">
           {items.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">{t("nav.no_notifications")}</p>
           ) : (

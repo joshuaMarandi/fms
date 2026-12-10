@@ -12,7 +12,7 @@ export function ComplianceBars({ data }: { data: { label: string; valid: number;
     overdue: { label: t("status.overdue"), color: "var(--danger)" },
   };
   return (
-    <ChartContainer config={config} className="h-[240px] w-full">
+    <ChartContainer config={config} className="h-60 w-full">
       <BarChart data={data} layout="vertical" margin={{ left: 8, right: 8 }}>
         <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis type="number" tickLine={false} axisLine={false} fontSize={12} allowDecimals={false} />

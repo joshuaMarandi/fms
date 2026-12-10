@@ -198,7 +198,7 @@ export function LandingStory({
                       <h1 className="text-3xl leading-tight font-semibold text-white md:text-5xl">{title}</h1>
                       <p className="mt-4 max-w-xl text-base leading-relaxed opacity-90 md:text-lg">{subtitle}</p>
                       <div className="mt-6 flex flex-wrap gap-3">
-                        <Button asChild size="lg" className="h-12 bg-[#d98b1f] px-6 text-base text-[#2a1b00] shadow-[0_4px_0_0_#8a5410] hover:bg-[#e69c33] active:translate-y-[4px] active:shadow-none">
+                        <Button asChild size="lg" className="h-12 bg-[#d98b1f] px-6 text-base text-[#2a1b00] shadow-[0_4px_0_0_#8a5410] hover:bg-[#e69c33] active:translate-y-1 active:shadow-none">
                           <Link href={mainHref} tabIndex={on ? 0 : -1}>
                             {mainLabel} <ArrowRight />
                           </Link>
@@ -259,7 +259,7 @@ export function LandingStory({
               key={i}
               type="button"
               onClick={() => goTo(i)}
-              aria-label={i === 0 ? title : steps[i - 1]!.tag}
+              aria-label={i === 0 ? title : steps[i - 1]?.tag}
               aria-current={active === i ? "step" : undefined}
               className={cn("h-2.5 rounded-full transition-all duration-300", active === i ? "w-8 bg-[#d98b1f]" : "w-2.5 bg-white/35 hover:bg-white/60")}
             />

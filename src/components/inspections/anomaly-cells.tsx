@@ -15,7 +15,7 @@ export function ActionRequiredCell({ value, onClose }: { value: unknown; onClose
   const open = live(value).filter((a) => a.status === "open");
   if (open.length === 0) return <span className="text-muted-foreground">—</span>;
   return (
-    <ul className="max-w-[320px] space-y-1.5">
+    <ul className="max-w-80 space-y-1.5">
       {open.map((a) => (
         <li key={a.id} className="flex items-start gap-2 rounded-md bg-danger-bg px-2 py-1.5 text-sm text-danger">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -49,7 +49,7 @@ export function ActionTakenCell({ value }: { value: unknown }) {
   const closed = live(value).filter((a) => a.status === "closed");
   if (closed.length === 0) return <span className="text-muted-foreground">—</span>;
   return (
-    <ul className="max-w-[320px] space-y-1.5">
+    <ul className="max-w-80 space-y-1.5">
       {closed.map((a) => (
         <li key={a.id} className="flex items-start gap-2 rounded-md bg-success-bg px-2 py-1.5 text-sm text-success">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -82,7 +82,7 @@ export function ItemsCell({ value }: { value: unknown }) {
     .filter(Boolean);
   if (items.length === 0) return <span className="text-muted-foreground">—</span>;
   return (
-    <ul className="max-w-[320px] space-y-1.5">
+    <ul className="max-w-80 space-y-1.5">
       {items.map((x, i) => (
         <li key={i} className="rounded-md bg-muted/70 px-2 py-1.5 text-sm whitespace-normal">
           {x}

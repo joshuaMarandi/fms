@@ -24,7 +24,7 @@ export function DriverHistory({
         <p className="text-sm text-muted-foreground">{t("drivers.history.none")}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] text-sm">
+          <table className="w-full min-w-130 text-sm">
             <thead>
               <tr className="border-b text-left text-xs tracking-wide text-muted-foreground uppercase">
                 {headers.map((h) => (

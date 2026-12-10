@@ -145,6 +145,7 @@ export function SignatureField({
   if (value && disabled) {
     return (
       <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a drawn signature is a data URL (nothing for next/image to optimise) */}
         {value.image ? <img src={value.image} alt={t("signature.title")} className="mb-2 h-16 w-auto rounded bg-white" /> : null}
         <p className="flex items-center gap-2">
           <PenLine className="size-4 text-success" aria-hidden="true" />
@@ -194,7 +195,7 @@ export function SignatureField({
           <TabsTrigger value="draw">{t("signature.method_draw")}</TabsTrigger>
         </TabsList>
         <TabsContent value="tick">
-          <label className="flex min-h-[44px] cursor-pointer items-start gap-3 text-sm">
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
             <Checkbox
               id={id}
               className="mt-0.5"
@@ -239,6 +240,7 @@ export function SignatureSummary({ value }: { value: SignatureValue | null | und
   if (!value) return <span className="text-sm text-muted-foreground">{t("common.not_signed")}</span>;
   return (
     <span className="inline-flex items-center gap-2 text-sm">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a drawn signature is a data URL (nothing for next/image to optimise) */}
       {value.image ? <img src={value.image} alt="" className="h-8 w-auto rounded bg-white" /> : <PenLine className="size-4 text-success" aria-hidden="true" />}
       {t("common.signed_by", { name: value.name, date: formatDate(value.signed_at, true) })}
     </span>

@@ -79,7 +79,7 @@ export function ServiceRulesCard({ companyId, rules, vehicles, canEdit, canDelet
         {rules.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("settings.service_rules.none")}</p>
         ) : (
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="w-full min-w-180 text-sm">
             <thead className="text-left text-xs text-muted-foreground">
               <tr className="border-b">
                 <th className="py-2 pr-3 font-medium">{t("fleet.vehicle_type")}</th>

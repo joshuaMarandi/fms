@@ -679,7 +679,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
             <CardDescription>{t("training.driver_trainings_hint")}</CardDescription>
           </CardHeader>
           <CardContent className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="w-full min-w-180 text-sm">
               <thead className="text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="py-1 pr-3">{t("expenses.trainings.course")}</th>
@@ -767,7 +767,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
           </CardHeader>
           {list.length ? (
             <CardContent className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
+              <table className="w-full min-w-160 text-sm">
                 <thead className="text-left text-xs text-muted-foreground">
                   <tr>
                     <th className="py-1 pr-3">{t("expenses.trainings.course")}</th>
@@ -889,7 +889,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
               ]}
             />
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
+              <table className="w-full min-w-160 text-sm">
                 <thead className="text-left text-xs text-muted-foreground">
                   <tr>
                     <th className="py-1 pr-3">{t("daily_use.trips.col.time_date")}</th>

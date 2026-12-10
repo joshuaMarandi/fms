@@ -108,7 +108,7 @@ export function CoursesEditor({ driverId, rows, readOnly, docs = {}, canAttach =
           <p className="text-sm text-muted-foreground">{t("drivers.no_training")}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-sm">
+            <table className="w-full min-w-130 text-sm">
               <thead>
                 <tr className="border-b text-left text-xs tracking-wide text-muted-foreground uppercase">
                   <th className="py-2 pr-3 font-medium">{t("drivers.course")}</th>
@@ -163,7 +163,7 @@ export function CoursesEditor({ driverId, rows, readOnly, docs = {}, canAttach =
           const id = `course-${c}`;
           return (
             <div key={c} className={cn("rounded-lg border transition-colors", d.checked && "border-primary bg-primary/5")}>
-              <label htmlFor={id} className="flex min-h-[48px] cursor-pointer items-center gap-3 px-3 py-2">
+              <label htmlFor={id} className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2">
                 <Checkbox id={id} checked={d.checked} disabled={readOnly} onCheckedChange={(v) => set(c, { checked: v === true })} />
                 <GraduationCap className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="flex-1 text-sm font-medium">{t(`drivers.course.${c}`)}</span>

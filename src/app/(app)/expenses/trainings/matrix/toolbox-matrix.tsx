@@ -55,13 +55,13 @@ export function ToolboxMatrix({ drivers, talks, attendance, canEdit }: { drivers
       <table className="w-full text-sm">
         <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
           <tr>
-            <th scope="col" className="sticky left-0 z-10 min-w-[180px] bg-muted/50 px-4 py-2.5 font-medium">
+            <th scope="col" className="sticky left-0 z-10 min-w-45 bg-muted/50 px-4 py-2.5 font-medium">
               {t("inspections.driver")}
             </th>
             {talks.map((x) => (
-              <th key={x.id} scope="col" className="min-w-[96px] px-2 py-2.5 text-center font-medium" title={x.topics}>
+              <th key={x.id} scope="col" className="min-w-24 px-2 py-2.5 text-center font-medium" title={x.topics}>
                 <span className="block">{talkLabel(x)}</span>
-                <span className="block max-w-[120px] truncate font-normal normal-case">{x.topics}</span>
+                <span className="block max-w-30 truncate font-normal normal-case">{x.topics}</span>
               </th>
             ))}
             <th scope="col" className="px-3 py-2.5 text-right font-medium">

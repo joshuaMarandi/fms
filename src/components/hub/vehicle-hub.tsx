@@ -136,7 +136,7 @@ export function VehicleHub({ vehicles, kinds, currentYear, currentMonth, columns
   return (
     <section aria-label={t("hub.vehicles")} className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[200px] flex-1">
+        <div className="relative min-w-50 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("hub.search")} aria-label={t("hub.search")} className="h-10 pl-9" />
         </div>
@@ -183,7 +183,7 @@ export function VehicleHub({ vehicles, kinds, currentYear, currentMonth, columns
       ) : (
         <div className="page-card overflow-x-auto">
           {listNote ? <p className="border-b px-4 py-2 text-xs text-muted-foreground">{listNote}</p> : null}
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-160 text-sm">
             <thead className="bg-muted/50 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
               <tr>
                 {columns.map((c) => (
@@ -316,7 +316,7 @@ function YearPicker({ years, currentYear, onBack, onPick }: { years: Record<numb
               type="button"
               onClick={() => onPick(y)}
               className={cn(
-                "flex min-h-[68px] flex-col items-start justify-between rounded-lg border p-2.5 text-left transition-colors hover:border-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                "flex min-h-17 flex-col items-start justify-between rounded-lg border p-2.5 text-left transition-colors hover:border-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 y === currentYear && "border-primary",
                 n > 0 && "bg-primary/5",
               )}
@@ -498,7 +498,7 @@ function MonthPicker({ vehicleId, kind, currentYear, currentMonth, onBack, onPic
               disabled={future}
               onClick={() => onPick(`month=${year}-${String(m).padStart(2, "0")}`)}
               className={cn(
-                "flex min-h-[68px] flex-col items-start justify-between rounded-lg border p-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                "flex min-h-17 flex-col items-start justify-between rounded-lg border p-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 future ? "cursor-not-allowed opacity-40" : "hover:border-primary hover:bg-primary/5",
                 isCurrent && "border-primary",
                 n > 0 && !future && "bg-primary/5",

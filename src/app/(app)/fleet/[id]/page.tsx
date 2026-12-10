@@ -198,7 +198,7 @@ export default async function VehiclePage({ params, searchParams }: PageProps<"/
               <p className="text-sm text-muted-foreground">{t("fleet.service.none")}</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-sm">
+                <table className="w-full min-w-140 text-sm">
                   <thead>
                     <tr className="border-b text-left text-muted-foreground">
                       <th className="py-2 pr-3 font-medium">{t("fleet.last_service_date")}</th>

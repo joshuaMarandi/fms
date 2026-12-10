@@ -44,7 +44,7 @@ export default async function MyRequestsPage() {
             <ul className="divide-y text-sm">
               {k.rows.map((r) => (
                 <li key={r.id as string}>
-                  <Link href={`${k.path}/${r.id}`} className="flex min-h-[44px] items-center justify-between gap-2 py-2">
+                  <Link href={`${k.path}/${r.id}`} className="flex min-h-11 items-center justify-between gap-2 py-2">
                     <span>{formatDate(r[k.dateCol] as string)}</span>
                     <StatusChip status={r.status as string} />
                   </Link>

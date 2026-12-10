@@ -63,7 +63,7 @@ export function RemindersClient({ rows, roles, companyId, canEdit }: { rows: Rem
                 <td className="p-3">
                   <div className="flex flex-wrap gap-2">
                     {roles.map((role) => (
-                      <label key={role.id} className="flex min-h-[32px] items-center gap-1.5 rounded-md border px-2 text-xs">
+                      <label key={role.id} className="flex min-h-8 items-center gap-1.5 rounded-md border px-2 text-xs">
                         <Checkbox checked={r.notify_role_ids.includes(role.id)} disabled={!canEdit} onCheckedChange={(v) => update(i, { notify_role_ids: v ? [...r.notify_role_ids, role.id] : r.notify_role_ids.filter((x) => x !== role.id) })} />
                         {role.name}
                       </label>

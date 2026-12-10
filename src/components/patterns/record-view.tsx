@@ -168,7 +168,7 @@ function RowsView({ f, values, ctx }: { f: Extract<Field, { control: "rows" }>; 
         {tl(f.label)} <span className="tabular-nums">({rows.length})</span>
       </dt>
       <dd className="overflow-x-auto rounded-lg border">
-        <table className="w-full min-w-[480px] text-sm">
+        <table className="w-full min-w-120 text-sm">
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
             <tr>
               <th scope="col" className="w-8 px-3 py-2 font-medium">#</th>
@@ -189,7 +189,7 @@ function RowsView({ f, values, ctx }: { f: Extract<Field, { control: "rows" }>; 
               <tr key={(r.id as string) ?? i} className="align-top">
                 <td className="px-3 py-2 text-muted-foreground tabular-nums">{i + 1}</td>
                 {cols.map((c) => (
-                  <td key={c.name} className={cn("px-3 py-2", c.control === "textarea" ? "min-w-[180px] whitespace-pre-line" : "whitespace-nowrap")}>
+                  <td key={c.name} className={cn("px-3 py-2", c.control === "textarea" ? "min-w-45 whitespace-pre-line" : "whitespace-nowrap")}>
                     {display(c, r[c.name], r, ctx) ?? <span className="text-muted-foreground">—</span>}
                   </td>
                 ))}

@@ -221,7 +221,7 @@ export default async function RequestDocumentPage({ params }: PageProps<"/docume
           <div className="flex items-center gap-4">
             {brand?.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- company logo on a printed document
-              <img src={brand.logoUrl} alt="" className="h-14 w-auto max-w-[140px] object-contain" />
+              <img src={brand.logoUrl} alt="" className="h-14 w-auto max-w-35 object-contain" />
             ) : (
               <span className="flex size-12 items-center justify-center rounded-lg bg-[#0f3d34] text-lg font-black text-white">{(brand?.name ?? SYSTEM_NAME).slice(0, 1)}</span>
             )}
@@ -243,13 +243,13 @@ export default async function RequestDocumentPage({ params }: PageProps<"/docume
         </header>
         {/* Double rule between the header and the content */}
         <div className="mt-4 border-t-[3px] border-[#0f3d34]" />
-        <div className="mt-[3px] border-t border-[#0f3d34]" />
+        <div className="mt-0.75 border-t border-[#0f3d34]" />
 
         {/* Title in the middle of the content; the status seal stamped on its right, level with it. */}
-        <div className="relative mt-7 mb-6 flex min-h-[120px] flex-col items-center justify-center text-center">
-          <h1 className="px-[130px] text-[28px] font-black tracking-tight text-[#0f3d34] uppercase">{doc.title}</h1>
-          <div className="mx-auto mt-2 h-[3px] w-16 bg-[#d98b1f]" />
-          {seal ? <StatusSeal status={seal} date={sealDate} className="pointer-events-none absolute top-1/2 right-0 w-[118px] -translate-y-1/2 -rotate-[10deg] opacity-90 mix-blend-multiply" /> : null}
+        <div className="relative mt-7 mb-6 flex min-h-30 flex-col items-center justify-center text-center">
+          <h1 className="px-32.5 text-[28px] font-black tracking-tight text-[#0f3d34] uppercase">{doc.title}</h1>
+          <div className="mx-auto mt-2 h-0.75 w-16 bg-[#d98b1f]" />
+          {seal ? <StatusSeal status={seal} date={sealDate} className="pointer-events-none absolute top-1/2 right-0 w-29.5 -translate-y-1/2 -rotate-[10deg] opacity-90 mix-blend-multiply" /> : null}
         </div>
 
         {sections.map((s, i) => (
@@ -283,7 +283,7 @@ export default async function RequestDocumentPage({ params }: PageProps<"/docume
             <ol className="relative ml-2 border-l-2 border-[#dddcd4]">
               {events.map((e, i) => (
                 <li key={`${e.at}-${i}`} className="relative mb-2.5 pl-5 last:mb-0">
-                  <span className="absolute top-1 -left-[7px] size-3 rounded-full border-2 border-white" style={{ background: dotColor(e.action) }} />
+                  <span className="absolute top-1 -left-1.75 size-3 rounded-full border-2 border-white" style={{ background: dotColor(e.action) }} />
                   <p className="text-[12.5px] leading-snug">
                     <strong className="font-bold">{e.text}</strong>
                   </p>

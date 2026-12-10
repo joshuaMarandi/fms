@@ -226,7 +226,7 @@ export function CompanyClient({ company, sites, prices, categories, vehicles, ca
             {catRows.map((c, i) => (
               <div key={c.id || `new-${i}`} className="flex items-center gap-2">
                 <Input value={c.name} onChange={(e) => setCatRows(catRows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} aria-label={t("expenses.leave.category")} disabled={ro} className="h-10" />
-                <label className="flex min-h-[40px] shrink-0 items-center gap-2 text-xs">
+                <label className="flex min-h-10 shrink-0 items-center gap-2 text-xs">
                   <Checkbox checked={c.counts_against_balance} disabled={ro} onCheckedChange={(v) => setCatRows(catRows.map((x, j) => (j === i ? { ...x, counts_against_balance: !!v } : x)))} />
                   {t("settings.company.counts_against_balance")}
                 </label>

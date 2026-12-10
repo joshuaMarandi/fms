@@ -111,11 +111,11 @@ export function DecisionForm({
         <p className="text-xs text-muted-foreground">Deciding as {personName || "you"}{expiresAt ? `. This link works until ${expiresAt}.` : "."}</p>
       </div>
       <RadioGroup value={decision} onValueChange={(v) => setDecision(v as "approved" | "rejected")} className="grid gap-2 sm:grid-cols-2" aria-label="Decision">
-        <label className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm has-data-[state=checked]:border-success has-data-[state=checked]:bg-success-bg">
+        <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm has-data-[state=checked]:border-success has-data-[state=checked]:bg-success-bg">
           <RadioGroupItem value="approved" id="link-approve" />
           <span className="font-medium">{yes}</span>
         </label>
-        <label className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm has-data-[state=checked]:border-danger has-data-[state=checked]:bg-danger-bg">
+        <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm has-data-[state=checked]:border-danger has-data-[state=checked]:bg-danger-bg">
           <RadioGroupItem value="rejected" id="link-reject" />
           <span className="font-medium">Reject</span>
         </label>

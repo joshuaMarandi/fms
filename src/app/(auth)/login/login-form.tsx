@@ -87,8 +87,8 @@ export function LoginForm({ next, inactive, idle = false }: { next: string; inac
           "relative flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#0f5c4d] text-base font-semibold text-white outline-none",
           "transition-[transform,box-shadow,background-color] duration-100 ease-out focus-visible:ring-4 focus-visible:ring-[#7fc3b2]/60",
           busy
-            ? "translate-y-[5px] cursor-wait bg-[#0d5245] shadow-[0_0_0_0_#0a3a31]"
-            : "shadow-[0_5px_0_0_#0a3a31] hover:bg-[#126b5a] active:translate-y-[5px] active:shadow-[0_0_0_0_#0a3a31]",
+            ? "translate-y-1.25 cursor-wait bg-[#0d5245] shadow-[0_0_0_0_#0a3a31]"
+            : "shadow-[0_5px_0_0_#0a3a31] hover:bg-[#126b5a] active:translate-y-1.25 active:shadow-[0_0_0_0_#0a3a31]",
         )}
       >
         {leaving ? (

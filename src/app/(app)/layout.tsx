@@ -70,7 +70,7 @@ export default async function AppLayout({ children, modal }: LayoutProps<"/">) {
             <main className={`flex-1 p-4 md:p-6 ${session.isDriverOnly ? "pb-24 md:pb-6" : ""}`}>
               <PrintFrame />
               {!session.platformMode && !blocked ? <WaitingRequestsGate /> : null}
-              <div className="mx-auto w-full max-w-[1400px] space-y-6">{blocked ? <SubscriptionBlocked subscription={session.subscription} companyName={session.company?.name ?? null} /> : children}</div>
+              <div className="mx-auto w-full max-w-350 space-y-6">{blocked ? <SubscriptionBlocked subscription={session.subscription} companyName={session.company?.name ?? null} /> : children}</div>
             </main>
             {session.isDriverOnly ? <DriverBottomNav /> : null}
             {/* "New" forms opened from inside the app show here, in a dialog over the page. */}

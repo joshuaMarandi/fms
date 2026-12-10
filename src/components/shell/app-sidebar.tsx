@@ -217,7 +217,7 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
                                     .map((g) => (
                                       <SidebarMenuSubItem key={g.key}>
                                         <SidebarMenuSubButton asChild size="sm" isActive={isActive(g.path) && pathname === basePath(g.path)} className="h-8 data-active:bg-sidebar-active data-active:text-sidebar-accent-foreground">
-                                          <NavLink href={g.path!} onClick={() => setOpenMobile(false)}>
+                                          <NavLink href={g.path ?? ""} onClick={() => setOpenMobile(false)}>
                                             <span>{resourceLabel(g)}</span>
                                             <LinkPending />
                                           </NavLink>

@@ -118,7 +118,7 @@ export function PackageForm({ pkg, resources, companiesUsing }: { pkg: PackageIn
   const renderNodes = (ns: ResourceNode[], depth: number): React.ReactNode =>
     ns.map((n) => (
       <li key={n.key}>
-        <label className={cn("flex min-h-[40px] cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-muted/50", depth === 0 && "font-medium")} style={{ paddingLeft: 8 + depth * 20 }}>
+        <label className={cn("flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-muted/50", depth === 0 && "font-medium")} style={{ paddingLeft: 8 + depth * 20 }}>
           <Checkbox checked={state(n)} onCheckedChange={(c) => toggle(n, c === true)} />
           <span>
             {label(n)}

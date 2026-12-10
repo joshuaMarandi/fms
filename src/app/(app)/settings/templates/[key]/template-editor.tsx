@@ -275,7 +275,7 @@ function EmailPreview({
         </div>
       </div>
       <div className="bg-[#f4f3ee] p-2">
-        <iframe title={t("settings.templates.preview")} srcDoc={mail.html} sandbox="" className={cn("mx-auto block h-[640px] rounded-md bg-white transition-all", view === "phone" ? "w-[375px] max-w-full" : "w-full")} />
+        <iframe title={t("settings.templates.preview")} srcDoc={mail.html} sandbox="" className={cn("mx-auto block h-160 rounded-md bg-white transition-all", view === "phone" ? "w-93.75 max-w-full" : "w-full")} />
       </div>
     </section>
   );
@@ -285,7 +285,7 @@ function SmsPreview({ text }: { text: string }) {
   return (
     <section className="page-card p-4" aria-label={t("settings.templates.preview")}>
       <p className="mb-3 text-sm font-medium">{t("settings.templates.preview")}</p>
-      <div className="mx-auto w-full max-w-[320px] rounded-[2rem] border-4 border-foreground/80 bg-muted/40 p-3">
+      <div className="mx-auto w-full max-w-80 rounded-[2rem] border-4 border-foreground/80 bg-muted/40 p-3">
         <p className="mb-3 text-center text-xs text-muted-foreground">{process.env.NEXT_PUBLIC_SMS_SENDER_NAME || "FMS"}</p>
         <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-sm bg-card px-3 py-2 text-sm shadow-sm">{text}</div>
         <div className="h-48" aria-hidden="true" />

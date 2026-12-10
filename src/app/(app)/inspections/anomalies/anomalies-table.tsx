@@ -33,18 +33,18 @@ export function AnomaliesTable({ rows, canClose }: { rows: AnomalyRow[]; canClos
     () => [
       { id: "date_opened", header: t("inspections.anomaly.date_opened"), accessorKey: "date_opened", cell: ({ row }) => formatDate(row.original.date_opened) },
       { id: "vehicle", header: t("inspections.vehicle"), accessorKey: "vehicle", cell: ({ row }) => <Link href={row.original.inspection_href} className="font-medium text-primary underline-offset-4 hover:underline">{row.original.vehicle}</Link> },
-      { id: "description", header: t("inspections.anomaly.description"), accessorKey: "description", cell: ({ row }) => <span className="block max-w-[360px] whitespace-normal">{row.original.description}</span> },
+      { id: "description", header: t("inspections.anomaly.description"), accessorKey: "description", cell: ({ row }) => <span className="block max-w-90 whitespace-normal">{row.original.description}</span> },
       {
         id: "action_required",
         header: t("inspections.col.action_required"),
         accessorKey: "action_required",
-        cell: ({ row }) => <span className={`block max-w-[280px] whitespace-normal ${row.original.status === "open" ? "font-medium text-danger" : ""}`}>{row.original.action_required}</span>,
+        cell: ({ row }) => <span className={`block max-w-70 whitespace-normal ${row.original.status === "open" ? "font-medium text-danger" : ""}`}>{row.original.action_required}</span>,
       },
       {
         id: "action_taken",
         header: t("inspections.col.action_taken"),
         accessorKey: "action_taken",
-        cell: ({ row }) => (row.original.status === "closed" ? <span className="block max-w-[280px] whitespace-normal font-medium text-success">{row.original.action_taken || row.original.action_required}</span> : <span className="text-muted-foreground">—</span>),
+        cell: ({ row }) => (row.original.status === "closed" ? <span className="block max-w-70 whitespace-normal font-medium text-success">{row.original.action_taken || row.original.action_required}</span> : <span className="text-muted-foreground">—</span>),
       },
       {
         id: "when_to_act",

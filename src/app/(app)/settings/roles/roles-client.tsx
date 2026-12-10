@@ -277,7 +277,7 @@ function RoleEditor({ role, grants, resources, tree, editable, isOwner, canDelet
             })}
             <td className="px-1 py-1.5">
               <Select value={(c ?? inh?.cell)?.scope ?? "all"} onValueChange={(v) => setScope(n.key, v as GrantScope)} disabled={!editable}>
-                <SelectTrigger className="h-8 w-[130px] text-xs" aria-label={`${t("settings.roles.scope")}: ${label(n)}`}>
+                <SelectTrigger className="h-8 w-32.5 text-xs" aria-label={`${t("settings.roles.scope")}: ${label(n)}`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

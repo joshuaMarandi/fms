@@ -80,7 +80,7 @@ export function SearchSelect({
           </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[260px] p-0" align="start">
+      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-65 p-0" align="start">
         <Command
           filter={(itemValue, search, keywords) => {
             const hay = `${itemValue} ${(keywords ?? []).join(" ")}`.toLowerCase();

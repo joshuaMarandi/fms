@@ -138,7 +138,7 @@ export default async function ApprovalLinkPage({ params }: PageProps<"/a/[token]
                 const Icon = a.icon;
                 return (
                   <li key={i} className="relative text-sm">
-                    <span className="absolute -left-[27px] top-0.5 flex size-4 items-center justify-center rounded-full bg-card">
+                    <span className="absolute -left-6.75 top-0.5 flex size-4 items-center justify-center rounded-full bg-card">
                       <Icon className={`size-4 ${a.tone}`} aria-hidden="true" />
                     </span>
                     <span className="font-medium">{a.label}</span>

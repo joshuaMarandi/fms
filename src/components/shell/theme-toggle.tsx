@@ -21,8 +21,8 @@ export function ThemeToggle() {
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="ghost" size="icon" className="size-9" aria-label={t("theme.toggle")} title={t("theme.toggle")}>
           {/* Both icons drawn; CSS shows the one for the theme in use, so the server render matches. */}
-          <Sun className="size-[18px] dark:hidden" />
-          <Moon className="hidden size-[18px] dark:block" />
+          <Sun className="size-4.5 dark:hidden" />
+          <Moon className="hidden size-4.5 dark:block" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">

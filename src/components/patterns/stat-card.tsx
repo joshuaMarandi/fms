@@ -56,7 +56,7 @@ export function ListCardHeader({ title, icon: Icon, tone, href }: { title: strin
     <CardHeader className="flex flex-row items-center justify-between gap-3">
       <span className="flex items-center gap-3">
         <span className={cn("flex size-9 items-center justify-center rounded-lg", TONE[tone].tile)} aria-hidden="true">
-          <Icon className="size-[18px]" />
+          <Icon className="size-4.5" />
         </span>
         <CardTitle className="text-base">{title}</CardTitle>
       </span>
