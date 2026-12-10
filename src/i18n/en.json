@@ -2815,5 +2815,11 @@
   "expenses.reports.col.total_tzs": "Total (TZS)",
   "expenses.reports.col.cost_per_km": "Cost per km (TZS)",
   "expenses.reports.col.closed_at": "Closed",
-  "expenses.reports.col.days_to_close": "Days to close"
+  "expenses.reports.col.days_to_close": "Days to close",
+  "expenses.reports.sheet.monthly_report": "Monthly report",
+  "expenses.reports.sheet.month": "Month",
+  "expenses.reports.sheet.crashes": "Crashes and vehicle incidents",
+  "expenses.reports.sheet.actual": "Actual numbers",
+  "expenses.reports.sheet.km_driven": "Total number kms driven",
+  "expenses.reports.sheet.per_100k": "Actuals per 100.000 km driven"
 }

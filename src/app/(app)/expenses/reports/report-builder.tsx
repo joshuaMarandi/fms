@@ -17,7 +17,9 @@ import { DataTable } from "@/components/patterns/data-table";
 import { MonthlyBarChart, MonthlyLineChart, Widget } from "@/app/(app)/dashboard/charts";
 import { createClient } from "@/lib/supabase/client";
 import { useSession } from "@/components/permissions/provider";
-import { exportCsv, exportExcel, exportPdf } from "@/lib/export";
+import { exportCsv, exportExcel, exportExcelSections, exportPdf, exportPdfSections, type SheetSection } from "@/lib/export";
+import { SHEET_COLUMNS, buildFleetCostSheets, monthsBetween, sheetCell, type MonthSheet, type SheetIncident, type SheetVehicle } from "@/lib/fleet-cost-sheet";
+import { FleetCostMonth } from "./fleet-cost-sheet";
 import { formatDate, formatNumber, humanize, todayISO } from "@/lib/utils";
 import { hasKey, t } from "@/i18n";
 
@@ -30,7 +32,28 @@ const KM_KEYS = new Set(["km_start", "km_end", "odometer_km"]);
 /** Column heading: its own label when there is one, else the key in words. */
 const header = (k: string) => (hasKey(`expenses.reports.col.${k}`) ? t(`expenses.reports.col.${k}`) : humanize(k));
 
-export function ReportBuilder({ types, presets, vehicles, drivers, canExport, companyId }: { types: string[]; presets: Preset[]; vehicles: { id: string; registration: string }[]; drivers: { id: string; full_name: string }[]; canExport: boolean; companyId: string }) {
+/** The fleet cost sheets as export sections: the month's table (code row, headings, vehicles, Total) and its crashes. */
+function sheetSections(sheets: MonthSheet[]): SheetSection[] {
+  const numeric = SHEET_COLUMNS.map((c, i) => (c.kind === "text" ? -1 : i)).filter((i) => i >= 0);
+  const cells = (l: MonthSheet["lines"][number], isTotal: boolean) => SHEET_COLUMNS.map((c) => (!isTotal && c.kind !== "text" && l[c.key] === 0 ? "" : sheetCell(c.kind, l[c.key])));
+  return sheets.map((s) => ({
+    name: s.label,
+    heading: `Monthly report · Month: ${s.label}`,
+    tables: [
+      {
+        head: [SHEET_COLUMNS.map((c) => c.code), SHEET_COLUMNS.map((c) => c.head.filter(Boolean).join(" "))],
+        body: s.lines.map((l) => cells(l, false)),
+        foot: [cells(s.total, true)],
+        numeric,
+      },
+      ...(s.crashes
+        ? [{ head: [["Crashes and vehicle incidents", "Actual numbers", "Total number kms driven", "Actuals per 100.000 km driven"]], body: s.crashes.map((c) => [c.label, c.actual, sheetCell("km", c.km), c.per100k === null ? "" : sheetCell("rate", c.per100k)]), numeric: [1, 2, 3] }]
+        : []),
+    ],
+  }));
+}
+
+export function ReportBuilder({ types, presets, vehicles, drivers, canExport, canIncidents, companyId }: { types: string[]; presets: Preset[]; vehicles: SheetVehicle[]; drivers: { id: string; full_name: string }[]; canExport: boolean; /** Fleet cost: crashes per 100,000 km under each month. */ canIncidents: boolean; companyId: string }) {
   const router = useRouter();
   const session = useSession();
   const [type, setType] = React.useState(types[0] ?? "fuel");
@@ -43,18 +66,27 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, co
   const [driver, setDriver] = React.useState("all");
   const [rows, setRows] = React.useState<Row[] | null>(null);
   const [busy, setBusy] = React.useState(false);
+  // Fleet cost: what the report was run for (its months and vehicles), and the incidents of those dates.
+  const [ran, setRan] = React.useState<{ type: string; from: string; to: string; vehicle: string } | null>(null);
+  const [incidents, setIncidents] = React.useState<SheetIncident[] | null>(null);
   const [presetName, setPresetName] = React.useState("");
 
   async function run() {
     setBusy(true);
     const supabase = createClient();
-    const { data, error } = await supabase.rpc("generate_report", { p_type: type, p_filters: { from, to, vehicle_id: vehicle === "all" ? null : vehicle, driver_id: driver === "all" ? null : driver } });
+    const withCrashes = type === "fleet_cost" && vehicle === "all" && canIncidents;
+    const [{ data, error }, crashes] = await Promise.all([
+      supabase.rpc("generate_report", { p_type: type, p_filters: { from, to, vehicle_id: vehicle === "all" ? null : vehicle, driver_id: driver === "all" ? null : driver } }),
+      withCrashes ? supabase.rpc("generate_report", { p_type: "incidents", p_filters: { from, to } }) : Promise.resolve(null),
+    ]);
     setBusy(false);
     if (error) {
       toast.error(error.message);
       return;
     }
     setRows((data ?? []) as Row[]);
+    setIncidents(withCrashes && crashes && !crashes.error ? ((crashes.data ?? []) as SheetIncident[]) : null);
+    setRan({ type, from, to, vehicle });
   }
 
   async function savePreset() {
@@ -123,6 +155,18 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, co
   }, [rows, keys]);
 
   const exportCols = keys.map((k) => ({ key: k, header: header(k) }));
+  // Fleet cost: the workbook's monthly sheets (every vehicle, each month of the dates run).
+  const sheets = React.useMemo(() => {
+    if (!rows || !ran || ran.type !== "fleet_cost" || !ran.from || !ran.to || ran.from > ran.to) return null;
+    const fleet = ran.vehicle === "all" ? vehicles : vehicles.filter((v) => v.id === ran.vehicle);
+    return buildFleetCostSheets(rows, fleet, monthsBetween(ran.from, ran.to), incidents);
+  }, [rows, ran, vehicles, incidents]);
+  const sheetCsv = React.useMemo(() => {
+    if (!sheets) return null;
+    const cols = [{ key: "month", header: "Month" }, ...SHEET_COLUMNS.map((c) => ({ key: c.key, header: [c.code, ...c.head].filter(Boolean).join(" ") }))];
+    const flat = sheets.flatMap((s) => [...s.lines, s.total].map((l) => ({ month: s.label, ...l })));
+    return { cols, flat };
+  }, [sheets]);
   const vehicleName = vehicles.find((v) => v.id === vehicle)?.registration;
   const driverName = drivers.find((d) => d.id === driver)?.full_name;
   const docCtx = {
@@ -178,9 +222,9 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, co
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuItem onSelect={() => exportCsv(exportCols, rows, name)}>{t("common.export_csv")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => exportExcel(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx)}>{t("common.export_excel")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => exportPdf(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx)}>{t("common.export_pdf")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => (sheetCsv ? exportCsv(sheetCsv.cols, sheetCsv.flat, name) : exportCsv(exportCols, rows, name))}>{t("common.export_csv")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => (sheets ? exportExcelSections(sheetSections(sheets), name, t("expenses.reports.type.fleet_cost"), docCtx) : exportExcel(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx))}>{t("common.export_excel")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => (sheets ? exportPdfSections(sheetSections(sheets), name, t("expenses.reports.type.fleet_cost"), docCtx) : exportPdf(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx))}>{t("common.export_pdf")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
@@ -212,8 +256,8 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, co
               <TabsTrigger value="table">{t("expenses.reports.table")} ({t("expenses.reports.rows", { count: rows.length })})</TabsTrigger>
               <TabsTrigger value="chart">{t("expenses.reports.chart")}</TabsTrigger>
             </TabsList>
-            <TabsContent value="table" className="mt-4">
-              <DataTable<Row> columns={columns} data={rows} exportName={name} canExport={false} pageSize={50} dense />
+            <TabsContent value="table" className="mt-4 space-y-6">
+              {sheets ? sheets.map((s) => <FleetCostMonth key={s.month} sheet={s} />) : <DataTable<Row> columns={columns} data={rows} exportName={name} canExport={false} pageSize={50} dense />}
             </TabsContent>
             <TabsContent value="chart" className="mt-4">
               {chart ? (

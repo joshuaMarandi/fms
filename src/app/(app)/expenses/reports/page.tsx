@@ -9,7 +9,7 @@ export default async function ReportsPage() {
   const supabase = await createClient();
   const [{ data: presets }, { data: vehicles }, { data: drivers }] = await Promise.all([
     supabase.from("report_presets").select("id, name, report_type, filters").is("deleted_at", null).order("name"),
-    supabase.from("vehicles").select("id, registration").is("deleted_at", null).order("registration"),
+    supabase.from("vehicles").select("id, registration, make, model").is("deleted_at", null).order("registration"),
     supabase.from("drivers").select("id, full_name").is("deleted_at", null).order("full_name"),
   ]);
   // Cost reports (one row per vehicle and month, from Km start to Odometer, then the costs), then the others.
@@ -23,9 +23,10 @@ export default async function ReportsPage() {
       <ReportBuilder
         types={types}
         presets={(presets ?? []) as Preset[]}
-        vehicles={(vehicles ?? []) as { id: string; registration: string }[]}
+        vehicles={(vehicles ?? []) as { id: string; registration: string; make: string | null; model: string | null }[]}
         drivers={(drivers ?? []) as { id: string; full_name: string }[]}
         canExport={session.can("expenses.reports", "export")}
+        canIncidents={session.can("expenses.safety", "view")}
         companyId={session.profile.company_id!}
       />
     </>
