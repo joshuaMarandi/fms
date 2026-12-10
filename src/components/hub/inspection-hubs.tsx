@@ -153,7 +153,7 @@ export async function DailyInspectionHub({ searchParams }: { searchParams?: Reco
           { label: t("hub.open_actions_title"), value: formatNumber(openActions), sub: t("hub.tile.daily_inspections"), tone: openActions ? "warning" : undefined, href: "/inspections/anomalies" },
         ]}
       />
-      <VehicleHub vehicles={vehicles} kinds={kinds} currentYear={cy} currentMonth={cm} columns={DAILY_COLUMNS} listNote={t("hub.list_note.skipped")} />
+      <VehicleHub vehicles={vehicles} kinds={kinds} currentYear={cy} currentMonth={cm} columns={DAILY_COLUMNS} listNote={t("hub.list_note.skipped")} exportAs={session.can("inspections.daily", "export") ? { filename: "daily-inspections", title: t("inspections.daily.short_title") } : undefined} />
     </>
   );
 }
@@ -226,7 +226,7 @@ export async function YearlyInspectionHub({ kind }: { kind: keyof typeof YEARLY 
           { label: t("hub.tile.overdue"), value: formatNumber(overdue), tone: overdue ? "danger" : undefined },
         ]}
       />
-      <VehicleHub vehicles={vehicles} kinds={kinds} currentYear={cy} currentMonth={cm} columns={YEARLY_COLUMNS} />
+      <VehicleHub vehicles={vehicles} kinds={kinds} currentYear={cy} currentMonth={cm} columns={YEARLY_COLUMNS} exportAs={session.can(cfg.resource, "export") ? { filename: cfg.path.split("/").pop() ?? "inspections", title: t(cfg.title) } : undefined} />
     </>
   );
 }
@@ -378,7 +378,7 @@ export async function WeeklyInspectionHub({ searchParams }: { searchParams?: Rec
           { label: t("hub.open_actions_title"), value: formatNumber(openActions), sub: t("hub.tile.weekly_inspections"), tone: openActions ? "warning" : undefined, href: "/inspections/anomalies" },
         ]}
       />
-      <VehicleHub vehicles={vehicles} kinds={kinds} currentYear={cy} currentMonth={cm} columns={DAILY_COLUMNS} listNote={t("hub.list_note.skipped_weeks")} />
+      <VehicleHub vehicles={vehicles} kinds={kinds} currentYear={cy} currentMonth={cm} columns={DAILY_COLUMNS} listNote={t("hub.list_note.skipped_weeks")} exportAs={session.can("inspections.daily", "export") ? { filename: "weekly-inspections", title: t("inspections.weekly.title") } : undefined} />
     </>
   );
 }

@@ -9,6 +9,7 @@ import { VehicleStatus } from "@/components/patterns/vehicle-status";
 import { RecordTitle } from "@/components/modules/record-title";
 import { PrintButton } from "@/components/shell/print-frame";
 import { RemarksThread } from "./remarks-thread";
+import { ExportMenu } from "@/components/patterns/export-menu";
 import { InspectionHistory, type HistoryRow } from "./inspection-history";
 import { assignByDate, loadDocs, loadDocsByLabel } from "@/lib/data/docs";
 import { Reveal } from "@/components/patterns/reveal";
@@ -149,6 +150,7 @@ export default async function VehiclePage({ params, searchParams }: PageProps<"/
             rows={mobilizationHistory}
             report={[]}
             addHref={session.can("fleet.inspection_status", "create") ? `/inspections/mobilization/new?vehicle=${id}` : null}
+            exportAs={session.can("fleet.inspection_status", "export") ? title : undefined}
           />
           <InspectionHistory
             title={t("inspections.third_party.title")}
@@ -157,6 +159,7 @@ export default async function VehiclePage({ params, searchParams }: PageProps<"/
             rows={thirdHistory}
             report={[]}
             addHref={session.can("inspections.third_party", "create") ? `/inspections/third-party/new?vehicle=${id}` : null}
+            exportAs={session.can("inspections.third_party", "export") ? title : undefined}
           />
         </TabsContent>
 
@@ -193,7 +196,24 @@ export default async function VehiclePage({ params, searchParams }: PageProps<"/
             </Reveal>
           ) : null}
           <div className="page-card p-4 md:p-6">
-            <h2 className="mb-3 text-base font-semibold">{t("fleet.service.history")}</h2>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-base font-semibold">{t("fleet.service.history")}</h2>
+              {session.can("fleet.maintenance_schedule", "export") && history.length ? (
+                <ExportMenu
+                  size="sm"
+                  columns={[
+                    { key: "date", header: t("fleet.last_service_date") },
+                    { key: "km", header: t("fleet.last_service_km") },
+                    { key: "next_km", header: t("fleet.next_service_km") },
+                    { key: "next_date", header: t("fleet.next_service_date") },
+                  ]}
+                  rows={history.map((h) => ({ date: formatDate(h.last_service_date as string), km: (h.last_service_km as number) ?? null, next_km: (h.next_service_km as number) ?? null, next_date: h.next_service_date ? formatDate(h.next_service_date as string) : "" }))}
+                  filename={`service-history-${title}`}
+                  title={t("fleet.service.history")}
+                  subtitle={title}
+                />
+              ) : null}
+            </div>
             {history.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("fleet.service.none")}</p>
             ) : (

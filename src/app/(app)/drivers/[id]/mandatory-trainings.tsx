@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ReminderChip } from "@/components/patterns/status-chip";
 import { DocButton, type DocRef } from "@/components/patterns/doc-button";
+import { ExportMenu } from "@/components/patterns/export-menu";
 import { formatDate } from "@/lib/utils";
 import { hasKey, t } from "@/i18n";
 
@@ -11,18 +12,28 @@ export type MandatoryRow = { id: string; /** The course line (one row per course
 const courseName = (c: string) => (hasKey(`expenses.trainings.course.${c}`) ? t(`expenses.trainings.course.${c}`) : c);
 
 /** Mandatory trainings of one driver: course, trainer, dates and the certificate, with Add training. */
-export function MandatoryTrainings({ driverId, rows, docs, canAdd, canAttach }: { driverId: string; rows: MandatoryRow[]; docs: Map<string, DocRef[]>; canAdd: boolean; canAttach: boolean }) {
+export function MandatoryTrainings({ driverId, rows, docs, canAdd, canAttach, exportAs }: { driverId: string; rows: MandatoryRow[]; docs: Map<string, DocRef[]>; canAdd: boolean; canAttach: boolean; /** The driver's name: export (Excel, PDF, CSV) for them; omitted: no export. */ exportAs?: string }) {
+  const columns = [
+    { key: "course", header: t("drivers.course") },
+    { key: "trainer", header: t("expenses.trainings.trainer") },
+    { key: "done", header: t("drivers.date_of_completion") },
+    { key: "expiry", header: t("drivers.training_expiry") },
+  ];
+  const data = rows.map((r) => ({ course: (r.courses ?? []).map(courseName).join(", "), trainer: r.trainer ?? "", done: formatDate(r.date_completed), expiry: r.refresher_date ? formatDate(r.refresher_date) : "" }));
   return (
     <section className="page-card p-4 md:p-5">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">{t("expenses.trainings.mandatory.title")}</h2>
-        {canAdd ? (
-          <Button asChild variant="outline" size="sm" className="h-9">
-            <Link href={`/expenses/trainings/mandatory/new?driver=${driverId}`}>
-              <Plus /> {t("drivers.add_training")}
-            </Link>
-          </Button>
-        ) : null}
+        <div className="flex items-center gap-2">
+          {exportAs && rows.length ? <ExportMenu size="sm" columns={columns} rows={data} filename={`mandatory-trainings-${exportAs}`} title={t("expenses.trainings.mandatory.title")} subtitle={exportAs} /> : null}
+          {canAdd ? (
+            <Button asChild variant="outline" size="sm" className="h-9">
+              <Link href={`/expenses/trainings/mandatory/new?driver=${driverId}`}>
+                <Plus /> {t("drivers.add_training")}
+              </Link>
+            </Button>
+          ) : null}
+        </div>
       </div>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("drivers.no_mandatory_training")}</p>

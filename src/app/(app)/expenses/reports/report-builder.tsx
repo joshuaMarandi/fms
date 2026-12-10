@@ -17,9 +17,10 @@ import { DataTable } from "@/components/patterns/data-table";
 import { MonthlyBarChart, MonthlyLineChart, Widget } from "@/app/(app)/dashboard/charts";
 import { createClient } from "@/lib/supabase/client";
 import { useSession } from "@/components/permissions/provider";
-import { exportCsv, exportExcel, exportPdf, exportPdfSections, type SheetSection } from "@/lib/export";
-import { exportFleetCostWorkbook } from "@/lib/fleet-cost-workbook";
-import { SHEET_COLUMNS, buildFleetCostSheets, monthsBetween, sheetCell, type MonthSheet, type SheetIncident, type SheetVehicle } from "@/lib/fleet-cost-sheet";
+import { exportCsv, exportExcel, exportPdf } from "@/lib/export";
+import { exportFleetCostPdf } from "@/lib/fleet-cost-pdf";
+import { exportFleetCostWorkbook, type FleetCostInput } from "@/lib/fleet-cost-workbook";
+import { SHEET_COLUMNS, buildFleetCostSheets, monthsBetween, type SheetIncident, type SheetVehicle } from "@/lib/fleet-cost-sheet";
 import { FleetCostMonth } from "./fleet-cost-sheet";
 import { formatDate, formatNumber, humanize, todayISO } from "@/lib/utils";
 import { hasKey, t } from "@/i18n";
@@ -33,26 +34,6 @@ const KM_KEYS = new Set(["km_start", "km_end", "odometer_km"]);
 /** Column heading: its own label when there is one, else the key in words. */
 const header = (k: string) => (hasKey(`expenses.reports.col.${k}`) ? t(`expenses.reports.col.${k}`) : humanize(k));
 
-/** The fleet cost sheets as export sections: the month's table (code row, headings, vehicles, Total) and its crashes. */
-function sheetSections(sheets: MonthSheet[]): SheetSection[] {
-  const numeric = SHEET_COLUMNS.map((c, i) => (c.kind === "text" ? -1 : i)).filter((i) => i >= 0);
-  const cells = (l: MonthSheet["lines"][number], isTotal: boolean) => SHEET_COLUMNS.map((c) => (!isTotal && c.kind !== "text" && l[c.key] === 0 ? "" : sheetCell(c.kind, l[c.key])));
-  return sheets.map((s) => ({
-    name: s.label,
-    heading: `Monthly report · Month: ${s.label}`,
-    tables: [
-      {
-        head: [SHEET_COLUMNS.map((c) => c.code), SHEET_COLUMNS.map((c) => c.head.filter(Boolean).join(" "))],
-        body: s.lines.map((l) => cells(l, false)),
-        foot: [cells(s.total, true)],
-        numeric,
-      },
-      ...(s.crashes
-        ? [{ head: [["Crashes and vehicle incidents", "Actual numbers", "Total number kms driven", "Actuals per 100.000 km driven"]], body: s.crashes.map((c) => [c.label, c.actual, sheetCell("km", c.km), c.per100k === null ? "" : sheetCell("rate", c.per100k)]), numeric: [1, 2, 3] }]
-        : []),
-    ],
-  }));
-}
 
 export function ReportBuilder({ types, presets, vehicles, drivers, canExport, canIncidents, companyId }: { types: string[]; presets: Preset[]; vehicles: SheetVehicle[]; drivers: { id: string; full_name: string }[]; canExport: boolean; /** Fleet cost: crashes per 100,000 km under each month. */ canIncidents: boolean; companyId: string }) {
   const router = useRouter();
@@ -176,6 +157,20 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, ca
     subtitle: [`${formatDate(from)} to ${formatDate(to)}`, vehicleName, driverName].filter(Boolean).join("  |  "),
   };
   const name = `${type}-report-${from}-${to}`;
+  // Fleet cost: the workbook-style Excel and PDF (monthly, mid year, annual overview, graphs).
+  const fleetInput: FleetCostInput | null =
+    sheets && ran && rows
+      ? {
+          rows,
+          vehicles: ran.vehicle === "all" ? vehicles : vehicles.filter((v) => v.id === ran.vehicle),
+          from: ran.from,
+          to: ran.to,
+          incidents,
+          vehiclesLabel: ran.vehicle === "all" ? "All vehicles" : (vehicles.find((v) => v.id === ran.vehicle)?.registration ?? ""),
+          filename: name,
+          ctx: docCtx,
+        }
+      : null;
 
   return (
     <div className="space-y-6">
@@ -224,8 +219,8 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, ca
               </DropdownMenuTrigger>
               <DropdownMenuContent>
                 <DropdownMenuItem onSelect={() => (sheetCsv ? exportCsv(sheetCsv.cols, sheetCsv.flat, name) : exportCsv(exportCols, rows, name))}>{t("common.export_csv")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => (sheets && ran ? exportFleetCostWorkbook({ rows: rows ?? [], vehicles: ran.vehicle === "all" ? vehicles : vehicles.filter((v) => v.id === ran.vehicle), from: ran.from, to: ran.to, incidents, vehiclesLabel: ran.vehicle === "all" ? "All vehicles" : (vehicles.find((v) => v.id === ran.vehicle)?.registration ?? ""), filename: name, ctx: docCtx }) : exportExcel(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx))}>{t("common.export_excel")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => (sheets ? exportPdfSections(sheetSections(sheets), name, t("expenses.reports.type.fleet_cost"), docCtx) : exportPdf(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx))}>{t("common.export_pdf")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => (fleetInput ? exportFleetCostWorkbook(fleetInput) : exportExcel(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx))}>{t("common.export_excel")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => (fleetInput ? exportFleetCostPdf(fleetInput) : exportPdf(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx))}>{t("common.export_pdf")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}

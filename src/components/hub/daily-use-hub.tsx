@@ -33,7 +33,7 @@ type Totals = { vehicle_id: string; records: number; trips: number; km: number; 
  */
 export async function DailyUseHub({ kind, searchParams }: { kind: "km_log" | "fuel_log" | "fuel_issues"; searchParams?: Record<string, string | string[] | undefined> }) {
   const resource = kind === "km_log" ? "daily_use.km_log" : "daily_use.fuel_log";
-  await requirePermission(resource, "view");
+  const session = await requirePermission(resource, "view");
   // Lands on the current month; other dates (or any date) from the filter.
   const range = rangeFromParams(searchParams, { defaultMonth: true });
   const supabase = await createClient();
@@ -195,7 +195,7 @@ export async function DailyUseHub({ kind, searchParams }: { kind: "km_log" | "fu
       <ViewAllMenu items={[{ href: `${path}?vehicle=all`, label: hubKind.label }]} />
       <HeaderDates first="month" defaultMonth />
       <HubSummary tiles={tiles} />
-      <VehicleHub vehicles={vehicles} kinds={[hubKind]} currentYear={cy} currentMonth={cm} columns={columns} />
+      <VehicleHub vehicles={vehicles} kinds={[hubKind]} currentYear={cy} currentMonth={cm} columns={columns} exportAs={session.can(resource, "export") ? { filename: hubKind.key, title: hubKind.label } : undefined} />
     </>
   );
 }

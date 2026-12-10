@@ -9,11 +9,12 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { StatusChip, type ChipTone } from "@/components/patterns/status-chip";
 import { VehicleStatus } from "@/components/patterns/vehicle-status";
+import { ExportMenu } from "@/components/patterns/export-menu";
 import { DynamicIcon } from "@/components/shell/icon";
 import { startNavigationProgress } from "@/components/shell/navigation-progress";
 import { callRpc } from "@/lib/data/records";
 import { cn, formatNumber } from "@/lib/utils";
-import { t } from "@/i18n";
+import { hasKey, t } from "@/i18n";
 
 export type HubChip = { label: string; tone: ChipTone };
 
@@ -77,7 +78,38 @@ const DEFAULT_COLUMNS: HubColumn[] = [
   { key: "status", label: "common.status" },
 ];
 
-export function VehicleHub({ vehicles, kinds, currentYear, currentMonth, columns = DEFAULT_COLUMNS, listNote }: { vehicles: HubVehicle[]; kinds: HubKind[]; currentYear: number; currentMonth: number; columns?: HubColumn[]; listNote?: string }) {
+/** A list cell as plain text, for export. */
+function cellText(v: HubVehicle, key: string): string {
+  if (key === "registration") return v.registration;
+  if (key === "makeModel") return v.makeModel;
+  const c = v.cells?.[key];
+  if (key === "status" && c === undefined) {
+    const s = v.notSafe ? "not_safe" : v.status;
+    return hasKey(`status.${s}`) ? t(`status.${s}`) : s.replace(/_/g, " ");
+  }
+  if (c === null || c === undefined) return "";
+  if (typeof c === "string") return c;
+  return c.sub ? `${c.chip.label} (${c.sub})` : c.chip.label;
+}
+
+export function VehicleHub({
+  vehicles,
+  kinds,
+  currentYear,
+  currentMonth,
+  columns = DEFAULT_COLUMNS,
+  listNote,
+  exportAs,
+}: {
+  vehicles: HubVehicle[];
+  kinds: HubKind[];
+  currentYear: number;
+  currentMonth: number;
+  columns?: HubColumn[];
+  listNote?: string;
+  /** Export the vehicles shown (Excel, PDF, CSV) with the list columns; omitted: no export. */
+  exportAs?: { filename: string; title: string };
+}) {
   const router = useRouter();
   const [view, setView] = React.useState<"cards" | "list">("cards");
   const [query, setQuery] = React.useState("");
@@ -140,6 +172,15 @@ export function VehicleHub({ vehicles, kinds, currentYear, currentMonth, columns
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("hub.search")} aria-label={t("hub.search")} className="h-10 pl-9" />
         </div>
+        {exportAs ? (
+          <ExportMenu
+            columns={columns.map((c) => ({ key: c.key, header: t(c.label) }))}
+            rows={shown.map((v) => Object.fromEntries(columns.map((c) => [c.key, cellText(v, c.key)])))}
+            filename={exportAs.filename}
+            title={exportAs.title}
+            subtitle={query ? `${t("hub.search")}: ${query}` : undefined}
+          />
+        ) : null}
         <div className="flex items-center rounded-lg border bg-card p-0.5" role="group" aria-label={t("hub.view")}>
           <button type="button" onClick={() => changeView("cards")} aria-pressed={view === "cards"} aria-label={t("hub.view.cards")} className={cn("flex size-9 items-center justify-center rounded-md", view === "cards" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
             <LayoutGrid className="size-4" aria-hidden="true" />

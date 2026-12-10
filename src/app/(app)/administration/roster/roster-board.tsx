@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Download, Settings2, Trash2, UserPlus, Users } from "lucide-react";
+import { Settings2, Trash2, UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,9 +14,8 @@ import { SearchSelect } from "@/components/patterns/search-select";
 import { DateRangeFilter, type DateValue } from "@/components/patterns/date-range-filter";
 import { startNavigationProgress } from "@/components/shell/navigation-progress";
 import type { PeriodKey } from "@/components/hub/periods";
-import { useSession } from "@/components/permissions/provider";
 import { callRpc, deleteRecord, saveRecord } from "@/lib/data/records";
-import { exportExcel } from "@/lib/export";
+import { ExportMenu } from "@/components/patterns/export-menu";
 import { cn, formatDate } from "@/lib/utils";
 import { addDays, cycleShift, daysBetween, type RosterException, type RosterMember, type RosterSettings, type Shift } from "./cycle";
 import { SHIFT_COLOURS, shiftName, type CompanyShift } from "@/lib/shifts";
@@ -92,7 +91,6 @@ export function RosterBoard({
   canEdit: boolean;
 }) {
   const router = useRouter();
-  const session = useSession();
   const look = React.useMemo(() => makeLook(shifts, settings.pattern), [shifts, settings.pattern]);
   const len = settings.block_days * settings.pattern.length;
   const days = React.useMemo(() => Array.from({ length: daysBetween(start, end) + 1 }, (_, i) => addDays(start, i)), [start, end]);
@@ -161,27 +159,19 @@ export function RosterBoard({
     cycle: settings.pattern.map((code) => `${settings.block_days} ${t("roster.days")} ${look.name(code)}`).join(" → "),
   });
 
-  async function exportSheet() {
-    const cols = [
-      { key: "team", header: t("roster.team") },
-      { key: "employment_id", header: t("roster.employment_id") },
-      { key: "name", header: t("roster.name") },
-      ...days.map((d) => ({ key: d, header: dayLabel(d) })),
-    ];
-    const rows: Record<string, unknown>[] = ordered.map((m) => {
-      const r: Record<string, unknown> = { team: m.team, employment_id: m.employment_id ?? "", name: m.person_name };
-      for (const d of days) r[d] = look.name(shiftOf(m, d).shift);
-      return r;
-    });
-    for (const key of [...look.codes, "off"]) {
-      const r: Record<string, unknown> = { team: "", employment_id: "", name: totalLabel(key) };
-      for (const d of days) r[d] = counts(d)[key];
-      rows.push(r);
-    }
-    await exportExcel(cols, rows, `fleet-roster-${start}`, `${title} · ${formatDate(start)} – ${formatDate(end)}`, { brand: session.brand, printedBy: session.fullName });
-  }
-
   const totalLabel = (key: string) => (key === "off" ? t("roster.total.off") : t("roster.total_on", { shift: look.name(key) }));
+
+  // Export (CSV, Excel, PDF): every member's shift per day, then the totals per shift.
+  const exportCols = [
+    { key: "team", header: t("roster.team") },
+    { key: "employment_id", header: t("roster.employment_id") },
+    { key: "name", header: t("roster.name") },
+    ...days.map((d) => ({ key: d, header: dayLabel(d) })),
+  ];
+  const exportRows: Record<string, unknown>[] = [
+    ...ordered.map((m) => ({ team: m.team, employment_id: m.employment_id ?? "", name: m.person_name, ...Object.fromEntries(days.map((d) => [d, look.name(shiftOf(m, d).shift)])) })),
+    ...[...look.codes, "off"].map((key) => ({ team: "", employment_id: "", name: totalLabel(key), ...Object.fromEntries(days.map((d) => [d, counts(d)[key]])) })),
+  ];
 
   // The date filter lives in the address, like every other page.
   const dateValue: DateValue = filter.period ? { kind: "period", period: filter.period } : filter.from || filter.to ? { kind: "range", from: filter.from ?? "", to: filter.to ?? "" } : { kind: "all" };
@@ -207,9 +197,7 @@ export function RosterBoard({
           {dateValue.kind === "all" ? ` · ${t("roster.this_cycle")}` : ""}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" className="h-10" onClick={exportSheet} disabled={members.length === 0}>
-            <Download /> {t("roster.export")}
-          </Button>
+          {members.length ? <ExportMenu columns={exportCols} rows={exportRows} filename={`fleet-roster-${start}`} title={title} subtitle={`${formatDate(start)} – ${formatDate(end)}`} /> : null}
           {canEdit ? (
             <>
               <Button type="button" variant="outline" className="h-10" onClick={() => setSettingsOpen(true)}>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, Mail, MapPin, Phone, Truck, X } from "lucide-react";
+import { ExportMenu } from "@/components/patterns/export-menu";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -96,6 +97,23 @@ export function RegistrationsClient({ rows, packages }: { rows: Registration[]; 
 
       {reviewed.length > 0 ? (
         <section className="page-card overflow-x-auto p-4">
+          <div className="mb-2 flex justify-end">
+            <ExportMenu
+              size="sm"
+              columns={[
+                { key: "company", header: t("platform.registrations.company") },
+                { key: "contact", header: t("platform.registrations.contact") },
+                { key: "email", header: t("auth.email") },
+                { key: "package", header: t("platform.registrations.requested_package") },
+                { key: "received", header: t("platform.registrations.received") },
+                { key: "status", header: t("common.status") },
+                { key: "reason", header: t("approval.reason") },
+              ]}
+              rows={reviewed.map((r) => ({ company: r.company_name, contact: r.contact_name, email: r.email, package: r.package_name ?? "", received: formatDate(r.created_at), status: t(`platform.registrations.status.${r.status}`), reason: r.rejection_reason ?? "" }))}
+              filename="registrations"
+              title={t("platform.registrations.title")}
+            />
+          </div>
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground">
               <tr>

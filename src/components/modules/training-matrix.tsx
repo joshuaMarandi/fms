@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { ExportMenu } from "@/components/patterns/export-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TRAINING_COURSES, frequencyKey, isRequired, type Need, type TrainingCourse } from "@/lib/training-matrix";
 import { deleteRecord, saveRecord } from "@/lib/data/records";
@@ -49,11 +50,23 @@ const SHORT: Record<TrainingCourse, string> = {
  * The training matrix: each active driver against the trainings their categories need, with the state
  * of each (valid, due soon, expired or missing). Required gaps are red; optional ones are grey.
  */
-export function TrainingMatrix({ drivers, canAdd, canPlan = false }: { drivers: MatrixDriver[]; canAdd: boolean; canPlan?: boolean }) {
+export function TrainingMatrix({ drivers, canAdd, canPlan = false, canExport = false }: { drivers: MatrixDriver[]; canAdd: boolean; canPlan?: boolean; canExport?: boolean }) {
   const [query, setQuery] = React.useState("");
   const [planning, setPlanning] = React.useState<{ driver: MatrixDriver; cell: MatrixCell } | null>(null);
   const q = query.trim().toLowerCase();
   const shown = drivers.filter((d) => !q || d.name.toLowerCase().includes(q));
+  const exportColumns = [
+    { key: "driver", header: t("inspections.driver_name") },
+    { key: "categories", header: t("drivers.categories") },
+    ...TRAINING_COURSES.map((c) => ({ key: c, header: `${SHORT[c]} (${t(frequencyKey(c))})` })),
+    { key: "missing", header: t("training.state.missing") },
+  ];
+  const exportRows = shown.map((d) => ({
+    driver: d.name,
+    categories: d.categories.map((c) => t(`driver_category.${c}`)).join(", "),
+    ...Object.fromEntries(d.cells.map((cell) => [cell.course, cellText(cell)])),
+    missing: d.missing,
+  }));
 
   return (
     <Card>
@@ -63,6 +76,7 @@ export function TrainingMatrix({ drivers, canAdd, canPlan = false }: { drivers: 
           <CardDescription className="max-w-3xl">{t("training.matrix_hint")}</CardDescription>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {canExport ? <ExportMenu columns={exportColumns} rows={exportRows} filename="training-matrix" title={t("training.matrix_title")} subtitle={q ? `${t("training.search")}: ${query}` : undefined} /> : null}
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("training.search")} aria-label={t("training.search")} className="h-10 w-56 pl-9" />
@@ -243,6 +257,26 @@ function PlanDialog({ driver, cell, canPlan, onClose }: { driver: MatrixDriver; 
       </DialogContent>
     </Dialog>
   );
+}
+
+/** A cell as plain text, for export (as the matrix shows it). */
+function cellText(cell: MatrixCell): string {
+  const needText = cell.need ? t(`training.need.${cell.need}`) : "";
+  const plan = cell.plan ? t("training.plan.on", { date: formatDate(cell.plan.date) }) : "";
+  if (cell.state === "missing") {
+    if (cell.need === "N" && !plan) return "";
+    const base = isRequired(cell.need) ? t("training.state.missing") : needText;
+    return [plan || base, plan ? needText : ""].filter(Boolean).join(" · ");
+  }
+  const text =
+    cell.state === "valid"
+      ? cell.until
+        ? t("training.state.valid", { date: formatDate(cell.until) })
+        : t("training.state.once", { date: formatDate(cell.done) })
+      : cell.state === "due"
+        ? t("training.state.due", { date: formatDate(cell.until) })
+        : t("training.state.expired", { date: formatDate(cell.until) });
+  return [text, needText, plan].filter(Boolean).join(" · ");
 }
 
 function Cell({ cell }: { cell: MatrixCell }) {

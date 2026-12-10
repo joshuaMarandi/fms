@@ -8,7 +8,7 @@ import { exportCsv, exportExcel, exportPdf, type ExportColumn, type ExportRow } 
 import { t } from "@/i18n";
 
 /** Export a small table shown outside a list (for example a petty cash request's transactions). */
-export function ExportMenu({ columns, rows, filename, title, subtitle }: { columns: ExportColumn[]; rows: ExportRow[]; filename: string; title: string; subtitle?: string }) {
+export function ExportMenu({ columns, rows, filename, title, subtitle, size = "default" }: { columns: ExportColumn[]; rows: ExportRow[]; filename: string; title: string; subtitle?: string; /** sm: in a card's heading row. */ size?: "default" | "sm" }) {
   const { session } = usePermissions();
   async function run(kind: "csv" | "xlsx" | "pdf") {
     if (kind === "csv") return exportCsv(columns, rows, filename);
@@ -19,7 +19,7 @@ export function ExportMenu({ columns, rows, filename, title, subtitle }: { colum
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" className="h-10" disabled={rows.length === 0}>
+        <Button type="button" variant="outline" size={size === "sm" ? "sm" : "default"} className={size === "sm" ? "h-9" : "h-10"} disabled={rows.length === 0}>
           <Download /> {t("common.export")}
         </Button>
       </DropdownMenuTrigger>

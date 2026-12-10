@@ -1208,6 +1208,7 @@ export async function ListExtra({ name, searchParams, landOn }: { name: string; 
             drivers={rows}
             canAdd={session.can("expenses.trainings.mandatory", "create")}
             canPlan={session.can("expenses.trainings.mandatory", "create") || session.can("expenses.trainings.mandatory", "edit")}
+            canExport={session.can("expenses.trainings.mandatory", "export")}
           />
         </div>
       );

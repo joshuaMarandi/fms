@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ReminderChip } from "@/components/patterns/status-chip";
 import { DocButton, type DocRef, type DocUpload } from "@/components/patterns/doc-button";
+import { ExportMenu } from "@/components/patterns/export-menu";
 import { formatDate } from "@/lib/utils";
 import { t } from "@/i18n";
 
@@ -29,6 +30,7 @@ export function InspectionHistory({
   rows,
   report,
   addHref,
+  exportAs,
 }: {
   title: string;
   nextLabel: string;
@@ -38,8 +40,12 @@ export function InspectionHistory({
   /** The matching document from the vehicle's Documents tab. */
   report: DocRef[];
   addHref: string | null;
+  /** The vehicle's registration: export (Excel, PDF, CSV) for it; omitted: no export. */
+  exportAs?: string;
 }) {
   const latest = rows[0] ?? null;
+  const columns = [{ key: "date", header: t("fleet.history.date") }, { key: "next", header: nextLabel }, ...(noteLabel ? [{ key: "note", header: noteLabel }] : [])];
+  const data = rows.map((r) => ({ date: formatDate(r.date), next: r.next ? formatDate(r.next) : "", note: r.note ?? "" }));
   return (
     <section className="page-card p-4 md:p-5">
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -49,6 +55,7 @@ export function InspectionHistory({
         </span>
         <span className="ml-auto flex flex-wrap items-center gap-2">
           {report.length ? <DocButton docs={report} label={t("docs.from_documents")} /> : null}
+          {exportAs && rows.length ? <ExportMenu size="sm" columns={columns} rows={data} filename={`${title}-${exportAs}`} title={title} subtitle={exportAs} /> : null}
           {addHref ? (
             <Button asChild size="sm" className="h-8">
               <Link href={addHref}>

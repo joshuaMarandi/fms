@@ -26,7 +26,7 @@ const KINDS: Record<ExpenseKind, { rpc: string; resource: string; path: string; 
  */
 export async function ExpenseHub({ kind, searchParams }: { kind: ExpenseKind; searchParams?: Record<string, string | string[] | undefined> }) {
   const k = KINDS[kind];
-  await requirePermission(k.resource, "view");
+  const session = await requirePermission(k.resource, "view");
   // Lands on the current month; other dates (or any date) from the filter.
   const range = rangeFromParams(searchParams, { defaultMonth: true });
   const supabase = await createClient();
@@ -167,7 +167,7 @@ export async function ExpenseHub({ kind, searchParams }: { kind: ExpenseKind; se
       <ViewAllMenu items={[{ href: `${k.path}?vehicle=all`, label: t(k.title) }]} />
       <HeaderDates first="month" defaultMonth />
       <HubSummary tiles={tiles} />
-      <VehicleHub vehicles={vehicles} kinds={[hubKind]} currentYear={cy} currentMonth={cm} columns={columns} />
+      <VehicleHub vehicles={vehicles} kinds={[hubKind]} currentYear={cy} currentMonth={cm} columns={columns} exportAs={session.can(k.resource, "export") ? { filename: kind, title: t(k.title) } : undefined} />
     </>
   );
 }

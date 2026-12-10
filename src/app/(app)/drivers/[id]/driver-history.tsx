@@ -1,4 +1,5 @@
 import { DocButton, type DocRef, type DocUpload } from "@/components/patterns/doc-button";
+import { ExportMenu } from "@/components/patterns/export-menu";
 import { t } from "@/i18n";
 
 /**
@@ -10,16 +11,24 @@ export function DriverHistory({
   headers,
   rows,
   docHeader,
+  exportAs,
 }: {
   title: string;
   headers: string[];
-  /** upload: where a missing document is attached from the row (an Attach button instead of —). */
-  rows: { id: string; cells: React.ReactNode[]; docs: DocRef[]; current?: boolean; upload?: DocUpload | null }[];
+  /** upload: where a missing document is attached from the row (an Attach button instead of —). text: the cells as plain text for export. */
+  rows: { id: string; cells: React.ReactNode[]; text?: string[]; docs: DocRef[]; current?: boolean; upload?: DocUpload | null }[];
   docHeader: string;
+  /** Export (Excel, PDF, CSV) under this file name, with this line under the title; omitted: no export. */
+  exportAs?: { filename: string; subtitle: string };
 }) {
+  const columns = headers.map((h, i) => ({ key: `c${i}`, header: h }));
+  const data = rows.map((r) => Object.fromEntries(headers.map((_, i) => [`c${i}`, r.text?.[i] ?? (typeof r.cells[i] === "string" ? r.cells[i] : "")])));
   return (
     <section className="page-card mt-6 p-4 md:p-5">
-      <h3 className="mb-3 text-sm font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+        {exportAs && rows.length ? <ExportMenu size="sm" columns={columns} rows={data} filename={exportAs.filename} title={title} subtitle={exportAs.subtitle} /> : null}
+      </div>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("drivers.history.none")}</p>
       ) : (

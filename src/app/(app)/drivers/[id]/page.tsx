@@ -107,6 +107,7 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
               rows={mandatoryRows}
               docs={mandatoryDocs}
               canAdd={session.can("expenses.trainings.mandatory", "create")}
+              exportAs={session.can("expenses.trainings.mandatory", "export") ? d.full_name as string : undefined}
               canAttach={session.can("expenses.trainings.mandatory", "edit") || session.can("expenses.trainings.mandatory", "create")}
             />
           ) : null}
@@ -130,10 +131,12 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
             title={t("drivers.licence.history")}
             headers={[t("drivers.licence_number"), t("drivers.licence_class"), t("drivers.date_issued"), t("drivers.expiry_date")]}
             docHeader={t("drivers.history.document")}
+            exportAs={session.can("drivers.licence", "export") ? { filename: `licence-history-${d.full_name as string}`, subtitle: d.full_name as string } : undefined}
             rows={licenceRows.map((r, i) => ({
               id: r.id as string,
               current: i === 0,
               cells: [(r.licence_number as string) || "—", (r.licence_class as string) || "—", formatDate(r.date_issued as string), <ReminderChip key="exp" date={(r.expiry_date as string) ?? null} showDate />],
+              text: [(r.licence_number as string) || "", (r.licence_class as string) || "", formatDate(r.date_issued as string), formatDate(r.expiry_date as string)],
               docs: (licenceDocs.get(r.id as string) ?? []).length ? licenceDocs.get(r.id as string)! : i === 0 ? fromTab("drivers.doc.licence") : [],
               upload: session.can("drivers.licence", "edit") || session.can("drivers.licence", "create") ? { table: "driver_licences", rowId: r.id as string, resource: "drivers.licence", bucket: "driver-docs", label: t("drivers.doc.licence") } : null,
             }))}
@@ -157,10 +160,12 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
             title={t("drivers.osha.history")}
             headers={[t("drivers.osha_date"), t("drivers.osha_result"), t("drivers.osha_redo")]}
             docHeader={t("drivers.osha.report")}
+            exportAs={session.can("drivers.osha", "export") ? { filename: `osha-history-${d.full_name as string}`, subtitle: d.full_name as string } : undefined}
             rows={oshaRows.map((r, i) => ({
               id: r.id as string,
               current: i === 0,
               cells: [formatDate(r.date_conducted as string), (r.result as string) || "—", <ReminderChip key="redo" date={(r.redo_date as string) ?? null} showDate />],
+              text: [formatDate(r.date_conducted as string), (r.result as string) || "", formatDate(r.redo_date as string)],
               docs: (oshaDocs.get(r.id as string) ?? []).length ? oshaDocs.get(r.id as string)! : i === 0 ? fromTab("drivers.doc.osha_report") : [],
               upload: session.can("drivers.osha", "edit") || session.can("drivers.osha", "create") ? { table: "driver_osha", rowId: r.id as string, resource: "drivers.osha", bucket: "driver-docs", label: t("drivers.doc.osha_report"), sensitive: true } : null,
             }))}
