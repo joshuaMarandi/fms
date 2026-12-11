@@ -102,9 +102,13 @@ export type Field =
       docsColumn?: boolean;
       /** Dialog title for a new row (i18n key); defaults to the add label. */
       dialogTitle?: string;
-      totals?: { label: string; compute: (rows: Record<string, unknown>[], values: Record<string, unknown>) => unknown; format?: "number" | "tzs" | "text" }[];
+      totals?: { label: string; compute: (rows: Record<string, unknown>[], values: Record<string, unknown>) => unknown; format?: "number" | "tzs" | "text"; /** The final figure: shown larger. */ strong?: boolean }[];
       defaultRow?: (values: Record<string, unknown>, rows: Record<string, unknown>[], ctx: FormComputeContext) => Record<string, unknown>;
-    });
+    })
+  | (Base & { control: "items"; /** Columns: text, number and auto fields. */ fields: Field[]; addLabel: string; minRows?: undefined });
+
+/** A short list inside one row, kept on the row itself as a list (jsonb), for example the spares used on a line of work. */
+export type ItemsField = Extract<Field, { control: "items" }>;
 
 export type FormComputeContext = {
   options: Partial<Record<OptionSource, (Option & Record<string, unknown>)[]>>;
@@ -214,6 +218,7 @@ function fieldZod(f: Field, values: Record<string, unknown>): z.ZodTypeAny {
     case "auto":
     case "file":
       return z.unknown().optional();
+    case "items":
     case "rows": {
       // Each row is checked against its own values, so a field hidden in that row is not required.
       const row = z.record(z.string(), z.unknown()).superRefine((r, rctx) => {
@@ -331,7 +336,10 @@ export function toPayload(schema: FormSchema, values: Record<string, unknown>) {
   return { payload, children };
 }
 
-function clean(f: Field, v: unknown) {
+function clean(f: Field, v: unknown): unknown {
+  if (f.control === "items") {
+    return (Array.isArray(v) ? (v as Record<string, unknown>[]) : []).map((item) => Object.fromEntries(f.fields.filter((s) => s.control !== "auto" && s.control !== "file").map((s) => [s.name, clean(s, item[s.name])])));
+  }
   if (v === "" || v === undefined) return f.control === "checkbox_group" ? [] : f.control === "checkbox" || f.control === "switch" ? false : null;
   if ((f.control === "number" || f.control === "year") && typeof v === "string") return v === "" ? null : Number(v);
   if (f.control === "datetime" && typeof v === "string" && v.length === 16) return new Date(v).toISOString();

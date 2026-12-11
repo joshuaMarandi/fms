@@ -38,6 +38,7 @@ import {
   YEAR_OPTIONS,
   type Field,
   type FormComputeContext,
+  type ItemsField,
   type FormSchema,
 } from "@/lib/forms/schema";
 import { startNavigationProgress } from "@/components/shell/navigation-progress";
@@ -325,7 +326,7 @@ function FieldRenderer({ field: f, form, ctx, disabled, recordId, schema, prefix
   const id = `f-${name.replace(/\./g, "-")}`;
   const label = tl(f.labelBy?.(scopeValues) ?? f.label);
   // Wide fields take the whole row (two columns on a page, three in a large dialog).
-  const span = f.colSpan === 2 || f.control === "textarea" || f.control === "rows" || f.control === "checkbox_group" || f.control === "signature" || f.control === "file" ? "md:col-span-2 @5xl/dialog:col-span-3" : "";
+  const span = f.colSpan === 2 || f.control === "textarea" || f.control === "rows" || f.control === "items" || f.control === "checkbox_group" || f.control === "signature" || f.control === "file" ? "md:col-span-2 @5xl/dialog:col-span-3" : "";
   const isDisabled = disabled || !!f.readOnly || (!!f.lockWhen && f.lockWhen(values, ctx, rowIndex));
 
   const wrap = (control: React.ReactNode, opts?: { noLabel?: boolean }) => (
@@ -575,6 +576,8 @@ function FieldRenderer({ field: f, form, ctx, disabled, recordId, schema, prefix
           <AttachmentsBox table={schema.table} rowId={recordId} resource={schema.resource} bucket={f.bucket} labels={f.labels?.map(tl)} multiple={f.multiple} sensitive={f.sensitive} readOnly={isDisabled} attachMissing fallback={fallback} />
         </div>
       );
+    case "items":
+      return <ItemsFieldEditor field={f} form={form} ctx={ctx} disabled={isDisabled} name={name} />;
     case "rows":
       return <RowsField field={f} form={form} ctx={ctx} disabled={isDisabled} name={name} schema={schema} recordId={recordId} />;
   }
@@ -646,13 +649,84 @@ function RowsField({ field: f, form, ctx, disabled, name, schema, recordId }: { 
           {f.totals.map((tt) => (
             <div key={tt.label}>
               <dt className="text-xs text-muted-foreground">{tl(tt.label)}</dt>
-              <dd className="font-medium tabular-nums">{formatAuto(tt.compute(rowValues, values), tt.format)}</dd>
+              <dd className={cn("font-medium tabular-nums", tt.strong && "text-base font-semibold text-primary")}>{formatAuto(tt.compute(rowValues, values), tt.format)}</dd>
             </div>
           ))}
         </dl>
       ) : null}
       {error?.message || error?.root?.message ? <FieldError>{error.message ?? error.root?.message}</FieldError> : null}
     </FieldSet>
+  );
+}
+
+/** A short list inside a row (for example the spares used on a line of work): a small table with Add and Remove. */
+function ItemsFieldEditor({ field: f, form, ctx, disabled, name }: { field: ItemsField; form: UseFormReturn<FieldValues>; ctx: FormComputeContext; disabled: boolean; name: string }) {
+  const { fields: items, append, remove } = useFieldArray({ control: form.control, name });
+  const list = (getPath(form.watch(), name) as Record<string, unknown>[] | undefined) ?? [];
+  const id = `f-${name.replace(/\./g, "-")}`;
+  return (
+    <div className="md:col-span-2 lg:col-span-3">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <span className="text-sm font-medium">{tl(f.label)}</span>
+        {!disabled ? (
+          <Button type="button" variant="outline" size="sm" onClick={() => append(Object.fromEntries(f.fields.filter((s) => s.control !== "auto").map((s) => [s.name, ""])), { focusName: `${name}.${items.length}.${f.fields[0]!.name}` })}>
+            <Plus /> {tl(f.addLabel)}
+          </Button>
+        ) : null}
+      </div>
+      {items.length ? (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full min-w-130 text-sm">
+            <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+              <tr>
+                {f.fields.map((s) => (
+                  <th key={s.name} scope="col" className={cn("px-2 py-2 font-medium", s.control !== "text" && "w-36", s.control === "auto" && "text-right")}>
+                    {tl(s.label)}
+                    {s.control === "number" && s.unit ? ` (${s.unit})` : ""}
+                  </th>
+                ))}
+                {!disabled ? (
+                  <th scope="col" className="w-10">
+                    <span className="sr-only">{t("common.actions")}</span>
+                  </th>
+                ) : null}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {items.map((item, i) => (
+                <tr key={item.id} className="align-top">
+                  {f.fields.map((s) => {
+                    const at = `${name}.${i}.${s.name}`;
+                    if (s.control === "auto") {
+                      return (
+                        <td key={s.name} className="px-2 py-3.5 text-right font-medium whitespace-nowrap tabular-nums">
+                          {formatAuto(s.compute?.(list[i] ?? {}, ctx), s.format, s.digits)}
+                        </td>
+                      );
+                    }
+                    const error = getPath(form.formState.errors, at) as { message?: string } | undefined;
+                    const isNumber = s.control === "number";
+                    return (
+                      <td key={s.name} className="px-2 py-2">
+                        <Input id={`${id}-${i}-${s.name}`} aria-label={`${tl(s.label)} ${i + 1}`} type={isNumber ? "number" : "text"} inputMode={isNumber ? "decimal" : undefined} step={isNumber ? "any" : undefined} min={isNumber ? 0 : undefined} disabled={disabled} aria-invalid={!!error} className="h-10" {...form.register(at)} />
+                        {error?.message ? <FieldError className="mt-1">{error.message}</FieldError> : null}
+                      </td>
+                    );
+                  })}
+                  {!disabled ? (
+                    <td className="px-1 py-2">
+                      <Button type="button" variant="ghost" size="icon" className="text-danger" onClick={() => remove(i)} aria-label={`${t("common.remove_row")} ${i + 1}`}>
+                        <Trash2 />
+                      </Button>
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

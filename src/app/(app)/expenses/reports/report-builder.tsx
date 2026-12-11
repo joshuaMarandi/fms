@@ -31,8 +31,8 @@ type Row = Record<string, unknown>;
 const DATE_KEYS = new Set(["date", "month", "from", "to", "due_date", "date_completed", "refresher_date", "occurred_at", "closed_at"]);
 /** Kilometre columns: not added up in the chart. */
 const KM_KEYS = new Set(["km_start", "km_end", "odometer_km"]);
-/** Column heading: its own label when there is one, else the key in words. */
-const header = (k: string) => (hasKey(`expenses.reports.col.${k}`) ? t(`expenses.reports.col.${k}`) : humanize(k));
+/** Column heading: the report's own label, else the column's, else the key in words. */
+const header = (k: string, type = "") => (hasKey(`expenses.reports.${type}.col.${k}`) ? t(`expenses.reports.${type}.col.${k}`) : hasKey(`expenses.reports.col.${k}`) ? t(`expenses.reports.col.${k}`) : humanize(k));
 
 
 export function ReportBuilder({ types, presets, vehicles, drivers, canExport, canIncidents, companyId }: { types: string[]; presets: Preset[]; vehicles: SheetVehicle[]; drivers: { id: string; full_name: string }[]; canExport: boolean; /** Fleet cost: crashes per 100,000 km under each month. */ canIncidents: boolean; companyId: string }) {
@@ -100,7 +100,7 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, ca
     () =>
       keys.map((k) => ({
         id: k,
-        header: header(k),
+        header: header(k, type),
         accessorFn: (r) => r[k],
         cell: ({ row }) => {
           const v = row.original[k];
@@ -112,7 +112,7 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, ca
           return String(v);
         },
       })),
-    [keys],
+    [keys, type],
   );
 
   // Chart: first date-like key as x, numeric keys as series, grouped by month.
@@ -133,10 +133,10 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, ca
     const data = Array.from(byMonth.entries())
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([m, v]) => ({ label: new Date(m + "-01T00:00:00").toLocaleDateString("en-GB", { month: "short", year: "2-digit" }), ...v }));
-    return { data, series: numKeys.slice(0, 6).map((k) => ({ key: k, label: header(k) })), unit: numKeys.some((k) => k.includes("tzs")) ? ("tzs" as const) : ("number" as const) };
-  }, [rows, keys]);
+    return { data, series: numKeys.slice(0, 6).map((k) => ({ key: k, label: header(k, type) })), unit: numKeys.some((k) => k.includes("tzs")) ? ("tzs" as const) : ("number" as const) };
+  }, [rows, keys, type]);
 
-  const exportCols = keys.map((k) => ({ key: k, header: header(k) }));
+  const exportCols = keys.map((k) => ({ key: k, header: header(k, type) }));
   // Fleet cost: the workbook's monthly sheets (every vehicle, each month of the dates run).
   const sheets = React.useMemo(() => {
     if (!rows || !ran || ran.type !== "fleet_cost" || !ran.from || !ran.to || ran.from > ran.to) return null;

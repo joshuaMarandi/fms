@@ -129,8 +129,9 @@ const descriptionLines = (name: string, label: string, childTable: string, fk: s
 const vehicleTitle = (r: Record<string, unknown>, date: unknown, ref?: unknown) =>
   [ref, (r.vehicle as { registration?: string } | undefined)?.registration, date].filter((x) => x !== null && x !== undefined && x !== "").join(" ");
 
-/** Spare parts cost of a job card line (blank counts as nothing). */
-const linePartsCost = (r: Record<string, unknown>) => (Number.isNaN(num(r.parts_cost_tzs)) ? 0 : num(r.parts_cost_tzs));
+/** Spares of a job card line: quantity x unit price, added up (blanks count as nothing). */
+const linePartsCost = (r: Record<string, unknown>) => (Array.isArray(r.parts) ? (r.parts as Record<string, unknown>[]).reduce((t, p) => t + partLineCost(p), 0) : 0);
+const jobCardLabour = (v: Record<string, unknown>) => (Number.isNaN(num(v.cost_tzs)) ? 0 : num(v.cost_tzs));
 const jobCardParts = (v: Record<string, unknown>) => (Array.isArray(v.activity_lines) ? (v.activity_lines as Record<string, unknown>[]).reduce((t, r) => t + linePartsCost(r), 0) : num(v.parts_cost_tzs));
 
 /** Job card: the work carried out on a vehicle (preventive or corrective), the spare parts used on each line, labour and total cost. */
@@ -154,16 +155,16 @@ export const maintenanceCosts: ModuleDef = {
           ...maintVehicleFields,
           { name: "cost_date", label: "common.date", control: "date", required: true },
           { name: "work_type", label: "maint.maintenance_type", control: "radio", required: true, inline: true, options: MAINT_TYPES },
-          { name: "cost_tzs", label: "maint.labour_cost", control: "number", min: 0, unit: "TZS", required: true },
+          { name: "cost_tzs", label: "maint.labour_cost", control: "number", min: 0, unit: "TZS", required: true, description: "maint.labour_cost_hint" },
           { name: "service_provider", label: "expenses.maintenance.provider", control: "text" },
-          // Worked out from the lines below (spare parts cost of each line) and the labour cost.
+          // Worked out from the lines below (the spares used on each line) and the labour cost.
           { name: "parts_cost_tzs", label: "maint.spare_parts_cost", control: "auto", format: "tzs", compute: (v) => jobCardParts(v) },
           {
             name: "total_cost_tzs",
             label: "maint.total_cost",
             control: "auto",
             format: "tzs",
-            compute: (v) => (Number.isNaN(num(v.cost_tzs)) ? 0 : num(v.cost_tzs)) + jobCardParts(v),
+            compute: (v) => jobCardLabour(v) + jobCardParts(v),
           },
         ],
       },
@@ -180,11 +181,26 @@ export const maintenanceCosts: ModuleDef = {
             addLabel: "maint.add_description_line",
             fields: [
               { name: "description", label: "maint.description", control: "text", required: true, colSpan: 2 },
-              { name: "spare_parts", label: "maint.spare_parts_used", control: "text", placeholder: "maint.spare_parts_used_hint" },
-              { name: "parts_cost_tzs", label: "maint.spare_parts_cost", control: "number", min: 0, unit: "TZS" },
+              // As many spares as the work took; the database keeps their text and cost on the line.
+              {
+                name: "parts",
+                label: "maint.spare_parts_used",
+                control: "items",
+                addLabel: "maint.add_spare",
+                fields: [
+                  { name: "part", label: "maint.spare", control: "text", required: true },
+                  { name: "quantity", label: "maint.qty", control: "number", min: 0.01, required: true },
+                  { name: "unit_cost_tzs", label: "maint.unit_price", control: "number", min: 0, required: true, unit: "TZS" },
+                  { name: "cost", label: "maint.cost", control: "auto", format: "tzs", compute: (r) => partLineCost(r) },
+                ],
+              },
             ],
-            defaultRow: () => ({ description: "", spare_parts: "", parts_cost_tzs: "" }),
-            totals: [{ label: "maint.spare_parts_cost", compute: (rows) => rows.reduce((t, r) => t + linePartsCost(r), 0), format: "tzs" }],
+            defaultRow: () => ({ description: "", parts: [] }),
+            totals: [
+              { label: "maint.spare_parts_cost", compute: (rows) => rows.reduce((t, r) => t + linePartsCost(r), 0), format: "tzs" },
+              { label: "maint.labour_cost", compute: (_rows, v) => jobCardLabour(v), format: "tzs" },
+              { label: "maint.total_cost", compute: (rows, v) => jobCardLabour(v) + rows.reduce((t, r) => t + linePartsCost(r), 0), format: "tzs", strong: true },
+            ],
           },
         ],
       },

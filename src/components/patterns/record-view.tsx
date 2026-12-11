@@ -8,7 +8,7 @@ import { RowDocs, type RowDocsUpload } from "./row-docs";
 import type { DocRef } from "./doc-button";
 import { useFileFallback } from "./file-fallback";
 import type { SignatureValue } from "./signature-field";
-import { conditionMet, type Field, type FormComputeContext, type FormSchema, type FormSection } from "@/lib/forms/schema";
+import { conditionMet, type Field, type FormComputeContext, type FormSchema, type FormSection, type ItemsField } from "@/lib/forms/schema";
 import { cn, formatDate, formatNumber, formatTzs } from "@/lib/utils";
 import { hasKey, t } from "@/i18n";
 
@@ -157,11 +157,85 @@ function FieldItem({ f, values, ctx, recordId, schema }: { f: Field; values: Val
   );
 }
 
+const itemsOf = (r: Values, f: ItemsField) => (Array.isArray(r[f.name]) ? (r[f.name] as Values[]) : []);
+const totalText = (v: unknown, format?: string) => (format === "tzs" ? formatTzs(v as number) : typeof v === "number" ? formatNumber(v, format === "number" ? 0 : 1) : String(v ?? ""));
+
+/** Rows with their own list: each row once, its items one per line beside it, and the totals at the end. */
+function RowsWithItems({ f, items, rows, values, ctx }: { f: Extract<Field, { control: "rows" }>; items: ItemsField; rows: Values[]; values: Values; ctx: FormComputeContext }) {
+  const cols = f.fields.filter((s) => s.control !== "hidden" && s.control !== "file" && s.control !== "items" && !s.viewHidden);
+  const right = (s: Field) => s.control === "number" || s.control === "auto";
+  return (
+    <div className="min-w-0 sm:col-span-2 lg:col-span-3">
+      <dt className="mb-1.5 text-xs font-medium text-muted-foreground">
+        {tl(f.label)} <span className="tabular-nums">({rows.length})</span>
+      </dt>
+      <dd className="overflow-x-auto rounded-lg border">
+        <table className="w-full min-w-150 text-sm">
+          <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+            <tr>
+              <th scope="col" className="w-8 px-3 py-2 font-medium">#</th>
+              {cols.map((c) => (
+                <th key={c.name} scope="col" className="px-3 py-2 font-medium">
+                  {shortLabel(c.label)}
+                </th>
+              ))}
+              {items.fields.map((s) => (
+                <th key={s.name} scope="col" className={cn("px-3 py-2 font-medium", right(s) && "text-right")}>
+                  {tl(s.label)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => {
+              const list = itemsOf(r, items);
+              return (list.length ? list : [null]).map((item, j) => (
+                <tr key={`${(r.id as string) ?? i}-${j}`} className={cn("align-top", j === 0 && i > 0 && "border-t")}>
+                  {j === 0 ? (
+                    <>
+                      <td rowSpan={list.length || 1} className="px-3 py-2 text-muted-foreground tabular-nums">{i + 1}</td>
+                      {cols.map((c) => (
+                        <td key={c.name} rowSpan={list.length || 1} className="min-w-45 px-3 py-2 break-words">
+                          {display(c, r[c.name], r, ctx) ?? <span className="text-muted-foreground">—</span>}
+                        </td>
+                      ))}
+                    </>
+                  ) : null}
+                  {items.fields.map((s) => (
+                    <td key={s.name} className={cn("px-3 py-2", j > 0 && "border-t border-dashed", right(s) && "text-right whitespace-nowrap tabular-nums")}>
+                      {(item && display(s, item[s.name], item, ctx)) ?? <span className="text-muted-foreground">—</span>}
+                    </td>
+                  ))}
+                </tr>
+              ));
+            })}
+          </tbody>
+          {f.totals?.length ? (
+            <tfoot className="border-t bg-muted/30">
+              {f.totals.map((tt) => (
+                <tr key={tt.label} className={cn(tt.strong && "border-t text-base font-semibold text-primary")}>
+                  <th scope="row" colSpan={cols.length + items.fields.length} className={cn("px-3 py-1.5 text-right", tt.strong ? "font-semibold" : "font-normal text-muted-foreground")}>
+                    {tl(tt.label)}
+                  </th>
+                  <td className="px-3 py-1.5 text-right font-medium whitespace-nowrap tabular-nums">{totalText(tt.compute(rows, values), tt.format)}</td>
+                </tr>
+              ))}
+            </tfoot>
+          ) : null}
+        </table>
+      </dd>
+    </div>
+  );
+}
+
 function RowsView({ f, values, ctx }: { f: Extract<Field, { control: "rows" }>; values: Values; ctx: FormComputeContext }) {
   const rows = (Array.isArray(values[f.name]) ? (values[f.name] as Values[]) : []).filter((r) => r && !r.deleted_at);
   if (rows.length === 0) return null;
+  // Rows that hold a list of their own (for example the spares used on each line of work).
+  const items = f.fields.find((s): s is ItemsField => s.control === "items");
+  if (items && rows.some((r) => itemsOf(r, items).length)) return <RowsWithItems f={f} items={items} rows={rows} values={values} ctx={ctx} />;
   // Only the columns that have a value in at least one row.
-  const cols = f.fields.filter((s) => s.control !== "hidden" && s.control !== "file" && !s.viewHidden && rows.some((r) => display(s, r[s.name], r, ctx) !== null));
+  const cols = f.fields.filter((s) => s.control !== "hidden" && s.control !== "file" && s.control !== "items" && !s.viewHidden && rows.some((r) => display(s, r[s.name], r, ctx) !== null));
   return (
     <div className="min-w-0 sm:col-span-2 lg:col-span-3">
       <dt className="mb-1.5 text-xs font-medium text-muted-foreground">
@@ -209,7 +283,7 @@ function RowsView({ f, values, ctx }: { f: Extract<Field, { control: "rows" }>; 
               return (
                 <div key={tt.label} className="flex gap-2">
                   <dt className="text-muted-foreground">{tl(tt.label)}</dt>
-                  <dd className="font-medium tabular-nums">{typeof v === "number" ? formatNumber(v, tt.format === "number" ? 0 : 1) : tt.format === "tzs" ? formatTzs(v as number) : String(v ?? "")}</dd>
+                  <dd className={cn("font-medium tabular-nums", tt.strong && "font-semibold text-primary")}>{totalText(v, tt.format)}</dd>
                 </div>
               );
             })}

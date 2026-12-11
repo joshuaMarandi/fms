@@ -92,6 +92,7 @@ marker() {
     20270104006100_*) col misc_expenses petty_cash_transaction_id ;;
     20270105006200_*) fn "row_access_fast(grant_scope,uuid,uuid,uuid,text,uuid,uuid,uuid,text)" ;;
     20270106006300_*) tbl service_providers ;;
+    20270107006400_*) col maintenance_cost_lines parts ;;
     *) echo "" ;;
   esac
 }
