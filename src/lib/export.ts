@@ -5,6 +5,9 @@ import { brandLines, SYSTEM_NAME, type CompanyBrand } from "@/lib/branding";
 export type ExportColumn = { key: string; header: string };
 export type ExportRow = Record<string, unknown>;
 
+/** A Total row at the end of an export, and how many records it covers when that is not its rows. */
+export type ExportEnd = { total?: ExportRow; count?: number };
+
 /** Who and what a document is for: printed in its header and footer. */
 export type DocContext = {
   brand: CompanyBrand | null;
@@ -65,10 +68,10 @@ function columnKinds(columns: ExportColumn[], rows: ExportRow[]): ("int" | "dec"
 // ---------------------------------------------------------------------------------------------
 // CSV: plain data for other systems (no letterhead).
 // ---------------------------------------------------------------------------------------------
-export function exportCsv(columns: ExportColumn[], rows: ExportRow[], filename: string) {
+export function exportCsv(columns: ExportColumn[], rows: ExportRow[], filename: string, end?: ExportEnd) {
   const esc = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   const lines = [columns.map((c) => esc(c.header)).join(",")];
-  for (const r of rows) lines.push(columns.map((c) => esc(cellText(r[c.key]))).join(","));
+  for (const r of end?.total ? [...rows, end.total] : rows) lines.push(columns.map((c) => esc(cellText(r[c.key]))).join(","));
   download(new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" }), `${safeName(filename)}.csv`);
 }
 
@@ -76,19 +79,19 @@ export function exportCsv(columns: ExportColumn[], rows: ExportRow[], filename: 
 // Excel: the letterhead, a green title band, then the table in our colours. Only the headings stay
 // fixed on screen; numbers stay numbers; a filter on the headings.
 // ---------------------------------------------------------------------------------------------
-export async function exportExcel(columns: ExportColumn[], rows: ExportRow[], filename: string, title?: string, ctx?: DocContext) {
+export async function exportExcel(columns: ExportColumn[], rows: ExportRow[], filename: string, title?: string, ctx?: DocContext, end?: ExportEnd) {
   const { XBook } = await import("@/lib/xlsx-design");
   const docTitle = title ?? filename;
   const x = await XBook.open(docTitle, ctx);
   const ws = x.sheet(docTitle);
   const kinds = columnKinds(columns, rows);
-  const sample = rows.slice(0, 300);
+  const sample = end?.total ? [end.total, ...rows.slice(0, 300)] : rows.slice(0, 300);
   const cols = columns.map((c, i) => {
     const longest = Math.max(...c.header.split("\n").map((h) => h.length), ...sample.map((r) => cellText(r[c.key]).length));
     const width = Math.min(50, Math.max(kinds[i] === "text" ? 10 : 12, longest + 3));
     return { header: c.header, width, fmt: kinds[i] === "int" ? "#,##0" : kinds[i] === "dec" ? "#,##0.00" : undefined, wrap: kinds[i] === "text" && longest + 3 > 50 };
   });
-  const top = x.letterhead(ws, cols.length, docTitle, coversLine(rows.length, ctx));
+  const top = x.letterhead(ws, cols.length, docTitle, coversLine(end?.count ?? rows.length, ctx));
   const first = x.tableHead(ws, top, cols);
   rows.forEach((r, i) =>
     x.bodyRow(
@@ -99,6 +102,14 @@ export async function exportExcel(columns: ExportColumn[], rows: ExportRow[], fi
       i % 2 === 1,
     ),
   );
+  const total = rows.length ? end?.total : undefined;
+  if (total)
+    x.totalRow(
+      ws,
+      first + rows.length,
+      cols,
+      columns.map((c, j) => (kinds[j] === "text" ? cellText(total[c.key]) : ((total[c.key] as number | null | undefined) ?? null))),
+    );
   if (rows.length) ws.autoFilter = { from: { row: first - 1, column: 1 }, to: { row: first - 1 + rows.length, column: cols.length } };
   x.finish(ws, top, first, 0, cols.length > 6);
   await x.save(filename);
@@ -269,12 +280,12 @@ export const tableStyles = {
   alternateRowStyles: { fillColor: BRAND.soft },
 };
 
-export async function exportPdf(columns: ExportColumn[], rows: ExportRow[], filename: string, title?: string, ctx?: DocContext) {
+export async function exportPdf(columns: ExportColumn[], rows: ExportRow[], filename: string, title?: string, ctx?: DocContext, end?: ExportEnd) {
   const landscape = columns.length > 6;
   const { doc, autoTable, logo } = await openPdf(landscape, ctx);
   const docTitle = title ?? filename;
   const printedAt = stamp();
-  const startY = pdfLetterhead(doc, logo, docTitle, coversLine(rows.length, ctx), printedAt, ctx);
+  const startY = pdfLetterhead(doc, logo, docTitle, coversLine(end?.count ?? rows.length, ctx), printedAt, ctx);
   const kinds = columnKinds(columns, rows);
   const fmt = (v: unknown, k: (typeof kinds)[number]) =>
     k === "text" || typeof v !== "number" ? cellText(v) : v.toLocaleString("en-US", { minimumFractionDigits: k === "dec" ? 2 : 0, maximumFractionDigits: k === "dec" ? 2 : 0 });
@@ -283,6 +294,7 @@ export async function exportPdf(columns: ExportColumn[], rows: ExportRow[], file
     startY,
     head: [columns.map((c) => c.header)],
     body: rows.length ? rows.map((r) => columns.map((c, i) => fmt(r[c.key], kinds[i]!))) : [[{ content: "No records", colSpan: Math.max(1, columns.length), styles: { halign: "center", textColor: BRAND.muted, fontStyle: "italic" } }]],
+    ...(end?.total && rows.length ? { foot: [columns.map((c, i) => ({ content: fmt(end.total![c.key], kinds[i]!), styles: { halign: kinds[i] === "text" ? ("left" as const) : ("right" as const) } }))], showFoot: "lastPage" as const } : {}),
     ...tableStyles,
     styles: { ...tableStyles.styles, fontSize: columns.length > 12 ? 6.5 : columns.length > 8 ? 7.2 : 8 },
     columnStyles: Object.fromEntries(kinds.map((k, i) => [i, k === "text" ? {} : { halign: "right" as const }])),

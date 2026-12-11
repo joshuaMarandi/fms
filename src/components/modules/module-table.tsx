@@ -11,7 +11,7 @@ import { DocButton, type DocRef } from "@/components/patterns/doc-button";
 import { usePermissions } from "@/components/permissions/provider";
 import { deleteRecord } from "@/lib/data/records";
 import { getModule, moduleFileField } from "@/modules/registry";
-import type { ColumnSpec } from "@/modules/types";
+import type { ColumnSpec, ListDef } from "@/modules/types";
 import { draftEditable } from "@/lib/forms/schema";
 import { ActionRequiredCell, ActionTakenCell, ItemsCell, actionsText } from "@/components/inspections/anomaly-cells";
 import { CloseAnomalyDialog, type OpenAnomaly } from "@/components/inspections/close-anomaly-dialog";
@@ -165,6 +165,22 @@ export function exportValue(spec: ColumnSpec, value: unknown): unknown {
   return value;
 }
 
+/** The export rows of a record with lines: one per line; what is added up is on the first one only. */
+function expandLines(list: ListDef, row: Row, exported: Record<string, unknown>): Record<string, unknown>[] {
+  const items = getPath(row, list.exportLines!);
+  if (!Array.isArray(items) || items.length === 0) return [exported];
+  const lineCols = list.columns.filter((c) => c.type === "lines" && c.key === list.exportLines);
+  return (items as Record<string, unknown>[]).map((item, i) => {
+    const out = { ...exported };
+    if (i > 0) for (const k of list.totals ?? []) if (k in out) out[k] = "";
+    for (const c of lineCols) {
+      const id = c.id ?? c.key;
+      if (id in out) out[id] = exportValue({ key: c.line!.key, header: c.header, type: c.line!.type, options: c.line!.options }, item[c.line!.key]);
+    }
+    return out;
+  });
+}
+
 export function ModuleTable({ moduleKey, rows, pathPrefix, hiddenColumns, variant = "list", dateFilter = true }: { moduleKey: string; rows: Row[]; pathPrefix?: string; hiddenColumns?: string[]; variant?: "list" | "details"; dateFilter?: boolean }) {
   const def = getModule(moduleKey);
   const router = useRouter();
@@ -225,6 +241,8 @@ export function ModuleTable({ moduleKey, rows, pathPrefix, hiddenColumns, varian
           if (opt) return tl(opt.label);
           return def.statusLabels?.[s] ? tl(def.statusLabels[s]) : undefined;
         }}
+        totals={def.list.totals ? Object.fromEntries(def.list.totals.map((k) => [k, formatTzs])) : undefined}
+        exportExpand={def.list.exportLines ? (row, exported) => expandLines(def.list, row, exported) : undefined}
         rowHref={(r) => `${base}/${r.id}`}
         dateFilter={dateFilter}
         canExport={can(def.resource, "export")}

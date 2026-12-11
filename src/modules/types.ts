@@ -64,6 +64,13 @@ export type ListDef = {
     uniqueBy?: string;
     docs?: { table: string; parentKey: string; label?: (item: Record<string, unknown>) => string };
   };
+  /**
+   * The list the "lines" columns read: an export gives each of its items a row of its own, the record's
+   * other values repeated beside it (those in totals on its first row only).
+   */
+  exportLines?: string;
+  /** Columns in TZS added up in a Total row under the table and at the end of its exports. */
+  totals?: string[];
   /** "All details" view: every field of every record in one table. */
   detailColumns?: ColumnSpec[];
   /** Select used by the "All details" view (defaults to select). */

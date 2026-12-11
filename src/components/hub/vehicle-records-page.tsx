@@ -105,6 +105,7 @@ function summaryFor(moduleKey: string, rows: Row[]): Tile[] | null {
         { label: t("maint.labour_cost"), value: formatTzs(rows.reduce((s, r) => s + n(r.cost_tzs), 0)) },
         { label: t("maint.pm_cost"), value: formatTzs(cost("maintenance")) },
         { label: t("maint.cr_cost"), value: formatTzs(cost("repairs")) },
+        { label: t("maint.total_cost"), value: formatTzs(rows.reduce((s, r) => s + n(r.total_cost_tzs), 0)) },
       ];
     }
     case "expenses.maintenance.costs.maintenance":

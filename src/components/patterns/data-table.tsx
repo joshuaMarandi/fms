@@ -18,7 +18,7 @@ import {
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Inbox, MoreHorizontal, Search, Settings2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -34,7 +34,7 @@ import { ANY_DATE, DateRangeFilter, dateValueRange, type DateValue } from "./dat
 import { useUrlDateValue } from "./url-date-filter";
 import { useHeaderDateOptions, useHeaderDates } from "@/components/shell/header-tools";
 import { useSession } from "@/components/permissions/provider";
-import { exportCsv, exportExcel, exportPdf, type ExportColumn } from "@/lib/export";
+import { exportCsv, exportExcel, exportPdf, type ExportColumn, type ExportRow } from "@/lib/export";
 import { startNavigationProgress } from "@/components/shell/navigation-progress";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -72,6 +72,10 @@ export type DataTableProps<T> = {
   toolbar?: React.ReactNode;
   getRowId?: (row: T) => string;
   dense?: boolean;
+  /** Columns added up in a Total row (under the table and at the end of exports), with how to show each sum. */
+  totals?: Record<string, (sum: number) => string>;
+  /** The export rows of one record, given its row (for example one per item of a list it holds). */
+  exportExpand?: (row: T, exported: ExportRow) => ExportRow[];
 };
 
 export function DataTable<T extends Record<string, unknown>>({
@@ -94,6 +98,8 @@ export function DataTable<T extends Record<string, unknown>>({
   getRowId,
   dense,
   dateFilter = true,
+  totals,
+  exportExpand,
 }: DataTableProps<T>) {
   // TanStack Table keeps its own state that React Compiler cannot memoise safely: leave this component as written.
   "use no memo";
@@ -211,23 +217,39 @@ export function DataTable<T extends Record<string, unknown>>({
   const statusFilter = statusColumn ? (table.getColumn(statusColumn)?.getFilterValue() as string | undefined) : undefined;
   const statuses = statusOptions ?? (statusColumn ? Array.from(new Set(data.map((d) => String(d[statusColumn] ?? "")).filter(Boolean))) : []);
 
+  /** The Total row of the rows shown (all pages): its label in the first column that is not a sum. */
+  function totalRow(): ExportRow | undefined {
+    const shown = table.getFilteredRowModel().rows;
+    if (!totals || shown.length === 0) return undefined;
+    const visible = table.getVisibleLeafColumns().filter((c) => c.id !== "_actions");
+    const sums = visible.filter((c) => totals[c.id]).map((c) => [c.id, shown.reduce((s, r) => s + (Number(r.getValue(c.id)) || 0), 0)] as const);
+    const label = visible.find((c) => !totals[c.id]);
+    return sums.length ? { ...(label ? { [label.id]: t("common.total") } : {}), ...Object.fromEntries(sums) } : undefined;
+  }
+
   async function doExport(kind: "csv" | "xlsx" | "pdf") {
     const visible = table.getVisibleLeafColumns().filter((c) => c.id !== "_actions");
     const cols: ExportColumn[] = visible.map((c) => {
       const header = c.columnDef.header;
       return { key: c.id, header: typeof header === "string" ? header : c.id };
     });
-    const rows = table.getFilteredRowModel().rows.map((r) => Object.fromEntries(visible.map((c) => [c.id, r.getValue(c.id)])));
-    if (kind === "csv") exportCsv(cols, rows, exportName);
+    const shown = table.getFilteredRowModel().rows;
+    const rows = shown.flatMap((r) => {
+      const exported: ExportRow = Object.fromEntries(visible.map((c) => [c.id, r.getValue(c.id)]));
+      return exportExpand ? exportExpand(r.original, exported) : [exported];
+    });
+    const end = { total: totalRow(), count: shown.length };
+    if (kind === "csv") exportCsv(cols, rows, exportName, end);
     else {
       const ctx = { brand: session.brand, printedBy: session.fullName };
-      if (kind === "xlsx") await exportExcel(cols, rows, exportName, exportTitle, ctx);
-      else await exportPdf(cols, rows, exportName, exportTitle, ctx);
+      if (kind === "xlsx") await exportExcel(cols, rows, exportName, exportTitle, ctx, end);
+      else await exportPdf(cols, rows, exportName, exportTitle, ctx, end);
     }
   }
 
   const filtered = table.getFilteredRowModel().rows.length;
   const pageCount = table.getPageCount();
+  const total = totalRow();
 
   return (
     <div className="page-card overflow-hidden">
@@ -372,6 +394,17 @@ export function DataTable<T extends Record<string, unknown>>({
               })
             )}
           </TableBody>
+          {total ? (
+            <TableFooter>
+              <TableRow>
+                {table.getVisibleLeafColumns().map((c) => (
+                  <TableCell key={c.id} className="font-semibold whitespace-nowrap tabular-nums">
+                    {c.id in total ? (totals?.[c.id]?.(total[c.id] as number) ?? String(total[c.id])) : null}
+                  </TableCell>
+                ))}
+              </TableRow>
+            </TableFooter>
+          ) : null}
         </Table>
       </div>
 

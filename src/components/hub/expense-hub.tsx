@@ -115,18 +115,20 @@ export async function ExpenseHub({ kind, searchParams }: { kind: ExpenseKind; se
           last_cr: p?.cr.last ? formatDate(p.cr.last) : "—",
           pm_cost: formatTzs(p?.pm.cost ?? 0),
           cr_cost: formatTzs(p?.cr.cost ?? 0),
+          total: formatTzs((p?.pm.cost ?? 0) + (p?.cr.cost ?? 0)),
         },
       };
     });
     columns = [
       { key: "registration", label: "fleet.reg" },
       { key: "makeModel", label: "fleet.make_model" },
-      { key: "pm", label: "maint.col.pm", align: "right" },
-      { key: "cr", label: "maint.col.cr", align: "right" },
+      { key: "pm", label: "maint.col.pm", align: "right", sum: "number" },
+      { key: "cr", label: "maint.col.cr", align: "right", sum: "number" },
       { key: "last_pm", label: "maint.col.last_pm" },
       { key: "last_cr", label: "maint.col.last_cr" },
-      { key: "pm_cost", label: "maint.col.pm_cost", align: "right" },
-      { key: "cr_cost", label: "maint.col.cr_cost", align: "right" },
+      { key: "pm_cost", label: "maint.col.pm_cost", align: "right", sum: "tzs" },
+      { key: "cr_cost", label: "maint.col.cr_cost", align: "right", sum: "tzs" },
+      { key: "total", label: "expenses.hub.total_cost", align: "right", sum: "tzs" },
     ];
   } else {
     tiles = [
@@ -151,8 +153,8 @@ export async function ExpenseHub({ kind, searchParams }: { kind: ExpenseKind; se
       { key: "registration", label: "fleet.reg" },
       { key: "makeModel", label: "fleet.make_model" },
       { key: "last", label: "expenses.hub.last_date" },
-      { key: "records", label: "expenses.hub.records", align: "right" },
-      { key: "total", label: "expenses.hub.total_cost", align: "right" },
+      { key: "records", label: "expenses.hub.records", align: "right", sum: "number" },
+      { key: "total", label: "expenses.hub.total_cost", align: "right", sum: "tzs" },
     ];
   }
 

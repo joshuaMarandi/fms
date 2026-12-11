@@ -1221,6 +1221,8 @@
   "expenses.reports.type.fuel": "Fuel",
   "expenses.reports.type.fleet_cost": "Fleet cost",
   "expenses.reports.type.maintenance": "Maintenance",
+  "expenses.reports.type.repair": "Repair cost",
+  "expenses.reports.repair.col.total_tzs": "Total cost (TZS)",
   "expenses.reports.type.compliance": "Compliance",
   "expenses.reports.type.training": "Training",
   "expenses.reports.type.leave": "Leave",

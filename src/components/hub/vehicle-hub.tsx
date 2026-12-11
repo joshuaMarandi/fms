@@ -13,7 +13,7 @@ import { ExportMenu } from "@/components/patterns/export-menu";
 import { DynamicIcon } from "@/components/shell/icon";
 import { startNavigationProgress } from "@/components/shell/navigation-progress";
 import { callRpc } from "@/lib/data/records";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn, formatNumber, formatTzs } from "@/lib/utils";
 import { hasKey, t } from "@/i18n";
 
 export type HubChip = { label: string; tone: ChipTone };
@@ -25,7 +25,7 @@ export type HubCell = string | { chip: HubChip; /** Small text under the chip, f
  * A column of the list view. registration, makeModel and status are built in; any other key is
  * read from the vehicle's cells.
  */
-export type HubColumn = { key: string; label: string; align?: "right" };
+export type HubColumn = { key: string; label: string; align?: "right"; /** Added up in a Total row; exported as a number. */ sum?: "tzs" | "number" };
 
 export type HubVehicle = {
   id: string;
@@ -92,6 +92,9 @@ function cellText(v: HubVehicle, key: string): string {
   return c.sub ? `${c.chip.label} (${c.sub})` : c.chip.label;
 }
 
+/** The number in a list cell such as "TZS 50,000". */
+const cellNumber = (v: HubVehicle, key: string) => Number(cellText(v, key).replace(/[^\d.-]/g, "")) || 0;
+
 export function VehicleHub({
   vehicles,
   kinds,
@@ -141,6 +144,7 @@ export function VehicleHub({
     const list = q ? vehicles.filter((v) => `${v.registration} ${v.makeModel}`.toLowerCase().includes(q)) : vehicles;
     return [...list].sort((a, b) => a.registration.localeCompare(b.registration));
   }, [vehicles, query]);
+  const sumOf = (key: string) => shown.reduce((s, v) => s + cellNumber(v, key), 0);
 
   const go = (href: string) => {
     startNavigationProgress();
@@ -174,8 +178,9 @@ export function VehicleHub({
         </div>
         {exportAs ? (
           <ExportMenu
-            columns={columns.map((c) => ({ key: c.key, header: t(c.label) }))}
-            rows={shown.map((v) => Object.fromEntries(columns.map((c) => [c.key, cellText(v, c.key)])))}
+            columns={columns.map((c) => ({ key: c.key, header: c.sum === "tzs" ? `${t(c.label)} (TZS)` : t(c.label) }))}
+            rows={shown.map((v) => Object.fromEntries(columns.map((c) => [c.key, c.sum ? cellNumber(v, c.key) : cellText(v, c.key)])))}
+            end={columns.some((c) => c.sum) ? { total: Object.fromEntries(columns.map((c, i) => [c.key, c.sum ? sumOf(c.key) : i === 0 ? t("common.total") : ""])) } : undefined}
             filename={exportAs.filename}
             title={exportAs.title}
             subtitle={query ? `${t("hub.search")}: ${query}` : undefined}
@@ -266,6 +271,17 @@ export function VehicleHub({
                 </tr>
               ))}
             </tbody>
+            {columns.some((c) => c.sum) && shown.length ? (
+              <tfoot className="border-t bg-muted/50 font-semibold">
+                <tr>
+                  {columns.map((c, i) => (
+                    <td key={c.key} className={cn("px-4 py-3", c.align === "right" && "text-right tabular-nums")}>
+                      {c.sum ? (c.sum === "tzs" ? formatTzs(sumOf(c.key)) : formatNumber(sumOf(c.key))) : i === 0 ? t("common.total") : null}
+                    </td>
+                  ))}
+                </tr>
+              </tfoot>
+            ) : null}
           </table>
         </div>
       )}

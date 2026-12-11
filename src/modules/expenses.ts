@@ -134,6 +134,17 @@ const linePartsCost = (r: Record<string, unknown>) => (Array.isArray(r.parts) ? 
 const jobCardLabour = (v: Record<string, unknown>) => (Number.isNaN(num(v.cost_tzs)) ? 0 : num(v.cost_tzs));
 const jobCardParts = (v: Record<string, unknown>) => (Array.isArray(v.activity_lines) ? (v.activity_lines as Record<string, unknown>[]).reduce((t, r) => t + linePartsCost(r), 0) : num(v.parts_cost_tzs));
 
+/** The lines of a job card for lists and exports: one per spare used, or one for work without spares. */
+const spareLines = (lines: unknown) =>
+  ((Array.isArray(lines) ? lines : []) as { id: string; line_no: number; description: string; parts: Record<string, unknown>[] | null; deleted_at: string | null }[])
+    .filter((l) => !l.deleted_at)
+    .sort((a, b) => a.line_no - b.line_no)
+    .flatMap((l) => {
+      const parts = Array.isArray(l.parts) ? l.parts : [];
+      if (parts.length === 0) return [{ id: l.id, description: l.description }];
+      return parts.map((p, i) => ({ id: `${l.id}-${i}`, description: l.description, part: p.part, quantity: num(p.quantity), unit_cost_tzs: num(p.unit_cost_tzs), cost: partLineCost(p) }));
+    });
+
 /** Job card: the work carried out on a vehicle (preventive or corrective), the spare parts used on each line, labour and total cost. */
 export const maintenanceCosts: ModuleDef = {
   key: "expenses.maintenance.costs",
@@ -230,14 +241,22 @@ export const maintenanceCosts: ModuleDef = {
     ],
   },
   list: {
-    select: "*, vehicle:vehicles(registration)",
+    select: "*, vehicle:vehicles(registration), lines:maintenance_cost_lines(id, line_no, description, parts, deleted_at)",
     orderBy: { column: "cost_date", ascending: false },
     searchKeys: ["vehicle.registration", "service_provider", "activities", "spare_parts"],
-    // The work carried out and the spare parts used on each line are inside the job card.
+    // The work carried out, with a line for each spare used on it (one line when there were none).
+    derive: (r) => ({ spare_lines: spareLines(r.lines) }),
+    exportLines: "spare_lines",
+    totals: ["cost_tzs", "parts_cost_tzs", "total_cost_tzs"],
     columns: [
       { key: "cost_date", header: "common.date", type: "date" },
       { key: "vehicle.registration", header: "fleet.reg" },
       { key: "work_type", header: "maint.maintenance_type", type: "label", options: MAINT_TYPES },
+      { key: "spare_lines", id: "line_description", header: "maint.description", type: "lines", line: { key: "description" }, sortable: false },
+      { key: "spare_lines", id: "line_spare", header: "maint.spare", type: "lines", line: { key: "part" }, sortable: false },
+      { key: "spare_lines", id: "line_qty", header: "maint.qty", type: "lines", line: { key: "quantity", type: "number", digits: 2 }, sortable: false },
+      { key: "spare_lines", id: "line_unit_price", header: "maint.unit_price", type: "lines", line: { key: "unit_cost_tzs", type: "tzs" }, sortable: false },
+      { key: "spare_lines", id: "line_cost", header: "maint.cost", type: "lines", line: { key: "cost", type: "tzs" }, sortable: false },
       { key: "cost_tzs", header: "maint.labour_cost", type: "tzs" },
       { key: "parts_cost_tzs", header: "maint.spare_parts_cost", type: "tzs" },
       { key: "total_cost_tzs", header: "maint.total_cost", type: "tzs" },
