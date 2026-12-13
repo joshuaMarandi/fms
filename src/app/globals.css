@@ -60,7 +60,8 @@
 }
 
 /*
-  FMS palette (section 1 of the build prompt). Flat solid colours only: no gradients anywhere.
+  FMS palette (section 1 of the build prompt). These are the solid colours; the glass theme further
+  down makes the surfaces see-through where the browser can blur what is behind them.
 */
 :root {
   --background: #f4f3ee;
@@ -239,6 +240,118 @@
 }
 
 /* ------------------------------------------------------------------------------------------
+   Glass theme: soft colour light behind the app, and frosted see-through cards, menus, dialogs,
+   top bar and sidebar. Only where the browser can blur (otherwise the solid colours above stay),
+   and not for people who ask their device for less transparency.
+   ------------------------------------------------------------------------------------------ */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media not (prefers-reduced-transparency: reduce) {
+    :root {
+      --glass-base: #e9f0ec;
+      --glass-light:
+        radial-gradient(60rem 40rem at 5% 0%, rgb(63 165 141 / 0.38), transparent 60%),
+        radial-gradient(50rem 36rem at 100% 5%, rgb(46 125 166 / 0.26), transparent 60%),
+        radial-gradient(46rem 34rem at 85% 100%, rgb(217 139 31 / 0.2), transparent 60%),
+        radial-gradient(40rem 30rem at 10% 95%, rgb(107 91 149 / 0.16), transparent 60%);
+      --glass-edge: rgb(255 255 255 / 0.65);
+      --glass-shine: rgb(255 255 255 / 0.7);
+      --glass-shadow: 0 8px 32px rgb(15 61 52 / 0.1);
+      --card: rgb(255 255 255 / 0.6);
+      --popover: rgb(255 255 255 / 0.82);
+      --secondary: rgb(15 61 52 / 0.07);
+      --muted: rgb(15 61 52 / 0.06);
+      --accent: rgb(15 61 52 / 0.08);
+      --border: rgb(23 33 30 / 0.12);
+      --input: rgb(23 33 30 / 0.2);
+      --sidebar: rgb(15 61 52 / 0.8);
+      --sidebar-accent: rgb(255 255 255 / 0.12);
+      --sidebar-active: rgb(255 255 255 / 0.16);
+      --sidebar-border: rgb(255 255 255 / 0.12);
+    }
+    .dark {
+      --glass-base: #0a1210;
+      --glass-light:
+        radial-gradient(60rem 40rem at 5% 0%, rgb(63 165 141 / 0.24), transparent 60%),
+        radial-gradient(50rem 36rem at 100% 5%, rgb(46 125 166 / 0.18), transparent 60%),
+        radial-gradient(46rem 34rem at 85% 100%, rgb(217 139 31 / 0.1), transparent 60%),
+        radial-gradient(40rem 30rem at 10% 95%, rgb(154 139 196 / 0.12), transparent 60%);
+      --glass-edge: rgb(255 255 255 / 0.09);
+      --glass-shine: rgb(255 255 255 / 0.06);
+      --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.35);
+      --card: rgb(22 30 27 / 0.55);
+      --popover: rgb(26 36 32 / 0.85);
+      --secondary: rgb(255 255 255 / 0.07);
+      --muted: rgb(255 255 255 / 0.05);
+      --accent: rgb(255 255 255 / 0.08);
+      --border: rgb(255 255 255 / 0.1);
+      --input: rgb(255 255 255 / 0.14);
+      --sidebar: rgb(11 23 20 / 0.72);
+      --sidebar-accent: rgb(255 255 255 / 0.07);
+      --sidebar-active: rgb(63 165 141 / 0.2);
+      --sidebar-border: rgb(255 255 255 / 0.07);
+    }
+    html {
+      background: var(--glass-base);
+    }
+    body {
+      background: transparent;
+    }
+    /* The colour light stays put while the page scrolls (fixed backgrounds are ignored on phones). */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: var(--glass-light), var(--glass-base);
+    }
+
+    @layer components {
+      .page-card,
+      [data-slot="card"],
+      [data-slot="sidebar-inner"],
+      [data-slot="dialog-content"],
+      [data-slot="alert-dialog-content"],
+      [data-slot="sheet-content"],
+      [data-slot="popover-content"],
+      [data-slot="dropdown-menu-content"],
+      [data-slot="dropdown-menu-sub-content"],
+      [data-slot="select-content"],
+      [data-slot="table-header"].sticky,
+      header.sticky,
+      nav[aria-label="Driver navigation"] {
+        -webkit-backdrop-filter: blur(18px) saturate(160%);
+        backdrop-filter: blur(18px) saturate(160%);
+      }
+      .page-card,
+      [data-slot="card"],
+      [data-slot="dialog-content"],
+      [data-slot="alert-dialog-content"],
+      [data-slot="popover-content"],
+      [data-slot="dropdown-menu-content"],
+      [data-slot="dropdown-menu-sub-content"],
+      [data-slot="select-content"] {
+        border-color: var(--glass-edge);
+        box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-shine);
+      }
+      /* Cards inside cards are lighter glass, without a second shadow. */
+      .page-card .page-card,
+      .page-card [data-slot="card"],
+      [data-slot="card"] .page-card,
+      [data-slot="dialog-content"] .page-card {
+        box-shadow: inset 0 1px 0 var(--glass-shine);
+      }
+      [data-slot="dialog-overlay"],
+      [data-slot="alert-dialog-overlay"],
+      [data-slot="sheet-overlay"] {
+        -webkit-backdrop-filter: blur(4px);
+        backdrop-filter: blur(4px);
+      }
+    }
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
    Printed documents: letterhead with logo and company details, quiet footer on every page,
    app navigation and buttons hidden. Flat colours only.
    ------------------------------------------------------------------------------------------ */
@@ -260,6 +373,14 @@
   }
   .print-only {
     display: block !important;
+  }
+  /* Paper: no glass, no colour light. */
+  body::before {
+    display: none !important;
+  }
+  * {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
   /* App chrome */
   [data-slot="sidebar"],

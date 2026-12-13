@@ -50,7 +50,7 @@ export function Car3D({
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -134,9 +134,11 @@ export function Car3D({
     let yaw = -0.55;
     let raise = 0;
     let raf = 0;
-    const clock = new THREE.Clock();
+    const clock = new THREE.Timer();
+    clock.connect(document);
     const tick = () => {
       raf = requestAnimationFrame(tick);
+      clock.update();
       if (!visible || document.hidden) return;
       const p = Math.min(1, Math.max(0, progress.current ?? 0));
       // One full turn per car while it is on show, so its front and back (and plates) both face you.
@@ -148,7 +150,7 @@ export function Car3D({
       yaw += (target - yaw) * 0.08;
       table.rotation.y = yaw;
       const roll = (yaw - prev) * 6;
-      const t = clock.getElapsedTime();
+      const t = clock.getElapsed();
       const active = Math.min(cars.length - 1, Math.max(0, carIndex.current ?? 0));
       for (const [i, c] of cars.entries()) {
         // The outgoing car shrinks away while the next one grows in.
@@ -172,6 +174,7 @@ export function Car3D({
 
     return () => {
       cancelAnimationFrame(raf);
+      clock.dispose();
       ro.disconnect();
       io.disconnect();
       scene.traverse((o) => {

@@ -32,7 +32,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  deploymentId: version,
+  // Only for builds: in development the browser could keep an older id from the dev cache, so image
+  // addresses rendered on the server and in the browser would differ.
+  deploymentId: process.env.NODE_ENV === "production" ? version : undefined,
   // The server builds into a second folder while the running one keeps serving (scripts/deploy.sh).
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,

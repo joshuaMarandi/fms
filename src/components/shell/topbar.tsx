@@ -17,7 +17,7 @@ import { t } from "@/i18n";
  */
 export function Topbar({ notifications, unread }: { notifications: NotificationRow[]; unread: number }) {
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-3 md:gap-3 md:px-4">
+    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3 md:gap-3 md:px-4">
       <div className="flex min-w-0 shrink items-center gap-2">
         <SidebarTrigger className="size-10 shrink-0" aria-label={t("nav.toggle_sidebar")} />
         <Separator orientation="vertical" className="hidden h-6 md:block" />
