@@ -124,6 +124,8 @@ export type ModuleDef = {
   exportName: string;
   /** Values every record of this module carries (for example kind: internal), saved with the form. */
   fixed?: Record<string, unknown>;
+  /** Starting values of a new record (the person can change them). */
+  defaults?: Record<string, unknown>;
   /** Request rows stay editable only in these statuses */
   editableStatuses?: string[];
   /** Other words for some statuses in the list and its filter (for example approved: "status.verified"). */

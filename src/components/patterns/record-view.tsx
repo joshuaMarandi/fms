@@ -334,6 +334,8 @@ export function RecordView({
   return (
     <div className="space-y-4">
       {groups.map((g, i) => {
+        // A group whose fields are all for other answers is left out.
+        if (g.fields.length > 0 && g.fields.every((f) => f.showWhen && !conditionMet(f.showWhen, values))) return null;
         const items = g.fields.map((f) => <FieldItem key={f.name} f={f} values={values} ctx={ctx} recordId={recordId} schema={schema} />);
         const showEdit = !!onEdit && i === 0;
         return (

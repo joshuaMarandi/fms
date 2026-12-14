@@ -103,7 +103,7 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
           {!record && def.newExtra && preset ? <DetailExtra name={def.newExtra} record={preset} options={options} /> : null}
           <SchemaForm
             schemaKey={def.key}
-            record={record ?? (preset || def.fixed ? { ...def.fixed, ...preset } : null)}
+            record={record ?? (preset || def.fixed || def.defaults ? { ...def.defaults, ...def.fixed, ...preset } : null)}
             extra={def.fixed}
             options={options}
             readOnly={locked || peek}

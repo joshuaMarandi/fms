@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useForm, useFieldArray, Controller, type FieldValues, type UseFormReturn } from "react-hook-form";
+import { useForm, useFieldArray, useWatch, Controller, type FieldValues, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
@@ -232,6 +232,7 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
   }
 
   const sections = schema.sections.filter((s) => !s.resource || can(s.resource, "view"));
+  const watched = useWatch({ control: form.control }) as Record<string, unknown>;
 
   if (saved && !editing) {
     return (
@@ -272,6 +273,8 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
       noValidate
     >
       {sections.map((section, i) => {
+        // A section whose fields are all for other answers (for example the daily part of a km rental) is left out.
+        if (section.fields.length > 0 && section.fields.every((f) => f.showWhen && !conditionMet(f.showWhen, watched))) return null;
         const body = (
           <div className="grid gap-4 md:grid-cols-2 @5xl/dialog:grid-cols-3">
             {section.fields.map((f) => (

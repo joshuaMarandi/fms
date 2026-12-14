@@ -513,3 +513,159 @@ export const miscExpenseRecords: ModuleDef = {
   description: "expenses.misc_records.description",
   exportName: "miscellaneous-expenses-records",
 };
+
+/** Shift handover (company Shift Handover Report): who is on duty, the vehicles' movement, their condition, events and equipment. */
+const YES_NO: Option[] = [
+  { value: "yes", label: "common.yes" },
+  { value: "no", label: "common.no" },
+];
+const CONDITION: Option[] = ["good", "fair", "poor", "not_checked"].map((k) => ({ value: k, label: `handover.condition.${k}` }));
+const FUEL_LEVELS: Option[] = ["empty", "quarter", "half", "three_quarters", "full"].map((k) => ({ value: k, label: `handover.fuel.${k}` }));
+const PHONE_TYPES: Option[] = ["mobile", "satellite", "radio", "other"].map((k) => ({ value: k, label: `handover.phone.${k}` }));
+const PHONE_STATUS: Option[] = [
+  { value: "working", label: "handover.phone.working" },
+  { value: "not_working", label: "handover.phone.not_working" },
+];
+const CHECKS = ["general", "tires", "water", "oil", "lights", "brakes", "spare", "clean"] as const;
+const QUESTIONS = ["accident", "incident", "defects", "complaints", "unresolved"] as const;
+
+export const shiftHandover: ModuleDef = {
+  key: "expenses.admin.shift_handover",
+  path: "/administration/shift-handover",
+  resource: "expenses.admin.shift_handover",
+  table: "shift_handovers",
+  title: "handover.title",
+  description: "handover.description",
+  newLabel: "handover.new",
+  exportName: "shift-handover",
+  optionSources: ["vehicles", "drivers", "company_shifts"],
+  titleOf: (r) => `${r.handover_date ?? ""} ${r.shift ?? ""}`.trim(),
+  schema: {
+    table: "shift_handovers",
+    resource: "expenses.admin.shift_handover",
+    sections: [
+      {
+        fields: [
+          { name: "handover_date", label: "common.date", control: "date", required: true },
+          { name: "shift", label: "handover.shift", control: "select", source: "company_shifts", required: true },
+          { name: "outgoing_coordinator", label: "handover.outgoing", control: "text", required: true },
+          { name: "incoming_coordinator", label: "handover.incoming", control: "text", required: true },
+          { name: "handover_time", label: "handover.time", control: "time" },
+          { name: "location", label: "handover.location", control: "text" },
+        ],
+      },
+      {
+        title: "handover.section.personnel",
+        fields: [
+          {
+            name: "personnel",
+            label: "handover.section.personnel",
+            control: "rows",
+            childTable: "shift_handover_personnel",
+            fk: "handover_id",
+            addLabel: "handover.add_person",
+            fields: [
+              { name: "driver_id", label: "handover.name", control: "select", source: "drivers" },
+              { name: "person_name", label: "handover.other_name", control: "text", description: "handover.other_name_hint" },
+              { name: "on_duty", label: "handover.on_duty", control: "radio", inline: true, options: YES_NO, required: true },
+              { name: "vehicle_id", label: "handover.vehicle_assigned", control: "select", source: "vehicles" },
+              { name: "remarks", label: "handover.remarks", control: "text" },
+            ],
+            defaultRow: () => ({ driver_id: "", person_name: "", on_duty: "yes", vehicle_id: "", remarks: "" }),
+          },
+        ],
+      },
+      {
+        title: "handover.section.vehicles",
+        description: "handover.section.vehicles_hint",
+        fields: [
+          {
+            name: "vehicles",
+            label: "handover.section.vehicles",
+            control: "rows",
+            childTable: "shift_handover_vehicles",
+            fk: "handover_id",
+            addLabel: "handover.add_vehicle",
+            fields: [
+              { name: "vehicle_id", label: "handover.vehicle_reg", control: "select", source: "vehicles", required: true },
+              { name: "driver_id", label: "inspections.driver", control: "select", source: "drivers" },
+              { name: "opening_km", label: "handover.opening_km", control: "number", min: 0, unit: "km" },
+              { name: "closing_km", label: "handover.closing_km", control: "number", min: 0, unit: "km" },
+              {
+                name: "total_km",
+                label: "handover.total_km",
+                control: "auto",
+                format: "km",
+                compute: (v) => (v.opening_km === "" || v.opening_km == null || v.closing_km === "" || v.closing_km == null || Number(v.closing_km) < Number(v.opening_km) ? null : Number(v.closing_km) - Number(v.opening_km)),
+              },
+              { name: "fuel_filled", label: "handover.fuel_filled", control: "radio", inline: true, options: YES_NO },
+              { name: "fuel_level", label: "handover.fuel_level", control: "select", options: FUEL_LEVELS },
+              { name: "remarks", label: "handover.remarks", control: "text", description: "handover.vehicle_remarks_hint" },
+            ],
+            defaultRow: () => ({ vehicle_id: "", driver_id: "", opening_km: "", closing_km: "", fuel_filled: "", fuel_level: "", remarks: "" }),
+          },
+        ],
+      },
+      {
+        title: "handover.section.condition",
+        fields: CHECKS.flatMap((k): Field[] => [
+          { name: `cond_${k}`, label: `handover.check.${k}`, control: "radio", inline: true, options: CONDITION },
+          { name: `cond_${k}_remarks`, label: "handover.action_required", control: "text" },
+        ]),
+      },
+      {
+        title: "handover.section.events",
+        fields: QUESTIONS.flatMap((k): Field[] => [
+          { name: `q_${k}`, label: `handover.question.${k}`, control: "radio", inline: true, options: YES_NO, required: true },
+          { name: `q_${k}_details`, label: "handover.details", control: "textarea", required: true, showWhen: { field: `q_${k}`, equals: "yes" } },
+        ]),
+      },
+      {
+        title: "handover.section.equipment",
+        fields: [
+          {
+            name: "phones",
+            label: "handover.section.equipment",
+            control: "rows",
+            childTable: "shift_handover_phones",
+            fk: "handover_id",
+            addLabel: "handover.add_phone",
+            fields: [
+              { name: "phone_type", label: "handover.phone.type", control: "select", options: PHONE_TYPES, required: true },
+              { name: "phone_number", label: "handover.phone.number", control: "tel" },
+              { name: "status", label: "common.status", control: "radio", inline: true, options: PHONE_STATUS },
+              { name: "remarks", label: "handover.remarks", control: "text" },
+            ],
+            defaultRow: () => ({ phone_type: "mobile", phone_number: "", status: "working", remarks: "" }),
+          },
+          { name: "other_info", label: "handover.other_info", control: "textarea" },
+        ],
+      },
+      {
+        title: "handover.section.confirmation",
+        fields: [
+          { name: "outgoing_signature", label: "handover.outgoing_signature", control: "signature", required: true, signer: (v) => (v.outgoing_coordinator as string) || null },
+          { name: "incoming_signature", label: "handover.incoming_signature", control: "signature", signer: (v) => (v.incoming_coordinator as string) || null },
+          { name: "remarks", label: "handover.remarks", control: "textarea" },
+        ],
+      },
+    ],
+  },
+  list: {
+    select: "*",
+    orderBy: { column: "handover_date", ascending: false },
+    searchKeys: ["shift", "outgoing_coordinator", "incoming_coordinator", "location"],
+    columns: [
+      { key: "handover_date", header: "common.date", type: "date" },
+      { key: "shift", header: "handover.shift" },
+      { key: "handover_time", header: "handover.time", type: "time" },
+      { key: "outgoing_coordinator", header: "handover.outgoing" },
+      { key: "incoming_coordinator", header: "handover.incoming" },
+      { key: "location", header: "handover.location" },
+      { key: "q_accident", header: "handover.col.accident", type: "label", options: YES_NO },
+      { key: "q_incident", header: "handover.col.incident", type: "label", options: YES_NO },
+      { key: "q_unresolved", header: "handover.col.unresolved", type: "label", options: YES_NO },
+      { key: "remarks", header: "handover.remarks", type: "multiline", sortable: false },
+    ],
+  },
+};

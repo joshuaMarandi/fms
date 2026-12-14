@@ -2,7 +2,8 @@ import { allFields, type Field } from "@/lib/forms/schema";
 import type { ColumnSpec, ModuleDef } from "./types";
 import { dailyInspections, mobilizationInspections, thirdPartyInspections, weeklyInspections } from "./inspections";
 import { fuelIssues, fuelLog, kmLogs, tripRequests } from "./daily-use";
-import { fleetRoster, miscExpenseRecords, miscExpenses, outstationAllowances, pettyCash, pettyCashTransactions, travelArrivals, travelDepartures } from "./administration";
+import { fleetRoster, miscExpenseRecords, miscExpenses, outstationAllowances, pettyCash, pettyCashTransactions, shiftHandover, travelArrivals, travelDepartures } from "./administration";
+import { vehicleRentals } from "./rentals";
 import {
   fuelExpenses,
   incidents,
@@ -61,6 +62,8 @@ const DEFINED: ModuleDef[] = [
   miscExpenseRecords,
   travelDepartures,
   travelArrivals,
+  shiftHandover,
+  vehicleRentals,
 ];
 
 /** The first file field of a module's form, where its documents are uploaded. */

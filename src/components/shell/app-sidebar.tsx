@@ -92,15 +92,28 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
     // Removed from the system: never shown, even where the database still lists them.
     // Old groups kept only for their permissions (no page, nothing under them) stay out of the menu.
     const prune = (nodes: ResourceNode[]): ResourceNode[] => nodes.filter((n) => !REMOVED_KEYS.has(n.key)).map((n) => ({ ...n, children: prune(n.children) })).filter((n) => n.path || n.children.length > 0);
-    // Fleet database drops down to its two tabs: Vehicle fleet and Drivers (the driver details).
+    // Fleet database drops down to its tabs: Vehicle fleet, Drivers (the driver details) and Vehicle rentals.
     const fleetGroup = (nodes: ResourceNode[]): ResourceNode[] => {
       const fleet = nodes.find((n) => n.key === "fleet");
       const drivers = nodes.find((n) => n.key === "drivers");
-      if (!fleet || !drivers) return nodes;
+      const rentals = can(permissions, "fleet.rentals", "view");
+      if (!fleet || (!drivers && !rentals)) return nodes;
       const tab = (key: string, path: string | null, order: number): ResourceNode => ({ ...fleet, key, parent_key: "fleet", path, sort_order: fleet.sort_order * 10 + order, children: [] });
       return nodes
         .filter((n) => n.key !== "drivers")
-        .map((n) => (n.key === "fleet" ? { ...n, children: [tab("fleet.tab.vehicles", fleet.path, 1), { ...tab("fleet.tab.drivers", drivers.path, 2), icon: drivers.icon }] } : n));
+        .map((n) =>
+          n.key === "fleet"
+            ? {
+                ...n,
+                children: [
+                  tab("fleet.tab.vehicles", fleet.path, 1),
+                  ...(drivers ? [{ ...tab("fleet.tab.drivers", drivers.path, 2), icon: drivers.icon }] : []),
+                  // Vehicle rentals: its own permission (under Fleet database).
+                  ...(rentals ? [tab("fleet.tab.rentals", "/fleet/rentals", 3)] : []),
+                ],
+              }
+            : n,
+        );
     };
     if (!session.isOwner) return fleetGroup(prune(visible));
     // Owner inside a company: show exactly the modules in that company's package.
@@ -115,6 +128,8 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
     const p = basePath(path);
     if (!p) return false;
     if (p === "/dashboard" || p === "/settings") return pathname === p;
+    // Vehicle fleet (/fleet) is not open on Vehicle rentals (/fleet/rentals).
+    if (p === "/fleet" && (pathname === "/fleet/rentals" || pathname.startsWith("/fleet/rentals/"))) return false;
     return pathname === p || pathname.startsWith(p + "/");
   };
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { Option, OptionSource } from "@/lib/forms/schema";
 import { TRAINING_COURSE_SELECT } from "@/lib/training-matrix";
+import { DEFAULT_SHIFTS } from "@/lib/shifts";
 import { sendMessagesSoon, WORKFLOW_RPCS, WORKFLOW_TABLES } from "@/lib/messaging/soon";
 
 export type ActionResult<T = unknown> = { ok: true; data: T } | { ok: false; error: string; hint?: string };
@@ -191,6 +192,17 @@ export async function loadOptions(sources: OptionSource[]): Promise<LoadedOption
           // The company's trainings (Company settings > Training matrix).
           const { data } = await supabase.from("training_course_types").select(TRAINING_COURSE_SELECT).is("deleted_at", null).order("sort_order").order("name");
           out.training_courses = (data ?? []).map((x: Record<string, unknown>) => ({ ...x, value: x.code as string, label: x.name as string }));
+          break;
+        }
+        case "company_shifts": {
+          // The company's shifts (Company settings), the usual three when none are set; the record keeps the text.
+          const { data } = await supabase.from("company_shifts").select("code, name, time_from, time_to, sort_order").is("deleted_at", null).order("sort_order").order("time_from");
+          const hm = (x: unknown) => String(x ?? "").slice(0, 5);
+          const list = (data?.length ? data : DEFAULT_SHIFTS) as { name: string; time_from: string | null; time_to: string | null }[];
+          out.company_shifts = list.map((x) => {
+            const label = x.time_from && x.time_to ? `${x.name} ${hm(x.time_from)} - ${hm(x.time_to)}` : x.name;
+            return { ...x, value: label, label };
+          });
           break;
         }
         case "wash_providers": {
