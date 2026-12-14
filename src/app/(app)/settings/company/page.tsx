@@ -9,6 +9,8 @@ import { FinanceEmailsCard } from "./finance-emails-card";
 import { ServiceRulesCard, type ServiceRule } from "./service-rules-card";
 import { ShiftsCard, type ShiftRow } from "./shifts-card";
 import { ServiceProvidersCard, type ServiceProvider } from "./service-providers-card";
+import { TrainingCoursesCard } from "./training-courses-card";
+import { TRAINING_COURSE_SELECT, courseFromRow } from "@/lib/training-matrix";
 import { t } from "@/i18n";
 
 export default async function CompanyPage() {
@@ -16,7 +18,7 @@ export default async function CompanyPage() {
   const supabase = await createClient();
   const companyId = session.profile.company_id!;
 
-  const [{ data: company }, { data: sites }, { data: prices }, { data: categories }, { data: vehicles }, { data: fuelPrices }, { data: rules }, { data: shiftRows }, { data: providers }] = await Promise.all([
+  const [{ data: company }, { data: sites }, { data: prices }, { data: categories }, { data: vehicles }, { data: fuelPrices }, { data: rules }, { data: shiftRows }, { data: providers }, { data: trainingRows }] = await Promise.all([
     supabase.from("companies").select("*").eq("id", companyId).maybeSingle(),
     supabase.from("sites").select("id, name, region").eq("company_id", companyId).is("deleted_at", null).order("name"),
     supabase.from("wash_prices").select("id, name, price_tzs").eq("company_id", companyId).is("deleted_at", null).order("sort_order").order("name"),
@@ -26,6 +28,7 @@ export default async function CompanyPage() {
     supabase.from("service_interval_rules").select("id, vehicle_type, make, model, engine_type, interval_km, interval_months, notes").eq("company_id", companyId).is("deleted_at", null).order("vehicle_type").order("make").order("model"),
     supabase.from("company_shifts").select("id, code, name, time_from, time_to, break_from, break_to, allowance_tzs, sort_order").eq("company_id", companyId).is("deleted_at", null).order("sort_order").order("time_from"),
     supabase.from("service_providers").select("id, name, service_type, phone, email").eq("company_id", companyId).is("deleted_at", null).order("service_type").order("name"),
+    supabase.from("training_course_types").select(TRAINING_COURSE_SELECT).eq("company_id", companyId).is("deleted_at", null).order("sort_order").order("name"),
   ]);
   const vehicleList = (vehicles ?? []) as { id: string; make: string; model: string; vehicle_type: string | null; engine_type: string | null }[];
 
@@ -50,6 +53,7 @@ export default async function CompanyPage() {
         })()}
         canEdit={session.can("settings.company", "edit")}
       />
+      <TrainingCoursesCard companyId={companyId} courses={((trainingRows ?? []) as Record<string, unknown>[]).map(courseFromRow)} canEdit={session.can("settings.company", "edit")} />
       <ServiceProvidersCard companyId={companyId} providers={(providers ?? []) as ServiceProvider[]} canEdit={session.can("settings.company", "edit")} />
       <FinanceEmailsCard emails={((company as { settings?: { finance_emails?: unknown } } | null)?.settings?.finance_emails as string[] | undefined)?.filter((e) => typeof e === "string") ?? []} canEdit={session.can("settings.company", "edit")} />
       <SubscriptionCard subscription={session.subscription} vehiclesUsed={(vehicles ?? []).length} companyId={companyId} canEdit={session.can("settings.company", "edit") || session.permissions.isAdmin} />

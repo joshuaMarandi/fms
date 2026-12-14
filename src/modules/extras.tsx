@@ -16,7 +16,13 @@ import { DocButton } from "@/components/patterns/doc-button";
 import { ToolboxCoverage, type CoverageTopic } from "@/components/modules/toolbox-coverage";
 import { PostCrashResponse, type PcrStepRow } from "@/components/modules/post-crash-response";
 import { TrainingMatrix, type MatrixDriver, type MatrixPlan } from "@/components/modules/training-matrix";
-import { TRAINING_COURSES, isRequired, needFor } from "@/lib/training-matrix";
+import { isRequired, needFor } from "@/lib/training-matrix";
+import { loadTrainingCourses } from "@/lib/data/training-courses";
+
+/** A course line of a driver's trainings, with its training from the company's list. */
+type CourseLine = { id: string; training_id: string; course: string; trainer: string | null; date_completed: string | null; refresher_date: string | null; course_type?: { name: string; certificate: string | null } | null };
+const lineCourse = (x: CourseLine) => x.course_type?.name ?? t(`expenses.trainings.course.${x.course}`);
+const lineCertificate = (x: CourseLine) => x.course_type?.certificate ?? t(`expenses.trainings.doc.cert.${x.course}`);
 import { toolboxCounts } from "@/modules/expenses";
 import { HubSummary } from "@/components/hub/vehicle-hub";
 import { loadDocs } from "@/lib/data/docs";
@@ -660,16 +666,16 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       if (!driverId) return null;
       const { data } = await supabase
         .from("mandatory_training_courses")
-        .select("id, training_id, course, trainer, date_completed, refresher_date, training:mandatory_trainings!inner(driver_id, deleted_at)")
+        .select("id, training_id, course, trainer, date_completed, refresher_date, course_type:training_course_types(name, certificate), training:mandatory_trainings!inner(driver_id, deleted_at)")
         .eq("training.driver_id", driverId)
         .is("training.deleted_at", null)
         .is("deleted_at", null)
         .order("date_completed", { ascending: false, nullsFirst: false });
-      const list = (data ?? []) as unknown as { id: string; training_id: string; course: string; trainer: string | null; date_completed: string | null; refresher_date: string | null }[];
+      const list = (data ?? []) as unknown as CourseLine[];
       const docs = await loadDocs("mandatory_trainings", [...new Set(list.map((x) => x.training_id))]);
       const certFor = (x: (typeof list)[number]) => {
         const all = docs.get(x.training_id) ?? [];
-        const own = all.filter((d) => d.label === t(`expenses.trainings.doc.cert.${x.course}`));
+        const own = all.filter((d) => d.label === lineCertificate(x));
         return own.length ? own : all;
       };
       return (
@@ -694,7 +700,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
                   <tr key={x.id} className={x.training_id === record.id ? "border-t bg-muted/40 align-top" : "border-t align-top"}>
                     <td className="py-2 pr-3">
                       <Link href={`/expenses/trainings/mandatory/${x.training_id}`} className="font-medium hover:underline">
-                        {t(`expenses.trainings.course.${x.course}`)}
+                        {lineCourse(x)}
                       </Link>
                     </td>
                     <td className="py-2 pr-3">{x.trainer ?? ""}</td>
@@ -743,7 +749,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       const [{ data }, { data: driver }] = await Promise.all([
         supabase
           .from("mandatory_training_courses")
-          .select("id, training_id, course, trainer, date_completed, refresher_date, training:mandatory_trainings!inner(driver_id, deleted_at)")
+          .select("id, training_id, course, trainer, date_completed, refresher_date, course_type:training_course_types(name, certificate), training:mandatory_trainings!inner(driver_id, deleted_at)")
           .eq("training.driver_id", driverId)
           .is("training.deleted_at", null)
           .is("deleted_at", null)
@@ -751,7 +757,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
         supabase.from("drivers").select("full_name").eq("id", driverId).maybeSingle(),
       ]);
       const seen = new Set<string>();
-      const list = ((data ?? []) as unknown as { id: string; training_id: string; course: string; trainer: string | null; date_completed: string | null; refresher_date: string | null }[]).filter((x) => {
+      const list = ((data ?? []) as unknown as CourseLine[]).filter((x) => {
         if (seen.has(x.course)) return false;
         seen.add(x.course);
         return true;
@@ -783,7 +789,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
                     const recent = !!x.date_completed && x.date_completed >= yearAgo;
                     return (
                       <tr key={x.id} className="border-t">
-                        <td className="py-1.5 pr-3 font-medium">{t(`expenses.trainings.course.${x.course}`)}</td>
+                        <td className="py-1.5 pr-3 font-medium">{lineCourse(x)}</td>
                         <td className="py-1.5 pr-3 whitespace-nowrap">{formatDate(x.date_completed)}</td>
                         <td className="py-1.5 pr-3">{x.trainer ?? ""}</td>
                         <td className="py-1.5 pr-3">{x.refresher_date ? <ReminderChip date={x.refresher_date} showDate /> : <span className="text-muted-foreground">{t("expenses.trainings.done_once")}</span>}</td>
@@ -1144,7 +1150,7 @@ export async function ListExtra({ name, searchParams, landOn }: { name: string; 
     case "training_compliance": {
       // Every active driver against the training matrix: what their class needs, what is done (from
       // the course lines, with each line's refresher) and what is planned.
-      const [{ data: drivers }, { data: lines }, { data: plans }] = await Promise.all([
+      const [{ data: drivers }, { data: lines }, { data: plans }, courses] = await Promise.all([
         supabase.from("drivers").select("id, full_name, driver_categories").is("deleted_at", null).eq("is_active", true).order("full_name"),
         supabase
           .from("mandatory_training_courses")
@@ -1154,6 +1160,7 @@ export async function ListExtra({ name, searchParams, landOn }: { name: string; 
           .not("date_completed", "is", null)
           .limit(20000),
         supabase.from("training_plans").select("id, driver_id, course, planned_date, notes, created_at").is("deleted_at", null).order("planned_date", { ascending: true }).limit(20000),
+        loadTrainingCourses(),
       ]);
       const latest = new Map<string, { done: string; until: string | null; trainer: string | null; trainingId: string }>();
       for (const l of (lines ?? []) as unknown as { course: string; trainer: string | null; training_id: string; date_completed: string; refresher_date: string | null; training: { driver_id: string } }[]) {
@@ -1179,8 +1186,9 @@ export async function ListExtra({ name, searchParams, landOn }: { name: string; 
         const cats = d.driver_categories ?? [];
         if (!cats.length) noCategory++;
         let missing = 0;
-        const cells = TRAINING_COURSES.map((course) => {
-          const need = needFor(course, cats);
+        const cells = courses.map((c) => {
+          const course = c.code;
+          const need = needFor(c, cats);
           const got = latest.get(`${d.id}|${course}`);
           const done = got?.done ?? null;
           const until = got ? got.until : null;
@@ -1188,7 +1196,7 @@ export async function ListExtra({ name, searchParams, landOn }: { name: string; 
           if (isRequired(need) && (state === "missing" || state === "expired")) missing++;
           const plan = planOf.get(`${d.id}|${course}`) ?? null;
           if (plan) planned++;
-          return { course, need, done, until, state, plan, trainer: got?.trainer ?? null, trainingId: got?.trainingId ?? null } as MatrixDriver["cells"][number];
+          return { course, name: c.name, frequency: c.frequency, need, done, until, state, plan, trainer: got?.trainer ?? null, trainingId: got?.trainingId ?? null } as MatrixDriver["cells"][number];
         });
         if (cats.length && missing === 0) compliant++;
         if (missing) gaps++;
@@ -1205,6 +1213,7 @@ export async function ListExtra({ name, searchParams, landOn }: { name: string; 
             ]}
           />
           <TrainingMatrix
+            courses={courses}
             drivers={rows}
             canAdd={session.can("expenses.trainings.mandatory", "create")}
             canPlan={session.can("expenses.trainings.mandatory", "create") || session.can("expenses.trainings.mandatory", "edit")}

@@ -8,7 +8,7 @@ import { RowDocs, type RowDocsUpload } from "./row-docs";
 import type { DocRef } from "./doc-button";
 import { useFileFallback } from "./file-fallback";
 import type { SignatureValue } from "./signature-field";
-import { conditionMet, type Field, type FormComputeContext, type FormSchema, type FormSection, type ItemsField } from "@/lib/forms/schema";
+import { conditionMet, fileLabels, type Field, type FormComputeContext, type FormSchema, type FormSection, type ItemsField } from "@/lib/forms/schema";
 import { cn, formatDate, formatNumber, formatTzs } from "@/lib/utils";
 import { hasKey, t } from "@/i18n";
 
@@ -141,7 +141,7 @@ function FieldItem({ f, values, ctx, recordId, schema }: { f: Field; values: Val
       <div className="sm:col-span-2 lg:col-span-3">
         <dt className="mb-1 text-xs font-medium text-muted-foreground">{shortLabel(f.label)}</dt>
         <dd>
-          <AttachmentsBox table={schema.table} rowId={recordId} resource={schema.resource} bucket={f.bucket} labels={f.labels?.map(tl)} multiple={f.multiple} sensitive={f.sensitive} readOnly attachMissing fallback={fallback} />
+          <AttachmentsBox table={schema.table} rowId={recordId} resource={schema.resource} bucket={f.bucket} labels={f.labels || f.labelsFrom ? fileLabels(f, ctx.options).map(tl) : undefined} multiple={f.multiple} sensitive={f.sensitive} readOnly attachMissing fallback={fallback} />
         </dd>
       </div>
     );

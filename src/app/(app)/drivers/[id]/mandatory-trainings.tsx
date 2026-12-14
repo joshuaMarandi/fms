@@ -5,21 +5,24 @@ import { ReminderChip } from "@/components/patterns/status-chip";
 import { DocButton, type DocRef } from "@/components/patterns/doc-button";
 import { ExportMenu } from "@/components/patterns/export-menu";
 import { formatDate } from "@/lib/utils";
+import type { CourseType } from "@/lib/training-matrix";
 import { hasKey, t } from "@/i18n";
 
 export type MandatoryRow = { id: string; /** The course line (one row per course done). */ lineId?: string; courses: string[] | null; trainer: string | null; date_completed: string | null; refresher_date: string | null; no_expiry?: boolean };
 
-const courseName = (c: string) => (hasKey(`expenses.trainings.course.${c}`) ? t(`expenses.trainings.course.${c}`) : c);
+/** A training's name and certificate: from the company's list, else the app's own words. */
+const courseName = (courses: CourseType[], c: string) => courses.find((x) => x.code === c)?.name ?? (hasKey(`expenses.trainings.course.${c}`) ? t(`expenses.trainings.course.${c}`) : c);
+const certificateName = (courses: CourseType[], c: string) => courses.find((x) => x.code === c)?.certificate ?? t(`expenses.trainings.doc.cert.${c}`);
 
 /** Mandatory trainings of one driver: course, trainer, dates and the certificate, with Add training. */
-export function MandatoryTrainings({ driverId, rows, docs, canAdd, canAttach, exportAs }: { driverId: string; rows: MandatoryRow[]; docs: Map<string, DocRef[]>; canAdd: boolean; canAttach: boolean; /** The driver's name: export (Excel, PDF, CSV) for them; omitted: no export. */ exportAs?: string }) {
+export function MandatoryTrainings({ driverId, rows, docs, courses, canAdd, canAttach, exportAs }: { driverId: string; rows: MandatoryRow[]; docs: Map<string, DocRef[]>; courses: CourseType[]; canAdd: boolean; canAttach: boolean; /** The driver's name: export (Excel, PDF, CSV) for them; omitted: no export. */ exportAs?: string }) {
   const columns = [
     { key: "course", header: t("drivers.course") },
     { key: "trainer", header: t("expenses.trainings.trainer") },
     { key: "done", header: t("drivers.date_of_completion") },
     { key: "expiry", header: t("drivers.training_expiry") },
   ];
-  const data = rows.map((r) => ({ course: (r.courses ?? []).map(courseName).join(", "), trainer: r.trainer ?? "", done: formatDate(r.date_completed), expiry: r.refresher_date ? formatDate(r.refresher_date) : "" }));
+  const data = rows.map((r) => ({ course: (r.courses ?? []).map((c) => courseName(courses, c)).join(", "), trainer: r.trainer ?? "", done: formatDate(r.date_completed), expiry: r.refresher_date ? formatDate(r.refresher_date) : "" }));
   return (
     <section className="page-card p-4 md:p-5">
       <div className="mb-3 flex items-center justify-between gap-3">
@@ -54,7 +57,7 @@ export function MandatoryTrainings({ driverId, rows, docs, canAdd, canAttach, ex
                 <tr key={r.lineId ?? r.id} className="border-b last:border-0">
                   <td className="py-2.5 pr-3">
                     <Link href={`/expenses/trainings/mandatory/${r.id}`} className="font-medium text-primary underline-offset-4 hover:underline">
-                      {(r.courses ?? []).map(courseName).join(", ") || t("common.na")}
+                      {(r.courses ?? []).map((c) => courseName(courses, c)).join(", ") || t("common.na")}
                     </Link>
                   </td>
                   <td className="py-2.5 pr-3">{r.trainer || <span className="text-muted-foreground">—</span>}</td>
@@ -65,7 +68,7 @@ export function MandatoryTrainings({ driverId, rows, docs, canAdd, canAttach, ex
                       docs={(() => {
                         // The certificate of this course when it is labelled; otherwise the record's files.
                         const all = docs.get(r.id) ?? [];
-                        const own = all.filter((d) => (r.courses ?? []).some((c) => d.label === t(`expenses.trainings.doc.cert.${c}`)));
+                        const own = all.filter((d) => (r.courses ?? []).some((c) => d.label === certificateName(courses, c)));
                         return own.length ? own : all;
                       })()}
                       compact
@@ -77,7 +80,7 @@ export function MandatoryTrainings({ driverId, rows, docs, canAdd, canAttach, ex
                               resource: "expenses.trainings.mandatory",
                               bucket: "driver-docs",
                               label: t("drivers.doc.course_certificates"),
-                              labels: (r.courses ?? []).map((c) => t(`expenses.trainings.doc.cert.${c}`)),
+                              labels: (r.courses ?? []).map((c) => certificateName(courses, c)),
                             }
                           : null
                       }

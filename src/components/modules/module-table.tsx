@@ -35,7 +35,7 @@ function LinesCell({ spec, value }: { spec: ColumnSpec; value: unknown }) {
   return (
     <span className="flex flex-col">
       {items.map((x, i) => {
-        const v = x[line.key];
+        const v = getPath(x, line.key);
         const empty = v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
         return (
           <span key={String(x.id ?? i)} className="flex min-h-9 items-center border-t border-dashed py-1 whitespace-nowrap first:border-t-0">
@@ -141,7 +141,7 @@ export function exportValue(spec: ColumnSpec, value: unknown): unknown {
     if (!line || !Array.isArray(value)) return "";
     const lineSpec: ColumnSpec = { key: line.key, header: spec.header, type: line.type, options: line.options, digits: line.digits };
     return (value as Record<string, unknown>[]).map((x) => {
-      const v = exportValue(lineSpec, x[line.key]);
+      const v = exportValue(lineSpec, getPath(x, line.key));
       return v === "" && line.empty ? tl(line.empty) : String(v);
     }).join("; ");
   }
@@ -169,13 +169,14 @@ export function exportValue(spec: ColumnSpec, value: unknown): unknown {
 function expandLines(list: ListDef, row: Row, exported: Record<string, unknown>): Record<string, unknown>[] {
   const items = getPath(row, list.exportLines!);
   if (!Array.isArray(items) || items.length === 0) return [exported];
-  const lineCols = list.columns.filter((c) => c.type === "lines" && c.key === list.exportLines);
+  const lineCols = list.columns.filter((c) => c.type === "lines" && c.key === list.exportLines && (c.id ?? c.key) in exported);
+  if (lineCols.length === 0) return [exported];
   return (items as Record<string, unknown>[]).map((item, i) => {
     const out = { ...exported };
     if (i > 0) for (const k of list.totals ?? []) if (k in out) out[k] = "";
     for (const c of lineCols) {
       const id = c.id ?? c.key;
-      if (id in out) out[id] = exportValue({ key: c.line!.key, header: c.header, type: c.line!.type, options: c.line!.options }, item[c.line!.key]);
+      if (id in out) out[id] = exportValue({ key: c.line!.key, header: c.header, type: c.line!.type, options: c.line!.options }, getPath(item, c.line!.key));
     }
     return out;
   });

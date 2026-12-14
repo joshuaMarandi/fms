@@ -2,11 +2,25 @@
 
 import { brandLines, SYSTEM_NAME, type CompanyBrand } from "@/lib/branding";
 
-export type ExportColumn = { key: string; header: string };
+/** A column of an export; columns side by side with the same group share a band above their headings. */
+export type ExportColumn = { key: string; header: string; group?: string };
 export type ExportRow = Record<string, unknown>;
 
-/** A Total row at the end of an export, and how many records it covers when that is not its rows. */
-export type ExportEnd = { total?: ExportRow; count?: number };
+/**
+ * The summary at the start of an export (PDF and Excel): the key figures, then one row per item (for
+ * example per vehicle) with its records added up. `by` is the column of the item (found by itself when
+ * left out; null: the figures of all records only). false: no summary.
+ */
+export type SummaryOptions = {
+  by?: string | null;
+  /** The columns shown as cards, in this order (default: the totals and costs first, up to five). */
+  cards?: string[];
+  /** Extra cards worked out from two totals, e.g. incidents per 100,000 km = incidents × 100000 / km. */
+  rates?: { label: string; num: string; den: string; times: number }[];
+};
+
+/** A Total row at the end of an export, how many records it covers when that is not its rows, and its summary. */
+export type ExportEnd = { total?: ExportRow; count?: number; summary?: SummaryOptions | false };
 
 /** Who and what a document is for: printed in its header and footer. */
 export type DocContext = {
@@ -44,7 +58,7 @@ const records = (n: number) => `${n.toLocaleString("en-US")} record${n === 1 ? "
 const coversLine = (count: number, ctx?: DocContext) => [ctx?.subtitle, records(count)].filter(Boolean).join("   ·   ");
 
 /** Per column: whole numbers, decimals or text (a column is numeric when every filled value is a number). */
-function columnKinds(columns: ExportColumn[], rows: ExportRow[]): ("int" | "dec" | "text")[] {
+export function columnKinds(columns: ExportColumn[], rows: ExportRow[]): ("int" | "dec" | "text")[] {
   // Years, phone numbers, codes and numbers are labels, not amounts: no thousands separators.
   const label = /year|phone|mobile|code|\bno\b|number|^id$|_id$|#/i;
   return columns.map((c) => {
@@ -66,6 +80,88 @@ function columnKinds(columns: ExportColumn[], rows: ExportRow[]): ("int" | "dec"
 }
 
 // ---------------------------------------------------------------------------------------------
+// Summary: the key figures and one row per item, the same in the PDF and the Excel file.
+// ---------------------------------------------------------------------------------------------
+type Kind = "int" | "dec" | "text";
+/** Rates, prices and percentages are not added up. */
+const NOT_ADDED = /per_|per km|per 100|\/ ?km|\/ ?100|rate|%|avg|average|cons\.|consumption|km_per|price|unit|age\b|days_to/i;
+const FIRST_READING = /km_start|km begin|begin|opening/i;
+const LAST_READING = /km_end|km end|odometer|reading|closing/i;
+/** The item a summary is by, in order of preference. */
+const ITEM_COLUMNS = [/vehicle|registration|plate/i, /driver|employee|full_name|requester|staff|name/i, /provider|supplier|garage/i, /category|course|type/i];
+
+export type SummaryColumn = { col: ExportColumn; index: number; agg: "sum" | "min" | "max"; kind: Kind };
+export type Summary = {
+  by: { col: ExportColumn; index: number } | null;
+  cols: SummaryColumn[];
+  groups: { label: string; count: number; values: (number | null)[] }[];
+  totals: (number | null)[];
+  cards: { label: string; value: string; col?: number; num?: number; den?: number; times?: number; kind: "count" | "groups" | "total" | "rate" }[];
+  count: number;
+};
+
+const fmtNum = (v: number | null, k: Kind) => (v === null ? "" : v.toLocaleString("en-US", { minimumFractionDigits: k === "dec" ? 2 : 0, maximumFractionDigits: k === "dec" ? 2 : 0 }));
+
+/** The summary of an export, or null when there is nothing to sum up (fewer than two records, no figures). */
+export function buildSummary(columns: ExportColumn[], rows: ExportRow[], kinds: Kind[], opts?: SummaryOptions | false): Summary | null {
+  if (opts === false || rows.length < 2) return null;
+  const text = (v: unknown) => cellText(v).trim();
+  let by: Summary["by"] = null;
+  if (opts?.by !== null) {
+    const pick = (i: number) => (i >= 0 ? { col: columns[i]!, index: i } : null);
+    if (opts?.by) by = pick(columns.findIndex((c) => c.key === opts.by));
+    else
+      for (const re of ITEM_COLUMNS) {
+        const i = columns.findIndex((c, j) => kinds[j] === "text" && (re.test(c.key) || re.test(c.header)) && new Set(rows.map((r) => text(r[c.key]))).size < rows.length);
+        if (i >= 0) {
+          by = pick(i);
+          break;
+        }
+      }
+  }
+  const cols: SummaryColumn[] = columns
+    .map((col, index) => ({ col, index, kind: kinds[index]! }))
+    .filter((c) => c.kind !== "text" && !NOT_ADDED.test(c.col.key) && !NOT_ADDED.test(c.col.header))
+    .map((c) => ({ ...c, agg: FIRST_READING.test(c.col.key) || FIRST_READING.test(c.col.header) ? ("min" as const) : LAST_READING.test(c.col.key) || LAST_READING.test(c.col.header) ? ("max" as const) : ("sum" as const) }));
+  if (!by && cols.length === 0) return null;
+
+  const agg = (list: ExportRow[], c: SummaryColumn) => {
+    const vals = list.map((r) => r[c.col.key]).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+    if (!vals.length) return c.agg === "sum" ? 0 : null;
+    return c.agg === "sum" ? vals.reduce((s, v) => s + v, 0) : c.agg === "min" ? Math.min(...vals) : Math.max(...vals);
+  };
+  const byLabel = new Map<string, ExportRow[]>();
+  for (const r of rows) {
+    const k = by ? text(r[by.col.key]) || "—" : "All records";
+    byLabel.set(k, [...(byLabel.get(k) ?? []), r]);
+  }
+  const groups = [...byLabel.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))
+    .map(([label, list]) => ({ label, count: list.length, values: cols.map((c) => agg(list, c)) }));
+  const totals = cols.map((c) => agg(rows, c));
+
+  const cards: Summary["cards"] = [{ label: "Records", value: rows.length.toLocaleString("en-US"), kind: "count" }];
+  if (by) cards.push({ label: by.col.header.replace(/\n/g, " "), value: groups.length.toLocaleString("en-US"), kind: "groups" });
+  // The figures that matter most first: totals and costs, then the others added up.
+  const rank = (c: SummaryColumn) => (/total/i.test(c.col.key + c.col.header) ? 0 : /tzs|cost|amount/i.test(c.col.key + c.col.header) ? 1 : 2);
+  const chosen = opts && opts.cards;
+  cols
+    .map((c, i) => ({ c, i }))
+    .filter((x) => x.c.agg === "sum" && (!chosen || chosen.includes(x.c.col.key)))
+    .sort((a, b) => (chosen ? chosen.indexOf(a.c.col.key) - chosen.indexOf(b.c.col.key) : rank(a.c) - rank(b.c) || a.i - b.i))
+    .slice(0, chosen ? chosen.length : by ? 4 : 5)
+    .forEach(({ c, i }) => cards.push({ label: c.col.header.replace(/\n/g, " "), value: fmtNum(totals[i]!, c.kind), col: i, kind: "total" }));
+  for (const r of (opts && opts.rates) || []) {
+    const num = cols.findIndex((c) => c.col.key === r.num);
+    const den = cols.findIndex((c) => c.col.key === r.den);
+    if (num < 0 || den < 0) continue;
+    const d = totals[den] ?? 0;
+    cards.push({ label: r.label, value: d > 0 ? fmtNum(((totals[num] ?? 0) * r.times) / d, "dec") : "—", num, den, times: r.times, kind: "rate" });
+  }
+  return { by, cols, groups, totals, cards, count: rows.length };
+}
+
+// ---------------------------------------------------------------------------------------------
 // CSV: plain data for other systems (no letterhead).
 // ---------------------------------------------------------------------------------------------
 export function exportCsv(columns: ExportColumn[], rows: ExportRow[], filename: string, end?: ExportEnd) {
@@ -79,20 +175,35 @@ export function exportCsv(columns: ExportColumn[], rows: ExportRow[], filename: 
 // Excel: the letterhead, a green title band, then the table in our colours. Only the headings stay
 // fixed on screen; numbers stay numbers; a filter on the headings.
 // ---------------------------------------------------------------------------------------------
+/** Bands over the headings of grouped columns (empty over the others); none when no column has a group. */
+export function headGroups(columns: ExportColumn[]): { label: string; from: number; to: number }[] {
+  if (!columns.some((c) => c.group)) return [];
+  const out: { label: string; from: number; to: number }[] = [];
+  columns.forEach((c, i) => {
+    const last = out[out.length - 1];
+    if (last && last.label === (c.group ?? "") && c.group) last.to = i + 1;
+    else out.push({ label: c.group ?? "", from: i + 1, to: i + 1 });
+  });
+  return out;
+}
+
 export async function exportExcel(columns: ExportColumn[], rows: ExportRow[], filename: string, title?: string, ctx?: DocContext, end?: ExportEnd) {
   const { XBook } = await import("@/lib/xlsx-design");
   const docTitle = title ?? filename;
   const x = await XBook.open(docTitle, ctx);
-  const ws = x.sheet(docTitle);
   const kinds = columnKinds(columns, rows);
+  const summary = buildSummary(columns, rows, kinds, end?.summary);
+  // The summary first (the file opens on it), then every record as before.
+  const sumWs = summary ? x.sheet("Summary") : null;
+  const ws = x.sheet(summary ? "Records" : docTitle);
   const sample = end?.total ? [end.total, ...rows.slice(0, 300)] : rows.slice(0, 300);
   const cols = columns.map((c, i) => {
     const longest = Math.max(...c.header.split("\n").map((h) => h.length), ...sample.map((r) => cellText(r[c.key]).length));
     const width = Math.min(50, Math.max(kinds[i] === "text" ? 10 : 12, longest + 3));
     return { header: c.header, width, fmt: kinds[i] === "int" ? "#,##0" : kinds[i] === "dec" ? "#,##0.00" : undefined, wrap: kinds[i] === "text" && longest + 3 > 50 };
   });
-  const top = x.letterhead(ws, cols.length, docTitle, coversLine(end?.count ?? rows.length, ctx));
-  const first = x.tableHead(ws, top, cols);
+  const top = x.letterhead(ws, cols.length, summary ? `${docTitle} · All records` : docTitle, coversLine(end?.count ?? rows.length, ctx));
+  const first = x.tableHead(ws, top, cols, headGroups(columns));
   rows.forEach((r, i) =>
     x.bodyRow(
       ws,
@@ -112,6 +223,10 @@ export async function exportExcel(columns: ExportColumn[], rows: ExportRow[], fi
     );
   if (rows.length) ws.autoFilter = { from: { row: first - 1, column: 1 }, to: { row: first - 1 + rows.length, column: cols.length } };
   x.finish(ws, top, first, 0, cols.length > 6);
+  if (summary && sumWs) {
+    const { summarySheet } = await import("@/lib/export-summary-xlsx");
+    summarySheet(x, sumWs, summary, { sheet: ws.name, first, last: first + rows.length - 1 }, docTitle, coversLine(end?.count ?? rows.length, ctx));
+  }
   await x.save(filename);
 }
 
@@ -290,9 +405,19 @@ export async function exportPdf(columns: ExportColumn[], rows: ExportRow[], file
   const fmt = (v: unknown, k: (typeof kinds)[number]) =>
     k === "text" || typeof v !== "number" ? cellText(v) : v.toLocaleString("en-US", { minimumFractionDigits: k === "dec" ? 2 : 0, maximumFractionDigits: k === "dec" ? 2 : 0 });
 
+  let y = startY;
+  const summary = buildSummary(columns, rows, kinds, end?.summary);
+  if (summary) {
+    y = pdfSummary(doc, autoTable, y, summary, docTitle, ctx);
+    doc.addPage();
+    pdfPageHeader(doc, docTitle, ctx);
+    y = pdfSection(doc, PDF_CONT_TOP, "All records", coversLine(end?.count ?? rows.length, ctx));
+  }
+  const groups = headGroups(columns);
+
   autoTable(doc, {
-    startY,
-    head: [columns.map((c) => c.header)],
+    startY: y,
+    head: groups.length ? [groups.map((g) => ({ content: g.label, colSpan: g.to - g.from + 1, styles: { fillColor: BRAND.dark } })), columns.map((c) => c.header)] : [columns.map((c) => c.header)],
     body: rows.length ? rows.map((r) => columns.map((c, i) => fmt(r[c.key], kinds[i]!))) : [[{ content: "No records", colSpan: Math.max(1, columns.length), styles: { halign: "center", textColor: BRAND.muted, fontStyle: "italic" } }]],
     ...(end?.total && rows.length ? { foot: [columns.map((c, i) => ({ content: fmt(end.total![c.key], kinds[i]!), styles: { halign: kinds[i] === "text" ? ("left" as const) : ("right" as const) } }))], showFoot: "lastPage" as const } : {}),
     ...tableStyles,
@@ -306,4 +431,76 @@ export async function exportPdf(columns: ExportColumn[], rows: ExportRow[], file
 
   pdfFooters(doc, printedAt, ctx);
   doc.save(`${safeName(filename)}.pdf`);
+}
+
+/** A section heading: a green marker, the title and a muted line under it. Returns where its content starts. */
+export function pdfSection(doc: Pdf, y: number, title: string, sub: string) {
+  doc.setFillColor(...BRAND.primary);
+  doc.rect(PDF_M, y, 4, 22, "F");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.setTextColor(...BRAND.dark);
+  doc.text(title, PDF_M + 11, y + 9);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(...BRAND.muted);
+  doc.text(sub, PDF_M + 11, y + 20);
+  return y + 30;
+}
+
+/** Summary cards: the key figures, several to a row. Returns where the next content starts. */
+export function pdfCards(doc: Pdf, y: number, cards: { label: string; value: string; sub?: string }[]) {
+  const W = doc.internal.pageSize.getWidth();
+  const perRow = W > 700 ? 5 : 4;
+  const gap = 8;
+  const w = (W - 2 * PDF_M - gap * (perRow - 1)) / perRow;
+  const h = 48;
+  cards.forEach((c, i) => {
+    const x = PDF_M + (i % perRow) * (w + gap);
+    const top = y + Math.floor(i / perRow) * (h + gap);
+    doc.setFillColor(...BRAND.soft);
+    doc.setDrawColor(...BRAND.line);
+    doc.setLineWidth(0.6);
+    doc.roundedRect(x, top, w, h, 5, 5, "FD");
+    doc.setFillColor(...BRAND.primary);
+    doc.rect(x, top + 8, 2.5, h - 16, "F");
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(...BRAND.muted);
+    doc.text(c.label.toUpperCase(), x + 10, top + 14, { maxWidth: w - 16 });
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.setTextColor(...BRAND.dark);
+    doc.text(c.value, x + 10, top + 33, { maxWidth: w - 16 });
+    if (c.sub) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7);
+      doc.setTextColor(...BRAND.muted);
+      doc.text(c.sub, x + 10, top + 43, { maxWidth: w - 16 });
+    }
+  });
+  return y + Math.ceil(cards.length / perRow) * (h + gap) + 4;
+}
+
+/** The summary of a PDF: its cards, then one row per item with the records added up and a Total. */
+function pdfSummary(doc: Pdf, autoTable: (d: Pdf, o: import("jspdf-autotable").UserOptions) => void, startY: number, s: Summary, docTitle: string, ctx?: DocContext) {
+  let y = pdfSection(doc, startY, "Summary", s.by ? `The records added up per ${s.by.col.header.replace(/\n/g, " ").toLowerCase()}` : "The records added up");
+  y = pdfCards(doc, y, s.cards);
+  const head = [s.by ? s.by.col.header : "", "Records", ...s.cols.map((c) => `${c.col.header}${c.agg === "min" ? " (first)" : c.agg === "max" ? " (last)" : ""}`)];
+  const right = { halign: "right" as const };
+  autoTable(doc, {
+    startY: y + 4,
+    head: [head],
+    body: s.groups.map((g) => [g.label, g.count.toLocaleString("en-US"), ...g.values.map((v, i) => fmtNum(v, s.cols[i]!.kind))]),
+    foot: [["Total", s.count.toLocaleString("en-US"), ...s.totals.map((v, i) => fmtNum(v, s.cols[i]!.kind))].map((content, i) => ({ content, styles: i === 0 ? {} : right }))],
+    showFoot: "lastPage",
+    ...tableStyles,
+    styles: { ...tableStyles.styles, fontSize: head.length > 12 ? 6.5 : head.length > 8 ? 7.2 : 8 },
+    columnStyles: Object.fromEntries(head.map((_, i) => [i, i === 0 ? {} : right])),
+    margin: { left: PDF_M, right: PDF_M, top: PDF_CONT_TOP, bottom: 40 },
+    didDrawPage: (data) => {
+      if (data.pageNumber > 1) pdfPageHeader(doc, docTitle, ctx);
+    },
+  });
+  return (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
 }

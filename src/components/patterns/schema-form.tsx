@@ -34,6 +34,7 @@ import {
   conditionMet,
   defaultValues,
   draftEditable,
+  fileLabels,
   toPayload,
   YEAR_OPTIONS,
   type Field,
@@ -196,7 +197,7 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
     if (!saved) {
       const chosen = new Set([...staged.current.values()].flatMap((e) => e.files.map((f) => f.label)));
       const missing = allFields(schema)
-        .flatMap((f) => (f.control === "file" && f.requiredLabels ? f.requiredLabels(values) : []))
+        .flatMap((f) => (f.control === "file" && f.requiredLabels ? f.requiredLabels(values, ctx.options) : []))
         .map((k) => tl(k))
         .filter((l) => !chosen.has(l));
       if (missing.length) {
@@ -573,7 +574,7 @@ function FieldRenderer({ field: f, form, ctx, disabled, recordId, schema, prefix
       return (
         <div className={cn(span)}>
           <p className="mb-2 text-sm font-medium">{label}</p>
-          <AttachmentsBox table={schema.table} rowId={recordId} resource={schema.resource} bucket={f.bucket} labels={f.labels?.map(tl)} multiple={f.multiple} sensitive={f.sensitive} readOnly={isDisabled} attachMissing fallback={fallback} />
+          <AttachmentsBox table={schema.table} rowId={recordId} resource={schema.resource} bucket={f.bucket} labels={f.labels || f.labelsFrom ? fileLabels(f, ctx.options).map(tl) : undefined} multiple={f.multiple} sensitive={f.sensitive} readOnly={isDisabled} attachMissing fallback={fallback} />
         </div>
       );
     case "items":

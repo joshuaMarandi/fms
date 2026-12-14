@@ -2,7 +2,6 @@ import type { ModuleDef } from "./types";
 import type { Field, Option } from "@/lib/forms/schema";
 import { MONTH_OPTIONS } from "@/lib/forms/schema";
 import { formatDate, toISODate, todayISO } from "@/lib/utils";
-import { TRAINING_COURSES, COURSE_OPTIONS, courseCertificate, expiryOf, type TrainingCourse } from "@/lib/training-matrix";
 import { t } from "@/i18n";
 import { SHIFT_TIMES, splitHours, type Shift } from "@/lib/timesheet-hours";
 
@@ -248,6 +247,8 @@ export const maintenanceCosts: ModuleDef = {
     derive: (r) => ({ spare_lines: spareLines(r.lines) }),
     exportLines: "spare_lines",
     totals: ["cost_tzs", "parts_cost_tzs", "total_cost_tzs"],
+    // Inside one vehicle's month (Maintenance and repair records): only these columns.
+    compactColumns: ["cost_date", "work_type", "docs", "total_cost_tzs"],
     columns: [
       { key: "cost_date", header: "common.date", type: "date" },
       { key: "vehicle.registration", header: "fleet.reg" },
@@ -260,6 +261,7 @@ export const maintenanceCosts: ModuleDef = {
       { key: "cost_tzs", header: "maint.labour_cost", type: "tzs" },
       { key: "parts_cost_tzs", header: "maint.spare_parts_cost", type: "tzs" },
       { key: "total_cost_tzs", header: "maint.total_cost", type: "tzs" },
+      { key: "docs", header: "docs.column", type: "docs", sortable: false },
     ],
   },
 };
@@ -642,9 +644,9 @@ const costView = (base: ModuleDef, key: string, path: string, title: string, des
 export const tyreCost = costView(tyreRequests, "expenses.tyres.cost", "/expenses/tyres-cost", "expenses.tyres_cost.title", "expenses.tyres_cost.description", "tyres-cost");
 export const washCost = costView(washRequests, "expenses.washing.cost", "/expenses/wash-cost", "expenses.wash_cost.title", "expenses.wash_cost.description", "car-wash-cost");
 
-/** The trainings of the driver training matrix (plus first aid), each with its own certificate. */
-const COURSES: Option[] = COURSE_OPTIONS;
-const isCourse = (c: string): c is TrainingCourse => (TRAINING_COURSES as readonly string[]).includes(c);
+/** The company's trainings (Settings > Company > Training matrix), each with its own certificate. */
+type CourseOption = Option & { certificate?: string; validity_months?: number | null };
+const certificateOf = (options: Partial<Record<string, CourseOption[]>>, code: string) => options.training_courses?.find((o) => o.value === code)?.certificate ?? null;
 
 export const mandatoryTrainings: ModuleDef = {
   key: "expenses.trainings.mandatory",
@@ -655,7 +657,7 @@ export const mandatoryTrainings: ModuleDef = {
   description: "expenses.trainings.mandatory.description",
   newLabel: "expenses.trainings.mandatory.new",
   exportName: "mandatory-trainings",
-  optionSources: ["drivers"],
+  optionSources: ["drivers", "training_courses"],
   // Inside a record: every training of the driver, newest first (the list shows one row per driver).
   detailExtra: "driver_trainings",
   // Adding for a driver (from the training matrix or the driver's page): the courses they have done.
@@ -679,7 +681,7 @@ export const mandatoryTrainings: ModuleDef = {
             minRows: 1,
             addLabel: "training.add_course",
             fields: [
-              { name: "course", label: "expenses.trainings.course", control: "select", options: COURSES, required: true },
+              { name: "course", label: "expenses.trainings.course", control: "select", options: [], source: "training_courses", required: true },
               { name: "trainer", label: "expenses.trainings.trainer", control: "text" },
               { name: "date_completed", label: "expenses.trainings.date_completed", control: "date", required: true },
               { name: "refresher_date", label: "expenses.trainings.refresher", control: "date", description: "training.line_refresher_hint" },
@@ -690,7 +692,7 @@ export const mandatoryTrainings: ModuleDef = {
                 format: "text",
                 compute: (rows) => {
                   const dates = rows
-                    .map((r) => (r.refresher_date as string) || (isCourse(String(r.course)) ? expiryOf(r.course as TrainingCourse, r.date_completed as string) : null))
+                    .map((r) => (r.refresher_date as string) || null)
                     .filter((d): d is string => !!d)
                     .sort();
                   return dates[0] ? formatDate(dates[0]) : "";
@@ -711,8 +713,10 @@ export const mandatoryTrainings: ModuleDef = {
             control: "file",
             bucket: "driver-docs",
             multiple: true,
-            labels: [...TRAINING_COURSES.map(courseCertificate), "expenses.trainings.doc.attendance"],
-            requiredLabels: (v) => [...new Set((Array.isArray(v.course_lines) ? (v.course_lines as Record<string, unknown>[]) : []).map((r) => String(r.course ?? "")).filter(isCourse))].map(courseCertificate),
+            labelsFrom: (o) => (o.training_courses ?? []).map((c) => String(c.certificate ?? c.label)),
+            labels: ["expenses.trainings.doc.attendance"],
+            requiredLabels: (v, o) =>
+              [...new Set((Array.isArray(v.course_lines) ? (v.course_lines as Record<string, unknown>[]) : []).map((r) => certificateOf(o, String(r.course ?? ""))).filter((c): c is string => !!c))],
           },
         ],
       }
@@ -721,7 +725,7 @@ export const mandatoryTrainings: ModuleDef = {
   // The certificates are shown on each course line (below), not as one column for the record.
   listDocs: false,
   list: {
-    select: "*, driver:drivers(full_name), course_lines:mandatory_training_courses(id, training_id, course, trainer, date_completed, refresher_date, deleted_at)",
+    select: "*, driver:drivers(full_name), course_lines:mandatory_training_courses(id, training_id, course, trainer, date_completed, refresher_date, deleted_at, course_type:training_course_types(name, certificate))",
     orderBy: { column: "date_completed", ascending: false },
     searchKeys: ["driver.full_name", "trainer"],
     // One row per driver, with every course they have done on a line of its own: its date completed,
@@ -733,11 +737,11 @@ export const mandatoryTrainings: ModuleDef = {
       sortBy: "date_completed",
       descending: true,
       uniqueBy: "course",
-      docs: { table: "mandatory_trainings", parentKey: "training_id", label: (x) => t(`expenses.trainings.doc.cert.${String(x.course)}`) },
+      docs: { table: "mandatory_trainings", parentKey: "training_id", label: (x) => (x.course_type as { certificate?: string } | null)?.certificate ?? t(`expenses.trainings.doc.cert.${String(x.course)}`) },
     },
     columns: [
       { key: "driver.full_name", header: "inspections.driver_name" },
-      { id: "line_course", key: "course_lines", header: "expenses.trainings.course", type: "lines", sortable: false, line: { key: "course", type: "label", options: COURSES } },
+      { id: "line_course", key: "course_lines", header: "expenses.trainings.course", type: "lines", sortable: false, line: { key: "course_type.name" } },
       { id: "line_date", key: "course_lines", header: "expenses.trainings.date_completed", type: "lines", sortable: false, line: { key: "date_completed", type: "date" } },
       { id: "line_trainer", key: "course_lines", header: "expenses.trainings.trainer", type: "lines", sortable: false, line: { key: "trainer" } },
       { id: "line_refresher", key: "course_lines", header: "expenses.trainings.refresher", type: "lines", sortable: false, line: { key: "refresher_date", type: "reminder_date", empty: "expenses.trainings.done_once" } },
@@ -1393,7 +1397,8 @@ const costsOf = (kind: "maintenance" | "repairs"): ModuleDef => ({
   list: {
     ...maintenanceCosts.list,
     eq: { work_type: kind },
-    columns: maintenanceCosts.list.columns.filter((c) => c.key !== "work_type"),
+    compactColumns: undefined,
+    columns: maintenanceCosts.list.columns.filter((c) => c.key !== "work_type" && c.key !== "docs"),
   },
 });
 export const maintenanceCostOnly = costsOf("maintenance");

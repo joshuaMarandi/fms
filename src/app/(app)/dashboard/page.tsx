@@ -99,6 +99,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     { data: vreq },
     { data: reminders },
     { data: trainings },
+    { data: courseTypes },
     { data: drivers },
     { data: leave },
     { data: timesheets },
@@ -118,6 +119,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     can("daily_use.trip_requests", "view") ? supabase.from("vehicle_requests").select("status, requested_at").is("deleted_at", null).gte("requested_at", from).lte("requested_at", to + "T23:59:59") : { data: [] },
     supabase.from("reminders").select("reminder_type, due_date, due_km, title, vehicle_id, driver_id, resource_key").is("deleted_at", null).neq("status", "done").order("due_date", { ascending: true, nullsFirst: false }),
     can("expenses.trainings.mandatory", "view") ? supabase.from("mandatory_trainings").select("driver_id, courses").is("deleted_at", null) : { data: [] },
+    can("expenses.trainings.mandatory", "view") ? supabase.from("training_course_types").select("code, name, need_light_vehicle, need_bus, need_hgv, need_tanker").is("deleted_at", null).order("sort_order") : { data: [] },
     can("drivers.personal", "view") ? supabase.from("drivers").select("id").is("deleted_at", null).eq("is_active", true) : { data: [] },
     can("expenses.leave", "view") ? supabase.from("leave_requests").select("date_from, total_days, status").is("deleted_at", null).in("status", ["approved", "completed"]).gte("date_from", mk[0] + "-01").lte("date_from", to) : { data: [] },
     can("expenses.timesheet", "view") ? supabase.from("timesheets").select("period_month, total_normal_hours, total_overtime_hours").is("deleted_at", null).gte("period_month", mk[0] + "-01").lte("period_month", to) : { data: [] },
@@ -190,8 +192,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
   // Training completion
   const tr = (trainings ?? []) as { driver_id: string; courses: string[] }[];
-  const courseKeys = ["hse_induction", "defensive_driving", "journey_fatigue", "pretrip_ivms"];
-  const training = courseKeys.map((c) => ({ label: t(`expenses.trainings.course.${c}`), count: new Set(tr.filter((r) => (r.courses ?? []).includes(c)).map((r) => r.driver_id)).size }));
+  // The trainings every driver must have (mandatory for each driver category).
+  const everyone = ((courseTypes ?? []) as { code: string; name: string; need_light_vehicle: string; need_bus: string; need_hgv: string; need_tanker: string }[]).filter((c) => [c.need_light_vehicle, c.need_bus, c.need_hgv, c.need_tanker].every((n) => n === "M"));
+  const training = everyone.map((c) => ({ label: c.name, count: new Set(tr.filter((r) => (r.courses ?? []).includes(c.code)).map((r) => r.driver_id)).size }));
   const driverCount = (drivers ?? []).length;
 
   // Leave and timesheets

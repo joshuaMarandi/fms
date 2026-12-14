@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { Option, OptionSource } from "@/lib/forms/schema";
+import { TRAINING_COURSE_SELECT } from "@/lib/training-matrix";
 import { sendMessagesSoon, WORKFLOW_RPCS, WORKFLOW_TABLES } from "@/lib/messaging/soon";
 
 export type ActionResult<T = unknown> = { ok: true; data: T } | { ok: false; error: string; hint?: string };
@@ -183,7 +184,13 @@ export async function loadOptions(sources: OptionSource[]): Promise<LoadedOption
         case "wash_categories": {
           // The company's wash categories and prices (kept in Company settings).
           const { data } = await supabase.from("wash_prices").select("id, category, name, price_tzs, sort_order").is("deleted_at", null).order("sort_order").order("name");
-          out.wash_categories = (data ?? []).map((x: Record<string, unknown>) => ({ ...x, value: x.category as string, label: `${(x.name as string) ?? x.category} (${Number(x.price_tzs ?? 0).toLocaleString("en-US")} TZS)` }));
+          out.wash_categories = (data ?? []).map((x: Record<string, unknown>) => ({ ...x, value: x.category as string, label: (x.name as string) ?? (x.category as string) }));
+          break;
+        }
+        case "training_courses": {
+          // The company's trainings (Company settings > Training matrix).
+          const { data } = await supabase.from("training_course_types").select(TRAINING_COURSE_SELECT).is("deleted_at", null).order("sort_order").order("name");
+          out.training_courses = (data ?? []).map((x: Record<string, unknown>) => ({ ...x, value: x.code as string, label: x.name as string }));
           break;
         }
         case "wash_providers": {

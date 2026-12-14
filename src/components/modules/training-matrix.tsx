@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { ExportMenu } from "@/components/patterns/export-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { TRAINING_COURSES, frequencyKey, isRequired, type Need, type TrainingCourse } from "@/lib/training-matrix";
+import { isRequired, type CourseType, type Need } from "@/lib/training-matrix";
 import { deleteRecord, saveRecord } from "@/lib/data/records";
 import { cn, formatDate, todayISO } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -20,7 +20,10 @@ import { t } from "@/i18n";
 /** A training planned for a driver (no document); open until the training is recorded. */
 export type MatrixPlan = { id: string; date: string; notes: string | null };
 export type MatrixCell = {
-  course: TrainingCourse;
+  /** The training's code, name and how often it is done (from the company's list). */
+  course: string;
+  name: string;
+  frequency: string;
   need: Need | null;
   done: string | null;
   until: string | null;
@@ -32,25 +35,11 @@ export type MatrixCell = {
 };
 export type MatrixDriver = { id: string; name: string; categories: string[]; cells: MatrixCell[]; missing: number };
 
-/** Short column headings (the full name is the tooltip). */
-const SHORT: Record<TrainingCourse, string> = {
-  hse_induction: "HSE induction",
-  defensive_driving: "Defensive driving",
-  journey_fatigue: "Journey & fatigue",
-  pretrip_ivms: "Pre-trip & IVMS",
-  off_road: "Off-road",
-  passenger_rollover: "Passenger & rollover",
-  load_securement: "Load securement",
-  dangerous_goods: "Dangerous goods",
-  loading_fire: "Loading & fire",
-  first_aid: "First aid",
-};
-
 /**
  * The training matrix: each active driver against the trainings their categories need, with the state
  * of each (valid, due soon, expired or missing). Required gaps are red; optional ones are grey.
  */
-export function TrainingMatrix({ drivers, canAdd, canPlan = false, canExport = false }: { drivers: MatrixDriver[]; canAdd: boolean; canPlan?: boolean; canExport?: boolean }) {
+export function TrainingMatrix({ courses, drivers, canAdd, canPlan = false, canExport = false }: { courses: CourseType[]; drivers: MatrixDriver[]; canAdd: boolean; canPlan?: boolean; canExport?: boolean }) {
   const [query, setQuery] = React.useState("");
   const [planning, setPlanning] = React.useState<{ driver: MatrixDriver; cell: MatrixCell } | null>(null);
   const q = query.trim().toLowerCase();
@@ -58,7 +47,7 @@ export function TrainingMatrix({ drivers, canAdd, canPlan = false, canExport = f
   const exportColumns = [
     { key: "driver", header: t("inspections.driver_name") },
     { key: "categories", header: t("drivers.categories") },
-    ...TRAINING_COURSES.map((c) => ({ key: c, header: `${SHORT[c]} (${t(frequencyKey(c))})` })),
+    ...courses.map((c) => ({ key: c.code, header: c.frequency ? `${c.short} (${c.frequency})` : c.short })),
     { key: "missing", header: t("training.state.missing") },
   ];
   const exportRows = shown.map((d) => ({
@@ -90,11 +79,11 @@ export function TrainingMatrix({ drivers, canAdd, canPlan = false, canExport = f
               <th scope="col" className="sticky left-0 z-10 border-b bg-card py-2 pr-3 text-sm font-medium">
                 {t("inspections.driver_name")}
               </th>
-              {TRAINING_COURSES.map((c) => (
-                <th key={c} scope="col" className="border-b px-1.5 py-2 text-center font-medium" title={t(`expenses.trainings.course.${c}`)}>
-                  {SHORT[c]}
+              {courses.map((c) => (
+                <th key={c.code} scope="col" className="border-b px-1.5 py-2 text-center font-medium" title={c.name}>
+                  {c.short}
                   {/* How often it is done (Frequency/Validity of the document). */}
-                  <span className="block text-[10px] font-normal text-muted-foreground/80">{t(frequencyKey(c))}</span>
+                  <span className="block text-[10px] font-normal text-muted-foreground/80">{c.frequency}</span>
                 </th>
               ))}
               <th scope="col" className="border-b px-2 py-2 font-medium">
@@ -117,7 +106,7 @@ export function TrainingMatrix({ drivers, canAdd, canPlan = false, canExport = f
                   <td key={cell.course} className="border-b px-1 py-1.5">
                     {/* A course done opens its details; a gap opens the plan (for those who plan). */}
                     {cell.done || cell.plan || (canPlan && cell.need !== "N") ? (
-                      <button type="button" className="block w-full rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => setPlanning({ driver: d, cell })} aria-label={`${cell.done ? t("training.view_course") : t("training.plan.add")}: ${d.name}, ${t(`expenses.trainings.course.${cell.course}`)}`}>
+                      <button type="button" className="block w-full rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => setPlanning({ driver: d, cell })} aria-label={`${cell.done ? t("training.view_course") : t("training.plan.add")}: ${d.name}, ${cell.name}`}>
                         <Cell cell={cell} />
                       </button>
                     ) : (
@@ -166,9 +155,9 @@ function PlanDialog({ driver, cell, canPlan, onClose }: { driver: MatrixDriver; 
     <Dialog open onOpenChange={(o) => (o ? null : onClose())}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{cell.done ? t(`expenses.trainings.course.${cell.course}`) : cell.plan ? t("training.plan.edit") : t("training.plan.add")}</DialogTitle>
+          <DialogTitle>{cell.done ? cell.name : cell.plan ? t("training.plan.edit") : t("training.plan.add")}</DialogTitle>
           <DialogDescription>
-            {driver.name} · {cell.done ? "" : `${t(`expenses.trainings.course.${cell.course}`)} `}({t(frequencyKey(cell.course))})
+            {driver.name} · {cell.done ? "" : `${cell.name} `}{cell.frequency ? `(${cell.frequency})` : ""}
           </DialogDescription>
         </DialogHeader>
         {cell.done ? (
@@ -286,7 +275,7 @@ function Cell({ cell }: { cell: MatrixCell }) {
   const planLine = cell.plan ? <span className="block text-[10px] font-medium text-info">{t("training.plan.on", { date: formatDate(cell.plan.date) })}</span> : null;
   if (cell.state === "missing" && cell.plan) {
     return (
-      <span className="block rounded-md bg-info-bg px-1.5 py-1 text-center leading-tight text-info" title={`${t(`expenses.trainings.course.${cell.course}`)} · ${needText}`}>
+      <span className="block rounded-md bg-info-bg px-1.5 py-1 text-center leading-tight text-info" title={`${cell.name} · ${needText}`}>
         {t("training.plan.on", { date: formatDate(cell.plan.date) })}
         {cell.need ? <span className="block text-[10px] opacity-75">{needText}</span> : null}
       </span>
@@ -313,7 +302,7 @@ function Cell({ cell }: { cell: MatrixCell }) {
           ? t("training.state.due", { date: formatDate(cell.until) })
           : t("training.state.expired", { date: formatDate(cell.until) });
   return (
-    <span className={cn("block rounded-md px-1.5 py-1 text-center leading-tight", tone)} title={`${t(`expenses.trainings.course.${cell.course}`)} · ${needText}`}>
+    <span className={cn("block rounded-md px-1.5 py-1 text-center leading-tight", tone)} title={`${cell.name} · ${needText}`}>
       {cell.state !== "missing" ? <Check className="mx-auto mb-0.5 size-3.5" aria-label={t("training.done")} /> : null}
       {text}
       {cell.need && cell.state !== "missing" ? <span className="block text-[10px] opacity-75">{needText}</span> : null}

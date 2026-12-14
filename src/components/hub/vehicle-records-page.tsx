@@ -29,6 +29,13 @@ const MAINT_TABS = [
   { tab: "job_cards", module: "expenses.maintenance.costs", date: "cost_date", label: "maint.tab.job_cards" },
 ] as const;
 
+/** Columns hidden in a tab: those left out of the list's compact columns, and the vehicle when one is chosen. */
+function compactHidden(list: ReturnType<typeof getModule>["list"], vehicle: string | null) {
+  const hidden = vehicle ? ["vehicle.registration"] : [];
+  if (!list.compactColumns) return hidden;
+  return [...hidden, ...list.columns.map((c) => c.id ?? c.key).filter((id) => !list.compactColumns!.includes(id))];
+}
+
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
 /** Rows of another module for the same vehicle and dates (with their attached documents). */
@@ -321,7 +328,7 @@ export async function VehicleRecordsPage({
                     </Button>
                   </div>
                 ) : null}
-                <ModuleTable moduleKey={m.key} rows={tabRows} variant="list" hiddenColumns={vehicle ? ["vehicle.registration"] : []} dateFilter={false} />
+                <ModuleTable moduleKey={m.key} rows={tabRows} variant="list" hiddenColumns={compactHidden(m.list, vehicle)} dateFilter={false} />
               </TabsContent>
             );
           })}

@@ -9,22 +9,24 @@ import { CoursesEditor } from "./courses-editor";
 import { MandatoryTrainings, type MandatoryRow } from "./mandatory-trainings";
 import { DriverHistory, EarlierDocs } from "./driver-history";
 import { Reveal } from "@/components/patterns/reveal";
+import { OwnerDocuments, type OwnerDocument } from "@/components/patterns/owner-documents";
 import { loadDocsByLabel } from "@/lib/data/docs";
 import { formatDate } from "@/lib/utils";
 import { loadDocs } from "@/lib/data/docs";
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { loadOptions } from "@/lib/data/records";
+import { loadTrainingCourses } from "@/lib/data/training-courses";
 import { t } from "@/i18n";
 
 export default async function DriverPage({ params, searchParams }: PageProps<"/drivers/[id]">) {
   const { id } = await params;
   const sp = await searchParams;
-  const tab = typeof sp.tab === "string" && sp.tab !== "documents" ? sp.tab : "personal";
+  const tab = typeof sp.tab === "string" ? sp.tab : "personal";
   const session = await requirePermission("drivers.personal", "view");
   const supabase = await createClient();
 
-  const [{ data: driver }, { data: courses }, { data: licence }, { data: osha }, { data: trainings }, options] = await Promise.all([
+  const [{ data: driver }, { data: courses }, { data: licence }, { data: osha }, { data: trainings }, options, trainingCourses, { data: otherDocs }] = await Promise.all([
     supabase.from("drivers").select("*").eq("id", id).is("deleted_at", null).maybeSingle(),
     supabase.from("driver_courses").select("*").eq("driver_id", id).not("course", "is", null).is("deleted_at", null).order("date_completed", { ascending: false }),
     supabase.from("driver_licences").select("*").eq("driver_id", id).is("deleted_at", null).order("expiry_date", { ascending: false }),
@@ -37,8 +39,12 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
       .is("deleted_at", null)
       .order("date_completed", { ascending: false, nullsFirst: false }),
     loadOptions(["profiles"]),
+    loadTrainingCourses(),
+    supabase.from("driver_documents").select("id, name, document_number, issue_date, expiry_date, notes, renewed_at, created_at").eq("driver_id", id).is("deleted_at", null).order("name").order("issue_date", { ascending: false, nullsFirst: false }),
   ]);
   if (!driver) notFound();
+  const otherDocRows = (otherDocs ?? []) as OwnerDocument[];
+  const otherDocFiles = await loadDocs("driver_documents", otherDocRows.map((r) => r.id));
   const d = driver as Record<string, unknown>;
   const extra = { driver_id: id };
   const paths = [`/drivers/${id}`, "/drivers"];
@@ -86,10 +92,23 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
           {session.can("drivers.training", "view") ? <TabsTrigger value="training">{t("drivers.tab.training")}</TabsTrigger> : null}
           {session.can("drivers.licence", "view") ? <TabsTrigger value="licence">{t("drivers.tab.licence")}</TabsTrigger> : null}
           {session.can("drivers.osha", "view") ? <TabsTrigger value="osha">{t("drivers.tab.osha")}</TabsTrigger> : null}
+          <TabsTrigger value="documents">{t("owner_docs.title")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="personal">
           <SchemaForm schemaKey="drivers.personal" record={d} options={options} revalidate={paths} readOnly={!session.can("drivers.personal", "edit")} />
+        </TabsContent>
+
+        <TabsContent value="documents">
+          <OwnerDocuments
+            owner={{ table: "driver_documents", column: "driver_id", id, resource: "drivers.personal", bucket: "driver-docs", name: d.full_name as string }}
+            rows={otherDocRows}
+            docs={Object.fromEntries(otherDocFiles)}
+            canAdd={session.can("drivers.personal", "create") || session.can("drivers.personal", "edit")}
+            canEdit={session.can("drivers.personal", "edit")}
+            canDelete={session.can("drivers.personal", "delete")}
+            canExport={session.can("drivers.personal", "export")}
+          />
         </TabsContent>
 
         <TabsContent value="training" className="space-y-6">
@@ -106,6 +125,7 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
               driverId={id}
               rows={mandatoryRows}
               docs={mandatoryDocs}
+              courses={trainingCourses}
               canAdd={session.can("expenses.trainings.mandatory", "create")}
               exportAs={session.can("expenses.trainings.mandatory", "export") ? d.full_name as string : undefined}
               canAttach={session.can("expenses.trainings.mandatory", "edit") || session.can("expenses.trainings.mandatory", "create")}

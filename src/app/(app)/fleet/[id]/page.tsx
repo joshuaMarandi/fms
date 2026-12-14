@@ -13,6 +13,7 @@ import { ExportMenu } from "@/components/patterns/export-menu";
 import { InspectionHistory, type HistoryRow } from "./inspection-history";
 import { assignByDate, loadDocs, loadDocsByLabel } from "@/lib/data/docs";
 import { Reveal } from "@/components/patterns/reveal";
+import { OwnerDocuments, type OwnerDocument } from "@/components/patterns/owner-documents";
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { loadOptions } from "@/lib/data/records";
@@ -23,11 +24,11 @@ export default async function VehiclePage({ params, searchParams }: PageProps<"/
   const { id } = await params;
   const sp = await searchParams;
   // The Documents tab is gone: an old link to it opens Details (where those files now show).
-  const tab = typeof sp.tab === "string" && sp.tab !== "documents" ? sp.tab : "details";
+  const tab = typeof sp.tab === "string" ? sp.tab : "details";
   const session = await requirePermission("fleet.details", "view");
   const supabase = await createClient();
 
-  const [{ data: vehicle }, { data: safety }, { data: inspections }, { data: insurance }, { data: schedules }, { data: remarks }, options] = await Promise.all([
+  const [{ data: vehicle }, { data: safety }, { data: inspections }, { data: insurance }, { data: schedules }, { data: remarks }, options, { data: otherDocs }] = await Promise.all([
     supabase.from("vehicles").select("*").eq("id", id).is("deleted_at", null).maybeSingle(),
     supabase.from("v_vehicle_safety").select("*").eq("vehicle_id", id).maybeSingle(),
     supabase.from("vehicle_inspections").select("*").eq("vehicle_id", id).is("deleted_at", null).order("created_at", { ascending: false }),
@@ -35,8 +36,11 @@ export default async function VehiclePage({ params, searchParams }: PageProps<"/
     supabase.from("service_schedules").select("*").eq("vehicle_id", id).is("deleted_at", null).order("created_at", { ascending: false }).limit(50),
     supabase.from("vehicle_remarks").select("*, author:profiles!vehicle_remarks_created_by_fkey(full_name)").eq("vehicle_id", id).is("deleted_at", null).order("created_at", { ascending: false }),
     loadOptions(["sites"]),
+    supabase.from("vehicle_documents").select("id, name, document_number, issue_date, expiry_date, notes, renewed_at, created_at").eq("vehicle_id", id).is("deleted_at", null).order("name").order("issue_date", { ascending: false, nullsFirst: false }),
   ]);
   if (!vehicle) notFound();
+  const otherDocRows = (otherDocs ?? []) as OwnerDocument[];
+  const otherDocFiles = await loadDocs("vehicle_documents", otherDocRows.map((r) => r.id));
 
   const v = vehicle as Record<string, unknown>;
   const safe = safety as { not_safe_for_use: boolean; open_anomalies: number } | null;
@@ -134,12 +138,25 @@ export default async function VehiclePage({ params, searchParams }: PageProps<"/
           {session.can("fleet.inspection_status", "view") ? <TabsTrigger value="inspection">{t("fleet.tab.inspection")}</TabsTrigger> : null}
           {session.can("fleet.insurance", "view") ? <TabsTrigger value="insurance">{t("fleet.tab.insurance")}</TabsTrigger> : null}
           {session.can("fleet.maintenance_schedule", "view") ? <TabsTrigger value="maintenance">{t("fleet.tab.maintenance")}</TabsTrigger> : null}
+          <TabsTrigger value="documents">{t("owner_docs.title")}</TabsTrigger>
           {session.can("fleet.remarks", "view") ? <TabsTrigger value="remarks">{t("fleet.tab.remarks")}</TabsTrigger> : null}
           <TabsTrigger value="history">{t("fleet.tab.history")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="details">
           <SchemaForm schemaKey="fleet.details" record={v} options={options} revalidate={paths} readOnly={!session.can("fleet.details", "edit")} />
+        </TabsContent>
+
+        <TabsContent value="documents">
+          <OwnerDocuments
+            owner={{ table: "vehicle_documents", column: "vehicle_id", id, resource: "fleet.details", bucket: "vehicle-docs", name: title }}
+            rows={otherDocRows}
+            docs={Object.fromEntries(otherDocFiles)}
+            canAdd={session.can("fleet.details", "create") || session.can("fleet.details", "edit")}
+            canEdit={session.can("fleet.details", "edit")}
+            canDelete={session.can("fleet.details", "delete")}
+            canExport={session.can("fleet.details", "export")}
+          />
         </TabsContent>
 
         <TabsContent value="inspection" className="space-y-6">

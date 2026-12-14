@@ -1,21 +1,22 @@
 "use client";
 
 import type { CellHookData, RowInput, UserOptions } from "jspdf-autotable";
-import { BRAND, openPdf, PDF_CONT_TOP, PDF_M, pdfFooters, pdfLetterhead, pdfPageHeader, safeName, stamp, tableStyles, type Pdf } from "@/lib/export";
+import { BRAND, openPdf, pdfCards, PDF_CONT_TOP, PDF_M, pdfFooters, pdfLetterhead, pdfPageHeader, pdfSection, safeName, stamp, tableStyles, type Pdf } from "@/lib/export";
 import { buildFleetCostSheets, monthsBetween, type MonthSheet, type SheetLine } from "@/lib/fleet-cost-sheet";
-import { annuals, fleetCostCharts, midYears, periodOf, type AnnualRow, type VehicleSum } from "@/lib/fleet-cost-summary";
-import { ANNUAL_COLS, ANNUAL_GROUPS, annualNote, MID_GROUPS, midCols, MONTH_COLS, MONTH_GROUPS, type FleetCostInput } from "@/lib/fleet-cost-workbook";
+import { annuals, availability, div, fleetCostCharts, midYears, periodOf, sumAll, sumByVehicle, utilization, type AnnualRow, type VehicleSum } from "@/lib/fleet-cost-summary";
+import { ANNUAL_COLS, ANNUAL_GROUPS, annualNote, MID_GROUPS, midCols, MONTH_COLS, MONTH_GROUPS, periodValues, type FleetCostInput } from "@/lib/fleet-cost-workbook";
 import { renderChart } from "@/lib/xlsx-charts";
 import { NF, type XCol, type XGroup } from "@/lib/xlsx-design";
 
 /**
- * The fleet cost report as a PDF with the same look and content as the Excel workbook: the
- * letterhead, one page per month (with crashes per 100,000 km), Mid year Jan-Jun and Jul-Dec,
- * Annual overview and the graphs. Landscape A4, costs in TZS.
+ * The fleet cost report as a PDF with the same columns as the Excel workbook, in this order: the
+ * summary (key figures, then every vehicle once with its months added up), then every record: one
+ * page per month (with crashes per 100,000 km), Mid year Jan-Jun and Jul-Dec, Annual overview and
+ * the graphs. Landscape A4, costs in TZS.
  */
 
-type Kind = "text" | "int" | "one" | "rate";
-const kindOf = (c: XCol): Kind => (c.fmt === NF.rate ? "rate" : c.fmt === NF.one ? "one" : c.fmt ? "int" : "text");
+type Kind = "text" | "int" | "one" | "rate" | "pct";
+const kindOf = (c: XCol): Kind => (c.fmt === NF.pct ? "pct" : c.fmt === NF.rate ? "rate" : c.fmt === NF.one ? "one" : c.fmt ? "int" : "text");
 
 /** A figure as the Excel sheet shows it; in body rows zero is left empty. */
 function cell(kind: Kind, v: unknown, hideZero: boolean): string {
@@ -23,6 +24,7 @@ function cell(kind: Kind, v: unknown, hideZero: boolean): string {
   if (typeof v !== "number") return String(v);
   if (kind === "text") return String(v);
   if (hideZero && v === 0) return "";
+  if (kind === "pct") return `${(v * 100).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
   const d = kind === "rate" ? 2 : kind === "one" ? 1 : 0;
   return v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 }
@@ -35,34 +37,18 @@ const contHeader = (doc: Pdf, title: string, ctx: FleetCostInput["ctx"]) => {
 const W = (doc: Pdf) => doc.internal.pageSize.getWidth();
 const H = (doc: Pdf) => doc.internal.pageSize.getHeight();
 
-/** A section heading: a green marker, the title and a muted line under it. Returns where the table starts. */
-function section(doc: Pdf, y: number, title: string, sub: string) {
-  doc.setFillColor(...BRAND.primary);
-  doc.rect(PDF_M, y, 4, 22, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.setTextColor(...BRAND.dark);
-  doc.text(title, PDF_M + 11, y + 9);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(...BRAND.muted);
-  doc.text(sub, PDF_M + 11, y + 20);
-  return y + 30;
+const section = pdfSection;
+
+/** Head rows: group band (dark) and the headings (green). */
+function head(cols: XCol[], groups: XGroup[]): RowInput[] {
+  return [groups.map((g) => ({ content: g.label, colSpan: g.to - g.from + 1 })), cols.map((c) => c.header)];
 }
 
-/** Head rows: group band (dark), optional code row (tint) and the headings (green). */
-function head(cols: XCol[], groups: XGroup[], withCodes: boolean): RowInput[] {
-  const rows: RowInput[] = [groups.map((g) => ({ content: g.label, colSpan: g.to - g.from + 1 }))];
-  if (withCodes) rows.push(cols.map((c) => c.code ?? ""));
-  rows.push(cols.map((c) => c.header));
-  return rows;
-}
-
-function table(doc: Pdf, autoTable: (d: Pdf, o: UserOptions) => void, startY: number, title: string, cols: XCol[], groups: XGroup[], withCodes: boolean, body: string[][], foot: string[] | null, ctx: FleetCostInput["ctx"], fontSize = 6.6) {
+function table(doc: Pdf, autoTable: (d: Pdf, o: UserOptions) => void, startY: number, title: string, cols: XCol[], groups: XGroup[], body: string[][], foot: string[] | null, ctx: FleetCostInput["ctx"], fontSize = 6.6) {
   const kinds = cols.map(kindOf);
   autoTable(doc, {
     startY,
-    head: head(cols, groups, withCodes),
+    head: head(cols, groups),
     body,
     foot: foot ? [foot] : undefined,
     showFoot: "lastPage",
@@ -75,12 +61,6 @@ function table(doc: Pdf, autoTable: (d: Pdf, o: UserOptions) => void, startY: nu
       if (d.section === "head" && d.row.index === 0) {
         d.cell.styles.fillColor = BRAND.dark;
         d.cell.styles.fontSize = fontSize;
-      } else if (d.section === "head" && withCodes && d.row.index === 1) {
-        d.cell.styles.fillColor = BRAND.tint;
-        d.cell.styles.textColor = BRAND.muted;
-        d.cell.styles.fontStyle = "italic";
-        d.cell.styles.fontSize = fontSize - 1;
-        d.cell.styles.cellPadding = 1.6;
       } else if (d.section === "foot") {
         d.cell.styles.halign = kinds[d.column.index] === "text" ? "left" : "right";
       }
@@ -100,11 +80,15 @@ function table(doc: Pdf, autoTable: (d: Pdf, o: UserOptions) => void, startY: nu
   return (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
 }
 
-const monthKeys: (keyof SheetLine)[] = ["no", "makeModel", "plate", "kmStart", "kmEnd", "kmRun", "odometer", "fuelL", "fuel", "maint", "repair", "misc", "tyre", "carWash", "total", "fuelPerKm", "lPer100", "costPerKm"];
+const monthKeys: (keyof SheetLine)[] = ["no", "makeModel", "plate", "workDays", "daysUsed", "daysWorkshop", "kmStart", "kmEnd", "kmRun", "odometer", "fuelL", "fuel", "maint", "repair", "misc", "tyre", "carWash", "total", "fuelPerKm", "lPer100", "costPerKm", "availability", "utilization"];
+
+const fmtInt = (v: number) => Math.round(v).toLocaleString("en-US");
+const fmtRate = (v: number | null) => (v === null ? "—" : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const fmtPct = (v: number | null) => (v === null ? "—" : `${(v * 100).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 
 export async function exportFleetCostPdf(o: FleetCostInput) {
   const { doc, autoTable, logo } = await openPdf(true, o.ctx);
-  const sheets = buildFleetCostSheets(o.rows, o.vehicles, monthsBetween(o.from, o.to), o.incidents);
+  const sheets = buildFleetCostSheets(o.rows, o.vehicles, monthsBetween(o.from, o.to), o.incidents, { from: o.from, to: o.to });
   const withCrashes = !!o.incidents;
   const printedAt = stamp();
   const title = "Fleet cost";
@@ -121,13 +105,38 @@ export async function exportFleetCostPdf(o: FleetCostInput) {
     return PDF_CONT_TOP;
   };
 
+  // Summary: the key figures, then every vehicle once with all its months added up.
+  if (sheets.length) {
+    const rows = sumByVehicle(sheets);
+    const t = sumAll(rows);
+    const incidents = sheets.reduce((s, m) => s + (m.crashes?.[0]?.actual ?? 0), 0);
+    y = section(doc, newPage(), "Summary", `Period: ${periodOf(sheets)} (${sheets.length} month${sheets.length === 1 ? "" : "s"})   ·   Vehicles: ${o.vehiclesLabel}   ·   Costs in TZS`);
+    y = pdfCards(doc, y, [
+      { label: "Km covered", value: fmtInt(t.km) },
+      { label: "Running costs (TZS)", value: fmtInt(t.total) },
+      { label: "Cost per km (TZS)", value: fmtRate(div(t.total, t.km)) },
+      { label: "Fuel L / 100 km", value: fmtRate(div(t.fuelL, t.km, 100)) },
+      { label: "Fuel (TZS)", value: fmtInt(t.fuel), sub: `${fmtInt(t.fuelL)} L` },
+      { label: "Maint. + repair (TZS)", value: fmtInt(t.maint + t.repair), sub: `Maint. ${fmtInt(t.maint)} · Repair ${fmtInt(t.repair)}` },
+      { label: "Availability", value: fmtPct(availability(t)), sub: `${fmtInt(t.daysWorkshop)} days in workshop` },
+      { label: "Utilization", value: fmtPct(utilization(t)), sub: `${fmtInt(t.daysUsed)} of ${fmtInt(t.workDays)} work days` },
+      ...(withCrashes ? [{ label: "Incidents per 100,000 km", value: fmtRate(div(incidents * 100000, t.km)), sub: `${incidents} incident${incidents === 1 ? "" : "s"}` }] : []),
+      { label: "Vehicles", value: fmtInt(rows.length) },
+    ]);
+    const cols = midCols(sheets[sheets.length - 1]!.label.split(" ")[0]!);
+    const kinds = cols.map(kindOf);
+    const body = rows.map((a, i) => periodValues(a, i + 1, sheets.length).map((v, j) => cell(kinds[j]!, v, true)));
+    const foot = periodValues(t, "", sheets.length).map((v, j) => cell(kinds[j]!, j === 8 ? null : v, false));
+    table(doc, autoTable, y + 2, title, cols, MID_GROUPS, body, foot, o.ctx, 6.2);
+  }
+
   // Monthly reports.
   const mk = MONTH_COLS.map(kindOf);
   for (const s of sheets) {
     y = section(doc, newPage(), `Monthly report · ${s.label}`, `${s.lines.length} vehicle${s.lines.length === 1 ? "" : "s"}   ·   Vehicles: ${o.vehiclesLabel}`);
     const body = s.lines.map((l) => monthKeys.map((k, i) => cell(mk[i]!, l[k], true)));
     const foot = monthKeys.map((k, i) => cell(mk[i]!, s.total[k], false));
-    y = table(doc, autoTable, y, title, MONTH_COLS, MONTH_GROUPS, true, body, foot, o.ctx);
+    y = table(doc, autoTable, y, title, MONTH_COLS, MONTH_GROUPS, body, foot, o.ctx, 6.2);
     if (s.crashes) y = crashTable(doc, autoTable, y + 12, title, s, o.ctx);
   }
 
@@ -136,14 +145,11 @@ export async function exportFleetCostPdf(o: FleetCostInput) {
     const cols = midCols(m.endMonth);
     const kinds = cols.map(kindOf);
     const months = m.sheets.length;
-    const vals = (a: VehicleSum, no: number | string): unknown[] => {
-      const r = (x: number, t = 1) => (a.km > 0 ? (x / a.km) * t : null);
-      return [no, a.makeModel, a.plate, a.km, a.km / months, a.odo, a.fuelL, a.fuel, a.maint, a.repair, a.misc, a.tyre, a.carWash, a.total, r(a.fuel), r(a.fuelL, 100), r(a.maint), r(a.repair), r(a.total)];
-    };
+    const vals = (a: VehicleSum, no: number | string): unknown[] => periodValues(a, no, months);
     y = section(doc, newPage(), `Mid year report · ${m.label} ${m.year}`, `${m.long} ${m.year}, ${months} month${months === 1 ? "" : "s"} in the dates chosen   ·   Vehicles: ${o.vehiclesLabel}`);
     const body = m.rows.map((a, i) => vals(a, i + 1).map((v, j) => cell(kinds[j]!, v, true)));
-    const foot = vals(m.total, "").map((v, j) => cell(kinds[j]!, j === 5 ? null : v, false));
-    table(doc, autoTable, y, title, cols, MID_GROUPS, false, body, foot, o.ctx, 6.4);
+    const foot = vals(m.total, "").map((v, j) => cell(kinds[j]!, j === 8 ? null : v, false));
+    table(doc, autoTable, y, title, cols, MID_GROUPS, body, foot, o.ctx, 6.2);
   }
 
   // Annual overview.
@@ -151,7 +157,7 @@ export async function exportFleetCostPdf(o: FleetCostInput) {
   const av = (r: AnnualRow) => [r.label, r.km, r.fuelPerKm, r.lPer100, r.costPerKm, r.incidents, r.injuries, r.fatalities];
   for (const a of annuals(sheets, withCrashes)) {
     y = section(doc, newPage(), `Annual overview · ${a.year}`, `Year ${a.year}   ·   Vehicles: ${o.vehiclesLabel}`);
-    const end = table(doc, autoTable, y, title, ANNUAL_COLS, ANNUAL_GROUPS, false, a.months.map((r) => av(r).map((v, j) => cell(ak[j]!, v, false))), av(a.total).map((v, j) => cell(ak[j]!, v, false)), o.ctx, 8);
+    const end = table(doc, autoTable, y, title, ANNUAL_COLS, ANNUAL_GROUPS, a.months.map((r) => av(r).map((v, j) => cell(ak[j]!, v, false))), av(a.total).map((v, j) => cell(ak[j]!, v, false)), o.ctx, 8);
     doc.setFont("helvetica", "italic");
     doc.setFontSize(7.5);
     doc.setTextColor(...BRAND.muted);

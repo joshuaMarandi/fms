@@ -32,16 +32,9 @@ export function FleetCostMonth({ sheet }: { sheet: MonthSheet }) {
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full min-w-300 text-xs">
           <thead className="bg-muted/60 text-muted-foreground">
-            <tr>
-              {SHEET_COLUMNS.map((c) => (
-                <th key={c.key} className="px-2 pt-1.5 text-center text-[10px] font-normal">
-                  {c.code}
-                </th>
-              ))}
-            </tr>
             <tr className="text-foreground">
               {SHEET_COLUMNS.map((c) => (
-                <th key={c.key} className={cn("px-2 pb-1.5 align-bottom font-semibold", num(c.kind) ? "text-right" : "text-left")}>
+                <th key={c.key} className={cn("px-2 py-1.5 align-bottom font-semibold", num(c.kind) ? "text-right" : "text-left")}>
                   <span className="block whitespace-nowrap">{c.head[0]}</span>
                   {c.head[1] ? <span className="block font-normal whitespace-nowrap text-muted-foreground">{c.head[1]}</span> : null}
                 </th>

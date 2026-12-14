@@ -3,15 +3,17 @@
 import type { Worksheet } from "exceljs";
 import type { DocContext } from "@/lib/export";
 import { buildFleetCostSheets, monthsBetween, type FleetCostRow, type MonthSheet, type SheetIncident, type SheetLine, type SheetVehicle } from "@/lib/fleet-cost-sheet";
-import { annuals, div, fleetCostCharts, midYears, num, periodOf, type Annual, type MidYear, type VehicleSum } from "@/lib/fleet-cost-summary";
+import { annuals, availability, div, fleetCostCharts, midYears, num, periodOf, sumAll, sumByVehicle, utilization, type Annual, type VehicleSum } from "@/lib/fleet-cost-summary";
 import { renderChart, CHART_COLORS } from "@/lib/xlsx-charts";
 import { argb, box, fill, font, fx, NF, note, put, XBook, XC, type XCol, type XGroup, type XValue } from "@/lib/xlsx-design";
 
 /**
  * The fleet cost report as a decorated Excel workbook, laid out like the fleet management data
- * workbook: one sheet per month, Mid year Jan-Jun and Jul-Dec, Annual overview and Graphs. Figures
- * worked out in the sheet are live formulas. Work days, days used, days in workshop, availability
- * and use rate are left out. Costs in TZS.
+ * workbook: Summary (key figures and every vehicle over the dates chosen), one sheet per month,
+ * Annual per vehicle (when the dates run over more than one year), Mid year Jan-Jun and Jul-Dec,
+ * Annual overview and Graphs. Every figure worked out is a live formula: a summary cell adds up the
+ * month sheets (Km covered = January + February + ...), so clicking it shows how it was reached.
+ * Costs in TZS.
  */
 
 export type FleetCostInput = {
@@ -25,39 +27,54 @@ export type FleetCostInput = {
   ctx?: DocContext;
 };
 
+const ref = (sheet: string) => `'${sheet.replace(/'/g, "''")}'`;
+
 // ---- Monthly sheet -------------------------------------------------------------------------
+// Columns: A No, B Make / Model, C Plate, D Work days, E Days used, F Days in workshop, G Km begin,
+// H Km end, I Km done, J Odometer, K Fuel (L), L Fuel, M Maint., N Repair, O Miscel., P Tyre,
+// Q Car wash, R Total, S Fuel cost / km, T L / 100 km, U Cost / km, V Availability, W Utilization.
 export const MONTH_COLS: XCol[] = [
   { header: "No", width: 5, align: "center" },
   { header: "Make / Model", width: 24 },
   { header: "Plate #", width: 12 },
-  { header: "Km\nbegin", code: "E1", width: 11, fmt: NF.int, totalFmt: NF.intTotal },
-  { header: "Km\nend", code: "E2", width: 11, fmt: NF.int, totalFmt: NF.intTotal },
-  { header: "Km done\nthis month", code: "E", width: 12, fmt: NF.int, totalFmt: NF.intTotal },
-  { header: "Km reading\nodometer", code: "F", width: 12, fmt: NF.int, totalFmt: NF.intTotal },
-  { header: "Qty fuel\nused (L)", code: "G", width: 11, fmt: NF.one, totalFmt: NF.oneTotal },
-  { header: "Fuel", code: "H", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
-  { header: "Maint.", code: "I", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
-  { header: "Repair", code: "J", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
-  { header: "Miscel.", code: "K", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
-  { header: "Tyre", code: "U", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
-  { header: "Car wash", code: "L", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
-  { header: "Total", code: "H+I+J+K+U+L", width: 14, fmt: NF.int, totalFmt: NF.intTotal },
-  { header: "Fuel cost\nper km", code: "H/E", width: 11, fmt: NF.rate, totalFmt: NF.rate },
-  { header: "Fuel cons.\nL / 100 km", code: "G/E*100", width: 11, fmt: NF.rate, totalFmt: NF.rate },
-  { header: "Cost per km\n(all costs)", code: "Total/E", width: 12, fmt: NF.rate, totalFmt: NF.rate },
+  { header: "Work\ndays", width: 8, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Days\nused", width: 8, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Days in\nworkshop", width: 9, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Km\nbegin", width: 11, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Km\nend", width: 11, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Km done\nthis month", width: 12, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Km reading\nodometer", width: 12, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Qty fuel\nused (L)", width: 11, fmt: NF.one, totalFmt: NF.oneTotal },
+  { header: "Fuel", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Maint.", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Repair", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Miscel.", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Tyre", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Car wash", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Total", width: 14, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Fuel cost\nper km", width: 11, fmt: NF.rate, totalFmt: NF.rate },
+  { header: "Fuel cons.\nL / 100 km", width: 11, fmt: NF.rate, totalFmt: NF.rate },
+  { header: "Cost per km\n(all costs)", width: 12, fmt: NF.rate, totalFmt: NF.rate },
+  { header: "Availability\n%", width: 11, fmt: NF.pct, totalFmt: NF.pctTotal },
+  { header: "Utilization\n%", width: 11, fmt: NF.pct, totalFmt: NF.pctTotal },
 ];
 export const MONTH_GROUPS: XGroup[] = [
   { label: "Vehicle", from: 1, to: 3 },
-  { label: "Kilometres", from: 4, to: 7 },
-  { label: "Fuel", from: 8, to: 8 },
-  { label: "Running costs (TZS)", from: 9, to: 15 },
-  { label: "Per km", from: 16, to: 18 },
+  { label: "Days", from: 4, to: 6 },
+  { label: "Kilometres", from: 7, to: 10 },
+  { label: "Fuel", from: 11, to: 11 },
+  { label: "Running costs (TZS)", from: 12, to: 18 },
+  { label: "Per km", from: 19, to: 21 },
+  { label: "Availability and use", from: 22, to: 23 },
 ];
 
-function monthSheet(x: XBook, s: MonthSheet, vehiclesLabel: string) {
+/** Where a month's figures are in the workbook: its sheet, first vehicle row, Total row and crash rows. */
+type MonthRef = { name: string; first: number; total: number; crashes: number | null };
+
+function monthSheet(x: XBook, s: MonthSheet, vehiclesLabel: string): MonthRef {
   const ws = x.sheet(s.label);
   const top = x.letterhead(ws, MONTH_COLS.length, "Fleet cost · Monthly report", `Month: ${s.label}   ·   Vehicles: ${vehiclesLabel}   ·   Costs in TZS`);
-  const first = x.tableHead(ws, top, MONTH_COLS, MONTH_GROUPS, true);
+  const first = x.tableHead(ws, top, MONTH_COLS, MONTH_GROUPS);
   s.lines.forEach((l, i) => x.bodyRow(ws, first + i, MONTH_COLS, monthValues(l, first + i), i % 2 === 1));
   const lastData = first + s.lines.length - 1;
   const rt = lastData + 1;
@@ -67,35 +84,49 @@ function monthSheet(x: XBook, s: MonthSheet, vehiclesLabel: string) {
     "",
     "",
     "Total",
+    sum("D", num(t.workDays)),
+    sum("E", num(t.daysUsed)),
+    sum("F", num(t.daysWorkshop)),
     null,
     null,
-    sum("F", num(t.kmRun)),
+    sum("I", num(t.kmRun)),
     null,
-    sum("H", num(t.fuelL)),
-    sum("I", num(t.fuel)),
-    sum("J", num(t.maint)),
-    sum("K", num(t.repair)),
-    sum("L", num(t.misc)),
-    sum("M", num(t.tyre)),
-    sum("N", num(t.carWash)),
-    sum("O", num(t.total)),
-    fx(`IFERROR(I${rt}/F${rt},"")`, t.fuelPerKm ?? ""),
-    fx(`IFERROR(H${rt}/F${rt}*100,"")`, t.lPer100 ?? ""),
-    fx(`IFERROR(O${rt}/F${rt},"")`, t.costPerKm ?? ""),
+    sum("K", num(t.fuelL)),
+    sum("L", num(t.fuel)),
+    sum("M", num(t.maint)),
+    sum("N", num(t.repair)),
+    sum("O", num(t.misc)),
+    sum("P", num(t.tyre)),
+    sum("Q", num(t.carWash)),
+    sum("R", num(t.total)),
+    ...perKm(rt, t),
   ]);
-  if (s.crashes) crashBlock(ws, rt + 2, `F${rt}`, s.crashes);
+  if (s.crashes) crashBlock(ws, rt + 2, `I${rt}`, s.crashes);
   x.finish(ws, top, first, 3);
+  return { name: ws.name, first, total: rt, crashes: s.crashes ? rt + 3 : null };
 }
+
+/** Per km, availability and utilization of a monthly row (S to W). */
+const perKm = (r: number, l: SheetLine): XValue[] => [
+  fx(`IFERROR(L${r}/I${r},"")`, l.fuelPerKm ?? ""),
+  fx(`IFERROR(K${r}/I${r}*100,"")`, l.lPer100 ?? ""),
+  fx(`IFERROR(R${r}/I${r},"")`, l.costPerKm ?? ""),
+  fx(`IFERROR(1-F${r}/D${r},"")`, l.availability ?? ""),
+  fx(`IFERROR(E${r}/D${r},"")`, l.utilization ?? ""),
+];
 
 function monthValues(l: SheetLine, r: number): XValue[] {
   return [
     l.no,
     l.makeModel,
     l.plate,
+    num(l.workDays),
+    num(l.daysUsed),
+    num(l.daysWorkshop),
     l.kmStart,
     l.kmEnd,
-    fx(`IF(AND(ISNUMBER(D${r}),ISNUMBER(E${r})),E${r}-D${r},0)`, num(l.kmRun)),
-    fx(`IF(ISNUMBER(E${r}),E${r},"")`, l.kmEnd ?? ""),
+    fx(`IF(AND(ISNUMBER(G${r}),ISNUMBER(H${r})),H${r}-G${r},0)`, num(l.kmRun)),
+    fx(`IF(ISNUMBER(H${r}),H${r},"")`, l.kmEnd ?? ""),
     num(l.fuelL),
     num(l.fuel),
     num(l.maint),
@@ -103,10 +134,8 @@ function monthValues(l: SheetLine, r: number): XValue[] {
     num(l.misc),
     num(l.tyre),
     num(l.carWash),
-    fx(`SUM(I${r}:N${r})`, num(l.total)),
-    fx(`IFERROR(I${r}/F${r},"")`, l.fuelPerKm ?? ""),
-    fx(`IFERROR(H${r}/F${r}*100,"")`, l.lPer100 ?? ""),
-    fx(`IFERROR(O${r}/F${r},"")`, l.costPerKm ?? ""),
+    fx(`SUM(L${r}:Q${r})`, num(l.total)),
+    ...perKm(r, l),
   ];
 }
 
@@ -141,11 +170,18 @@ function crashBlock(ws: Worksheet, row: number, kmRef: string, crashes: { label:
   });
 }
 
-// ---- Mid year ------------------------------------------------------------------------------
+// ---- Several months per vehicle: Summary, Annual, Mid year ---------------------------------
+// Columns: A No, B Make / Model, C Plate, D Work days, E Days used, F Days in workshop, G Km covered,
+// H Average km / month, I Km reading (end), J Fuel (L), K Fuel, L Maint., M Repair, N Miscel., O Tyre,
+// P Car wash, Q Total, R Fuel / km, S L / 100 km, T Maint. / km, U Repair / km, V Cost / km,
+// W Availability, X Utilization.
 export const midCols = (endMonth: string): XCol[] => [
   { header: "No", width: 5, align: "center" },
   { header: "Make / Model", width: 24 },
   { header: "Plate No", width: 12 },
+  { header: "Work\ndays", width: 8, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Days\nused", width: 8, fmt: NF.int, totalFmt: NF.intTotal },
+  { header: "Days in\nworkshop", width: 9, fmt: NF.int, totalFmt: NF.intTotal },
   { header: "Km\ncovered", width: 12, fmt: NF.int, totalFmt: NF.intTotal },
   { header: "Average\nkm / month", width: 12, fmt: NF.int, totalFmt: NF.intTotal },
   { header: `Km reading\n(end of ${endMonth})`, width: 13, fmt: NF.int, totalFmt: NF.intTotal },
@@ -157,44 +193,128 @@ export const midCols = (endMonth: string): XCol[] => [
   { header: "Tyre", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
   { header: "Car wash", width: 13, fmt: NF.int, totalFmt: NF.intTotal },
   { header: "Total", width: 14, fmt: NF.int, totalFmt: NF.intTotal },
-  { header: "Fuel cost\nper km", width: 11, fmt: NF.rate, totalFmt: NF.rate },
+  { header: "Fuel\nper km", width: 11, fmt: NF.rate, totalFmt: NF.rate },
   { header: "Fuel cons.\nL / 100 km", width: 11, fmt: NF.rate, totalFmt: NF.rate },
-  { header: "Maint.\ncost / km", width: 11, fmt: NF.rate, totalFmt: NF.rate },
-  { header: "Repair\ncost / km", width: 11, fmt: NF.rate, totalFmt: NF.rate },
-  { header: "CpK (all\nrunning costs)", width: 13, fmt: NF.rate, totalFmt: NF.rate },
+  { header: "Maint.\nper km", width: 11, fmt: NF.rate, totalFmt: NF.rate },
+  { header: "Repair\nper km", width: 11, fmt: NF.rate, totalFmt: NF.rate },
+  { header: "All costs\nper km", width: 12, fmt: NF.rate, totalFmt: NF.rate },
+  { header: "Availability\n%", width: 11, fmt: NF.pct, totalFmt: NF.pctTotal },
+  { header: "Utilization\n%", width: 11, fmt: NF.pct, totalFmt: NF.pctTotal },
 ];
 export const MID_GROUPS: XGroup[] = [
   { label: "Vehicle", from: 1, to: 3 },
-  { label: "Kilometres", from: 4, to: 6 },
-  { label: "Fuel", from: 7, to: 7 },
-  { label: "Running costs (TZS)", from: 8, to: 14 },
-  { label: "Cost per km (TZS)", from: 15, to: 19 },
+  { label: "Days", from: 4, to: 6 },
+  { label: "Kilometres", from: 7, to: 9 },
+  { label: "Fuel", from: 10, to: 10 },
+  { label: "Running costs (TZS)", from: 11, to: 17 },
+  { label: "Per km (TZS)", from: 18, to: 22 },
+  { label: "Availability and use", from: 23, to: 24 },
 ];
 
-function midYearSheet(x: XBook, m: MidYear, vehiclesLabel: string) {
-  const ws = x.sheet(`Mid Year ${m.label} ${m.year}`, argb(CHART_COLORS[1]!));
-  const cols = midCols(m.endMonth);
-  const months = m.sheets.length;
-  const top = x.letterhead(ws, cols.length, `Fleet cost · Mid year report ${m.label} ${m.year}`, `${m.long} ${m.year} (${months} month${months === 1 ? "" : "s"} in the dates chosen)   ·   Vehicles: ${vehiclesLabel}   ·   Costs in TZS`);
-  const first = x.tableHead(ws, top, cols, MID_GROUPS);
-  const q = (a: number, b: number, times = 1) => div(a, b, times) ?? "";
-  const ratios = (r: number, a: VehicleSum): XValue[] => [
-    fx(`IFERROR(H${r}/D${r},"")`, q(a.fuel, a.km)),
-    fx(`IFERROR(G${r}/D${r}*100,"")`, q(a.fuelL, a.km, 100)),
-    fx(`IFERROR(I${r}/D${r},"")`, q(a.maint, a.km)),
-    fx(`IFERROR(J${r}/D${r},"")`, q(a.repair, a.km)),
-    fx(`IFERROR(N${r}/D${r},"")`, q(a.total, a.km)),
-  ];
-  m.rows.forEach((a, i) => {
+/** The values of a several-month row in midCols order (for the PDF; the Excel sheet has formulas). */
+export function periodValues(a: VehicleSum, no: number | string, months: number): unknown[] {
+  const r = (x: number, t = 1) => (a.km > 0 ? (x / a.km) * t : null);
+  return [no, a.makeModel, a.plate, a.workDays, a.daysUsed, a.daysWorkshop, a.km, months ? a.km / months : null, a.odo, a.fuelL, a.fuel, a.maint, a.repair, a.misc, a.tyre, a.carWash, a.total, r(a.fuel), r(a.fuelL, 100), r(a.maint), r(a.repair), r(a.total), availability(a), utilization(a)];
+}
+
+/** The month sheet column added up into each period column; I is the latest odometer (MAX). */
+const FROM_MONTH: Record<string, string> = { D: "D", E: "E", F: "F", G: "I", I: "J", J: "K", K: "L", L: "M", M: "N", N: "O", O: "P", P: "Q" };
+
+type Period = { title: string; covers: string; endMonth: string; sheets: MonthSheet[]; refs: MonthRef[]; cards?: boolean; withCrashes?: boolean };
+
+/**
+ * Every vehicle over several months: each figure adds up the month sheets for that vehicle (the same
+ * row in every month sheet); the per-km figures and rates divide those sums.
+ */
+function periodSheet(x: XBook, ws: Worksheet, p: Period) {
+  const cols = midCols(p.endMonth);
+  const rows = sumByVehicle(p.sheets);
+  const total = sumAll(rows);
+  const months = p.sheets.length;
+  const top = x.letterhead(ws, cols.length, p.title, p.covers);
+  // Key figures (Summary only): two rows above the table, read from its Total row.
+  const tableTop = p.cards ? top + 3 : top;
+  const first = x.tableHead(ws, tableTop, cols, MID_GROUPS);
+  const rt = first + rows.length;
+  if (p.cards) cards(ws, top, rt, total, p);
+  const across = (letter: string, i: number, fn: string) => `${fn}(${p.refs.map((m) => `${ref(m.name)}!${letter}${m.first + i}`).join(",")})`;
+  const ratios = (r: number, a: VehicleSum): XValue[] => {
+    const q = (v: number, b: number, t = 1) => div(v, b, t) ?? "";
+    return [
+      fx(`IFERROR(K${r}/G${r},"")`, q(a.fuel, a.km)),
+      fx(`IFERROR(J${r}/G${r}*100,"")`, q(a.fuelL, a.km, 100)),
+      fx(`IFERROR(L${r}/G${r},"")`, q(a.maint, a.km)),
+      fx(`IFERROR(M${r}/G${r},"")`, q(a.repair, a.km)),
+      fx(`IFERROR(Q${r}/G${r},"")`, q(a.total, a.km)),
+      fx(`IFERROR(1-F${r}/D${r},"")`, availability(a) ?? ""),
+      fx(`IFERROR(E${r}/D${r},"")`, utilization(a) ?? ""),
+    ];
+  };
+  rows.forEach((a, i) => {
     const r = first + i;
-    x.bodyRow(ws, r, cols, [i + 1, a.makeModel, a.plate, a.km, fx(`IFERROR(D${r}/${months},"")`, a.km / months), a.odo, a.fuelL, a.fuel, a.maint, a.repair, a.misc, a.tyre, a.carWash, fx(`SUM(H${r}:M${r})`, a.total), ...ratios(r, a)], i % 2 === 1);
+    const m = (col: string, result: number | null, fn = "SUM") => fx(across(FROM_MONTH[col]!, i, fn), result ?? "");
+    x.bodyRow(
+      ws,
+      r,
+      cols,
+      [i + 1, a.makeModel, a.plate, m("D", a.workDays), m("E", a.daysUsed), m("F", a.daysWorkshop), m("G", a.km), fx(`IFERROR(G${r}/${months},"")`, a.km / months), m("I", a.odo, "MAX"), m("J", a.fuelL), m("K", a.fuel), m("L", a.maint), m("M", a.repair), m("N", a.misc), m("O", a.tyre), m("P", a.carWash), fx(`SUM(K${r}:P${r})`, a.total), ...ratios(r, a)],
+      i % 2 === 1,
+    );
   });
-  const lastData = first + m.rows.length - 1;
-  const rt = lastData + 1;
-  const sum = (col: string, result: number) => fx(`SUM(${col}${first}:${col}${lastData})`, result);
-  const t = m.total;
-  x.totalRow(ws, rt, cols, ["", "", "Total", sum("D", t.km), fx(`IFERROR(D${rt}/${months},"")`, t.km / months), null, sum("G", t.fuelL), sum("H", t.fuel), sum("I", t.maint), sum("J", t.repair), sum("K", t.misc), sum("L", t.tyre), sum("M", t.carWash), sum("N", t.total), ...ratios(rt, t)]);
-  x.finish(ws, top, first, 3);
+  const last = rt - 1;
+  const sum = (col: string, result: number) => fx(`SUM(${col}${first}:${col}${last})`, result);
+  const t = total;
+  x.totalRow(ws, rt, cols, ["", "", "Total", sum("D", t.workDays), sum("E", t.daysUsed), sum("F", t.daysWorkshop), sum("G", t.km), fx(`IFERROR(G${rt}/${months},"")`, t.km / months), null, sum("J", t.fuelL), sum("K", t.fuel), sum("L", t.maint), sum("M", t.repair), sum("N", t.misc), sum("O", t.tyre), sum("P", t.carWash), sum("Q", t.total), ...ratios(rt, t)]);
+  note(ws, rt + 2, `Each figure adds up the month sheets (${p.refs.map((m) => m.name).join(", ")}) for the vehicle on that row: click a cell to see its formula.`);
+  // The Summary opens at the top with its key figures in view; the others keep their headings fixed.
+  x.finish(ws, tableTop, first, 3, true, !p.cards);
+}
+
+/** Key figures above the Summary table, as formulas on its Total row (rt). */
+function cards(ws: Worksheet, row: number, rt: number, t: VehicleSum, p: Period) {
+  const list: { label: string; formula: string; result: number | string; fmt: string }[] = [
+    { label: "Km covered", formula: `G${rt}`, result: t.km, fmt: NF.intTotal },
+    { label: "Running costs (TZS)", formula: `Q${rt}`, result: t.total, fmt: NF.intTotal },
+    { label: "Cost per km (TZS)", formula: `V${rt}`, result: div(t.total, t.km) ?? "", fmt: NF.rate },
+    { label: "Fuel L / 100 km", formula: `S${rt}`, result: div(t.fuelL, t.km, 100) ?? "", fmt: NF.rate },
+    { label: "Fuel (TZS)", formula: `K${rt}`, result: t.fuel, fmt: NF.intTotal },
+    { label: "Maint. + repair (TZS)", formula: `L${rt}+M${rt}`, result: t.maint + t.repair, fmt: NF.intTotal },
+    { label: "Availability", formula: `W${rt}`, result: availability(t) ?? "", fmt: NF.pctTotal },
+    { label: "Utilization", formula: `X${rt}`, result: utilization(t) ?? "", fmt: NF.pctTotal },
+  ];
+  if (p.withCrashes) {
+    const crashes = p.refs.filter((m) => m.crashes !== null);
+    const incidents = p.sheets.reduce((s, m) => s + (m.crashes?.[0]?.actual ?? 0), 0);
+    if (crashes.length)
+      list.push({
+        label: "Incidents per 100,000 km",
+        formula: `IFERROR(SUM(${crashes.map((m) => `${ref(m.name)}!C${m.crashes}`).join(",")})*100000/G${rt},"")`,
+        result: div(incidents * 100000, t.km) ?? "",
+        fmt: NF.rate,
+      });
+  }
+  list.forEach((c, i) => {
+    const col = i * 3 + 1;
+    ws.mergeCells(row, col, row, col + 2);
+    ws.mergeCells(row + 1, col, row + 1, col + 2);
+    const l = ws.getCell(row, col);
+    l.value = c.label.toUpperCase();
+    l.font = font({ size: 8, bold: true, color: { argb: XC.muted } });
+    l.fill = fill(XC.tint);
+    l.alignment = { vertical: "middle", indent: 1 };
+    const v = ws.getCell(row + 1, col);
+    put(v, fx(c.formula, c.result));
+    v.numFmt = c.fmt;
+    v.font = font({ size: 15, bold: true, color: { argb: XC.dark } });
+    v.fill = fill(XC.soft);
+    v.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    for (let j = col; j <= col + 2; j++) {
+      ws.getCell(row, j).border = box(XC.white);
+      ws.getCell(row + 1, j).border = box(XC.white);
+    }
+  });
+  ws.getRow(row).height = 20;
+  ws.getRow(row + 1).height = 26;
 }
 
 // ---- Annual overview -----------------------------------------------------------------------
@@ -215,17 +335,26 @@ export const ANNUAL_GROUPS: XGroup[] = [
 ];
 export const annualNote = (withCrashes: boolean) =>
   withCrashes
-    ? "Per-km figures of the year are the year's totals divided by the km covered. Safety: incidents recorded in Safety, per 100,000 km."
-    : "Per-km figures of the year are the year's totals divided by the km covered. Safety figures are shown for all vehicles only.";
+    ? "Each month is read from its month sheet. Per-km figures of the year are the year's totals divided by the km covered. Safety: incidents recorded in Safety, per 100,000 km."
+    : "Each month is read from its month sheet. Per-km figures of the year are the year's totals divided by the km covered. Safety figures are shown for all vehicles only.";
 
-function annualSheet(x: XBook, a: Annual, withCrashes: boolean, vehiclesLabel: string) {
+function annualSheet(x: XBook, a: Annual, withCrashes: boolean, vehiclesLabel: string, refs: Map<string, MonthRef>) {
   const ws = x.sheet(`Annual Overview ${a.year}`, argb(CHART_COLORS[2]!));
   const top = x.letterhead(ws, ANNUAL_COLS.length, `Fleet cost · Annual overview ${a.year}`, `Year: ${a.year}   ·   Vehicles: ${vehiclesLabel}`);
   const first = x.tableHead(ws, top, ANNUAL_COLS, ANNUAL_GROUPS);
-  const vals = (r: (typeof a.months)[number]): XValue[] => [r.label, r.km, r.fuelPerKm, r.lPer100, r.costPerKm, r.incidents, r.injuries, r.fatalities];
-  a.months.forEach((r, i) => x.bodyRow(ws, first + i, ANNUAL_COLS, vals(r), i % 2 === 1));
-  const tv = vals(a.total);
-  tv[1] = fx(`SUM(B${first}:B${first + 11})`, a.total.km ?? 0);
+  a.months.forEach((r, i) => {
+    const m = refs.get(`${a.year}-${String(i + 1).padStart(2, "0")}`);
+    const at = (col: string, row: number | null | undefined, result: number | null): XValue => (m && row != null ? fx(`${ref(m.name)}!${col}${row}`, result ?? "") : result);
+    const crash = m?.crashes ?? null;
+    x.bodyRow(
+      ws,
+      first + i,
+      ANNUAL_COLS,
+      [r.label, at("I", m?.total, r.km), at("S", m?.total, r.fuelPerKm), at("T", m?.total, r.lPer100), at("U", m?.total, r.costPerKm), at("E", crash, r.incidents), at("E", crash === null ? null : crash + 1, r.injuries), at("E", crash === null ? null : crash + 2, r.fatalities)],
+      i % 2 === 1,
+    );
+  });
+  const tv: XValue[] = [a.total.label, fx(`SUM(B${first}:B${first + 11})`, a.total.km ?? 0), a.total.fuelPerKm, a.total.lPer100, a.total.costPerKm, a.total.incidents, a.total.injuries, a.total.fatalities];
   x.totalRow(ws, first + 12, ANNUAL_COLS, tv);
   note(ws, first + 14, annualNote(withCrashes));
   x.finish(ws, top, first, 1);
@@ -248,13 +377,33 @@ function graphsSheet(x: XBook, sheets: MonthSheet[], withCrashes: boolean, vehic
 }
 
 // ---- The workbook --------------------------------------------------------------------------
+const monthsText = (n: number) => `${n} month${n === 1 ? "" : "s"}`;
+
 export async function exportFleetCostWorkbook(o: FleetCostInput) {
   const x = await XBook.open("Fleet cost", o.ctx);
-  const sheets = buildFleetCostSheets(o.rows, o.vehicles, monthsBetween(o.from, o.to), o.incidents);
+  const sheets = buildFleetCostSheets(o.rows, o.vehicles, monthsBetween(o.from, o.to), o.incidents, { from: o.from, to: o.to });
   const withCrashes = !!o.incidents;
-  for (const s of sheets) monthSheet(x, s, o.vehiclesLabel);
-  for (const m of midYears(sheets)) midYearSheet(x, m, o.vehiclesLabel);
-  for (const a of annuals(sheets, withCrashes)) annualSheet(x, a, withCrashes, o.vehiclesLabel);
+  const endOf = (list: MonthSheet[]) => list[list.length - 1]?.label.split(" ")[0] ?? "";
+  // The Summary comes first (the file opens on it); its formulas read the month sheets made after it.
+  const summaryWs = sheets.length ? x.sheet("Summary", XC.dark) : null;
+  const refs = new Map<string, MonthRef>();
+  for (const s of sheets) refs.set(s.month, monthSheet(x, s, o.vehiclesLabel));
+  const refsOf = (list: MonthSheet[]) => list.map((s) => refs.get(s.month)!);
+  if (summaryWs)
+    periodSheet(x, summaryWs, { title: "Fleet cost · Summary", covers: `Period: ${periodOf(sheets)} (${monthsText(sheets.length)})   ·   Vehicles: ${o.vehiclesLabel}   ·   Costs in TZS`, endMonth: endOf(sheets), sheets, refs: refsOf(sheets), cards: true, withCrashes });
+  // Annual per vehicle when the dates run over more than one year (one year is the Summary).
+  const years = [...new Set(sheets.map((s) => Number(s.month.slice(0, 4))))];
+  if (years.length > 1)
+    for (const year of years) {
+      const part = sheets.filter((s) => Number(s.month.slice(0, 4)) === year);
+      const ws = x.sheet(`Annual ${year}`, argb(CHART_COLORS[3]!));
+      periodSheet(x, ws, { title: `Fleet cost · Annual ${year}`, covers: `Year ${year} (${monthsText(part.length)} in the dates chosen)   ·   Vehicles: ${o.vehiclesLabel}   ·   Costs in TZS`, endMonth: endOf(part), sheets: part, refs: refsOf(part) });
+    }
+  for (const m of midYears(sheets)) {
+    const ws = x.sheet(`Mid Year ${m.label} ${m.year}`, argb(CHART_COLORS[1]!));
+    periodSheet(x, ws, { title: `Fleet cost · Mid year report ${m.label} ${m.year}`, covers: `${m.long} ${m.year} (${monthsText(m.sheets.length)} in the dates chosen)   ·   Vehicles: ${o.vehiclesLabel}   ·   Costs in TZS`, endMonth: m.endMonth, sheets: m.sheets, refs: refsOf(m.sheets) });
+  }
+  for (const a of annuals(sheets, withCrashes)) annualSheet(x, a, withCrashes, o.vehiclesLabel, refs);
   if (sheets.length) graphsSheet(x, sheets, withCrashes, o.vehiclesLabel);
   await x.save(o.filename);
 }

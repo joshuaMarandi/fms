@@ -71,6 +71,8 @@ export type ListDef = {
   exportLines?: string;
   /** Columns in TZS added up in a Total row under the table and at the end of its exports. */
   totals?: string[];
+  /** Columns (by id) kept in the table inside one vehicle's month; the others are hidden there. */
+  compactColumns?: string[];
   /** "All details" view: every field of every record in one table. */
   detailColumns?: ColumnSpec[];
   /** Select used by the "All details" view (defaults to select). */

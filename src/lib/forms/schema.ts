@@ -8,7 +8,7 @@ import { t } from "@/i18n";
 export type Option = { value: string; label: string; /** i18n key: a line under the choice (radio), for example what a category means. */ hint?: string };
 
 /** Dynamic option sources loaded server-side and passed to the form as `options`. */
-export type OptionSource = "vehicles" | "drivers" | "sites" | "profiles" | "leave_categories" | "roles" | "companies" | "fuel_requests" | "petty_cash_requests" | "wash_categories" | "wash_providers";
+export type OptionSource = "vehicles" | "drivers" | "sites" | "profiles" | "leave_categories" | "roles" | "companies" | "fuel_requests" | "petty_cash_requests" | "wash_categories" | "wash_providers" | "training_courses";
 
 export type Condition = { field: string; equals?: string | boolean | number; in?: (string | number)[]; truthy?: boolean; includes?: string };
 
@@ -78,9 +78,11 @@ export type Field =
       bucket: string;
       multiple?: boolean;
       labels?: string[];
+      /** More document labels from the company's own lists (for example a certificate per training), before `labels`. */
+      labelsFrom?: (options: FormComputeContext["options"]) => string[];
       sensitive?: boolean;
       /** Documents (label keys) that must be attached before a new record is saved, from its values. */
-      requiredLabels?: (values: Record<string, unknown>) => string[];
+      requiredLabels?: (values: Record<string, unknown>, options: FormComputeContext["options"]) => string[];
     })
   | (Base & {
       control: "rows";
@@ -350,3 +352,8 @@ export const YEAR_OPTIONS = (from = 1990, to = new Date().getFullYear() + 1): Op
   Array.from({ length: to - from + 1 }, (_, i) => String(to - i)).map((y) => ({ value: y, label: y }));
 
 export const MONTH_OPTIONS: Option[] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"].map((m, i) => ({ value: String(i + 1), label: m }));
+
+/** The document labels of a file field: those from the company's lists, then its own. */
+export function fileLabels(f: Extract<Field, { control: "file" }>, options: FormComputeContext["options"]): string[] {
+  return [...(f.labelsFrom?.(options) ?? []), ...(f.labels ?? [])];
+}

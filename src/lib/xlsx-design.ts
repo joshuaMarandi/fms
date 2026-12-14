@@ -36,6 +36,9 @@ export const NF = {
   oneTotal: "#,##0.0",
   rate: '#,##0.00;-#,##0.00;""',
   num: "#,##0.##",
+  /** A fraction shown as a percentage (0.95 is 95.0%). */
+  pct: '0.0%;-0.0%;""',
+  pctTotal: "0.0%",
 };
 
 export type XCol = { header: string; code?: string; width: number; fmt?: string; totalFmt?: string; align?: Alignment["horizontal"]; wrap?: boolean };
@@ -212,10 +215,12 @@ export class XBook {
    * freezeCols columns on the left; the letterhead above scrolls away. Printing repeats the
    * headings on every page, landscape, fitted to the page width, with page numbers.
    */
-  finish(ws: Worksheet, headTop: number, firstData: number, freezeCols = 0, landscape = true) {
+  finish(ws: Worksheet, headTop: number, firstData: number, freezeCols = 0, landscape = true, freeze = true) {
     const rows = firstData - headTop;
-    ws.views = [{ state: "frozen", xSplit: freezeCols, ySplit: rows, topLeftCell: `${colLetter(freezeCols + 1)}${firstData}`, activeCell: `${colLetter(freezeCols + 1)}${firstData}`, showGridLines: false }];
-    this.headTop.set(ws.id, headTop);
+    if (freeze) {
+      ws.views = [{ state: "frozen", xSplit: freezeCols, ySplit: rows, topLeftCell: `${colLetter(freezeCols + 1)}${firstData}`, activeCell: `${colLetter(freezeCols + 1)}${firstData}`, showGridLines: false }];
+      this.headTop.set(ws.id, headTop);
+    } else ws.views = [{ showGridLines: false }];
     ws.pageSetup = {
       orientation: landscape ? "landscape" : "portrait",
       paperSize: 9,

@@ -17,7 +17,7 @@ import { DataTable } from "@/components/patterns/data-table";
 import { MonthlyBarChart, MonthlyLineChart, Widget } from "@/app/(app)/dashboard/charts";
 import { createClient } from "@/lib/supabase/client";
 import { useSession } from "@/components/permissions/provider";
-import { exportCsv, exportExcel, exportPdf } from "@/lib/export";
+import { exportCsv, exportExcel, exportPdf, type SummaryOptions } from "@/lib/export";
 import { exportFleetCostPdf } from "@/lib/fleet-cost-pdf";
 import { exportFleetCostWorkbook, type FleetCostInput } from "@/lib/fleet-cost-workbook";
 import { SHEET_COLUMNS, buildFleetCostSheets, monthsBetween, type SheetIncident, type SheetVehicle } from "@/lib/fleet-cost-sheet";
@@ -33,6 +33,24 @@ const DATE_KEYS = new Set(["date", "month", "from", "to", "due_date", "date_comp
 const KM_KEYS = new Set(["km_start", "km_end", "odometer_km"]);
 /** Column heading: the report's own label, else the column's, else the key in words. */
 const header = (k: string, type = "") => (hasKey(`expenses.reports.${type}.col.${k}`) ? t(`expenses.reports.${type}.col.${k}`) : hasKey(`expenses.reports.col.${k}`) ? t(`expenses.reports.col.${k}`) : humanize(k));
+/** Exports: columns under a band (Preventive, Corrective) carry a short heading, the band says the rest. */
+const GROUPS: Record<string, Record<string, string>> = {
+  maintenance: { pm_labour_tzs: "pm", pm_parts_tzs: "pm", maintenance_tzs: "pm", cr_labour_tzs: "cr", cr_parts_tzs: "cr", repair_tzs: "cr" },
+};
+const groupOf = (k: string, type: string) => GROUPS[type]?.[k];
+/** Exports: what each report's summary shows beyond the added-up columns. */
+const SUMMARY: Record<string, SummaryOptions> = {
+  safety: {
+    by: null,
+    cards: ["km_run", "incidents", "near_misses", "injuries", "fatalities"],
+    rates: [
+      { label: "Incidents per 100,000 km", num: "incidents", den: "km_run", times: 100000 },
+      { label: "Injuries per 100,000 km", num: "injuries", den: "km_run", times: 100000 },
+      { label: "Fatalities per 100,000 km", num: "fatalities", den: "km_run", times: 100000 },
+    ],
+  },
+};
+const SHORT: Record<string, string> = { pm_labour_tzs: "labour_tzs", cr_labour_tzs: "labour_tzs", pm_parts_tzs: "spare_parts_tzs", cr_parts_tzs: "spare_parts_tzs", maintenance_tzs: "total_tzs", repair_tzs: "total_tzs" };
 
 
 export function ReportBuilder({ types, presets, vehicles, drivers, canExport, canIncidents, companyId }: { types: string[]; presets: Preset[]; vehicles: SheetVehicle[]; drivers: { id: string; full_name: string }[]; canExport: boolean; /** Fleet cost: crashes per 100,000 km under each month. */ canIncidents: boolean; companyId: string }) {
@@ -136,16 +154,19 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, ca
     return { data, series: numKeys.slice(0, 6).map((k) => ({ key: k, label: header(k, type) })), unit: numKeys.some((k) => k.includes("tzs")) ? ("tzs" as const) : ("number" as const) };
   }, [rows, keys, type]);
 
-  const exportCols = keys.map((k) => ({ key: k, header: header(k, type) }));
+  const exportCols = keys.map((k) => {
+    const g = groupOf(k, type);
+    return g ? { key: k, header: t(`expenses.reports.col.${SHORT[k]}`), group: t(`expenses.reports.group.${g}`) } : { key: k, header: header(k, type) };
+  });
   // Fleet cost: the workbook's monthly sheets (every vehicle, each month of the dates run).
   const sheets = React.useMemo(() => {
     if (!rows || !ran || ran.type !== "fleet_cost" || !ran.from || !ran.to || ran.from > ran.to) return null;
     const fleet = ran.vehicle === "all" ? vehicles : vehicles.filter((v) => v.id === ran.vehicle);
-    return buildFleetCostSheets(rows, fleet, monthsBetween(ran.from, ran.to), incidents);
+    return buildFleetCostSheets(rows, fleet, monthsBetween(ran.from, ran.to), incidents, { from: ran.from, to: ran.to });
   }, [rows, ran, vehicles, incidents]);
   const sheetCsv = React.useMemo(() => {
     if (!sheets) return null;
-    const cols = [{ key: "month", header: "Month" }, ...SHEET_COLUMNS.map((c) => ({ key: c.key, header: [c.code, ...c.head].filter(Boolean).join(" ") }))];
+    const cols = [{ key: "month", header: "Month" }, ...SHEET_COLUMNS.map((c) => ({ key: c.key, header: c.head.filter(Boolean).join(" ") }))];
     const flat = sheets.flatMap((s) => [...s.lines, s.total].map((l) => ({ month: s.label, ...l })));
     return { cols, flat };
   }, [sheets]);
@@ -219,8 +240,8 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, ca
               </DropdownMenuTrigger>
               <DropdownMenuContent>
                 <DropdownMenuItem onSelect={() => (sheetCsv ? exportCsv(sheetCsv.cols, sheetCsv.flat, name) : exportCsv(exportCols, rows, name))}>{t("common.export_csv")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => (fleetInput ? exportFleetCostWorkbook(fleetInput) : exportExcel(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx))}>{t("common.export_excel")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => (fleetInput ? exportFleetCostPdf(fleetInput) : exportPdf(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx))}>{t("common.export_pdf")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => (fleetInput ? exportFleetCostWorkbook(fleetInput) : exportExcel(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx, { summary: SUMMARY[type] }))}>{t("common.export_excel")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => (fleetInput ? exportFleetCostPdf(fleetInput) : exportPdf(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx, { summary: SUMMARY[type] }))}>{t("common.export_pdf")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}

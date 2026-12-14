@@ -12,14 +12,21 @@ export const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "A
 export const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** One vehicle over several months. */
-export type VehicleSum = { makeModel: string; plate: string; km: number; odo: number | null; fuelL: number; fuel: number; maint: number; repair: number; misc: number; tyre: number; carWash: number; total: number };
+export type VehicleSum = { makeModel: string; plate: string; workDays: number; daysUsed: number; daysWorkshop: number; km: number; odo: number | null; fuelL: number; fuel: number; maint: number; repair: number; misc: number; tyre: number; carWash: number; total: number };
+
+/** Availability (1 - workshop / work days) and utilization (used / work days), as fractions. */
+export const availability = (a: { workDays: number; daysWorkshop: number }) => (a.workDays > 0 ? 1 - a.daysWorkshop / a.workDays : null);
+export const utilization = (a: { workDays: number; daysUsed: number }) => (a.workDays > 0 ? a.daysUsed / a.workDays : null);
 
 export function sumByVehicle(sheets: MonthSheet[]): VehicleSum[] {
   const by = new Map<string, VehicleSum>();
   for (const s of sheets) {
     for (const l of s.lines) {
       const k = String(l.plate);
-      const a = by.get(k) ?? { makeModel: String(l.makeModel), plate: k, km: 0, odo: null, fuelL: 0, fuel: 0, maint: 0, repair: 0, misc: 0, tyre: 0, carWash: 0, total: 0 };
+      const a = by.get(k) ?? { makeModel: String(l.makeModel), plate: k, workDays: 0, daysUsed: 0, daysWorkshop: 0, km: 0, odo: null, fuelL: 0, fuel: 0, maint: 0, repair: 0, misc: 0, tyre: 0, carWash: 0, total: 0 };
+      a.workDays += num(l.workDays);
+      a.daysUsed += num(l.daysUsed);
+      a.daysWorkshop += num(l.daysWorkshop);
       a.km += num(l.kmRun);
       if (l.odometer !== null && l.odometer !== "") a.odo = Math.max(a.odo ?? 0, num(l.odometer));
       a.fuelL += num(l.fuelL);
@@ -38,7 +45,7 @@ export function sumByVehicle(sheets: MonthSheet[]): VehicleSum[] {
 
 export function sumAll(rows: VehicleSum[]): VehicleSum {
   const S = (k: keyof VehicleSum) => rows.reduce((s, a) => s + num(a[k]), 0);
-  return { makeModel: "", plate: "Total", km: S("km"), odo: null, fuelL: S("fuelL"), fuel: S("fuel"), maint: S("maint"), repair: S("repair"), misc: S("misc"), tyre: S("tyre"), carWash: S("carWash"), total: S("total") };
+  return { makeModel: "", plate: "Total", workDays: S("workDays"), daysUsed: S("daysUsed"), daysWorkshop: S("daysWorkshop"), km: S("km"), odo: null, fuelL: S("fuelL"), fuel: S("fuel"), maint: S("maint"), repair: S("repair"), misc: S("misc"), tyre: S("tyre"), carWash: S("carWash"), total: S("total") };
 }
 
 /** A mid year half that has months in the dates chosen. */
