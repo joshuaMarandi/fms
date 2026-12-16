@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LogoField } from "./logo-field";
@@ -17,12 +16,11 @@ import { t } from "@/i18n";
 
 type Site = { id: string; name: string; region: string | null };
 type Price = { id: string; name: string; price_tzs: number };
-type Category = { id: string; name: string; counts_against_balance: boolean };
 type Vehicle = { id: string; registration: string; make: string; model: string; target_km_per_l: number | null };
 
 type CompanyDetails = { id: string; name: string; logo_url: string | null; settings: Record<string, unknown>; address: string | null; city: string | null; country: string | null; contact_phone: string | null; contact_email: string | null; tax_number: string | null; website: string | null };
 
-export function CompanyClient({ company, sites, prices, categories, vehicles, canEdit }: { company: CompanyDetails; sites: Site[]; prices: Price[]; categories: Category[]; vehicles: Vehicle[]; canEdit: boolean }) {
+export function CompanyClient({ company, sites, prices, vehicles, canEdit }: { company: CompanyDetails; sites: Site[]; prices: Price[]; vehicles: Vehicle[]; canEdit: boolean }) {
   const router = useRouter();
   const session = useSession();
   const supabase = createClient();
@@ -41,7 +39,6 @@ export function CompanyClient({ company, sites, prices, categories, vehicles, ca
   const [defaultTarget, setDefaultTarget] = React.useState(String(company.settings.default_target_km_per_l ?? ""));
   const [siteRows, setSiteRows] = React.useState<Site[]>(sites);
   const [priceRows, setPriceRows] = React.useState<Price[]>(prices);
-  const [catRows, setCatRows] = React.useState<Category[]>(categories);
   const [vehicleRows, setVehicleRows] = React.useState<Vehicle[]>(vehicles);
   const [busy, setBusy] = React.useState(false);
 
@@ -83,22 +80,6 @@ export function CompanyClient({ company, sites, prices, categories, vehicles, ca
       }
       for (const p of prices.filter((x) => !priceRows.some((r) => r.id === x.id))) {
         const { error } = await supabase.from("wash_prices").update({ deleted_at: new Date().toISOString() }).eq("id", p.id);
-        if (error) throw error;
-      }
-
-      for (const c of catRows) {
-        if (!c.name.trim()) continue;
-        if (c.id) {
-          const { error } = await supabase.from("leave_categories").update({ name: c.name, counts_against_balance: c.counts_against_balance }).eq("id", c.id);
-          if (error) throw error;
-        } else {
-          const { error } = await supabase.from("leave_categories").insert({ company_id: company.id, name: c.name, counts_against_balance: c.counts_against_balance });
-          if (error) throw error;
-        }
-      }
-      const removedCats = categories.filter((c) => !catRows.some((r) => r.id === c.id));
-      for (const c of removedCats) {
-        const { error } = await supabase.from("leave_categories").update({ deleted_at: new Date().toISOString() }).eq("id", c.id);
         if (error) throw error;
       }
 
@@ -213,33 +194,6 @@ export function CompanyClient({ company, sites, prices, categories, vehicles, ca
             {!ro ? (
               <Button variant="outline" size="sm" onClick={() => setPriceRows([...priceRows, { id: "", name: "", price_tzs: 0 }])}>
                 <Plus /> {t("settings.company.add_wash_category")}
-              </Button>
-            ) : null}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("settings.company.leave_categories")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {catRows.map((c, i) => (
-              <div key={c.id || `new-${i}`} className="flex items-center gap-2">
-                <Input value={c.name} onChange={(e) => setCatRows(catRows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} aria-label={t("expenses.leave.category")} disabled={ro} className="h-10" />
-                <label className="flex min-h-10 shrink-0 items-center gap-2 text-xs">
-                  <Checkbox checked={c.counts_against_balance} disabled={ro} onCheckedChange={(v) => setCatRows(catRows.map((x, j) => (j === i ? { ...x, counts_against_balance: !!v } : x)))} />
-                  {t("settings.company.counts_against_balance")}
-                </label>
-                {!ro ? (
-                  <Button variant="ghost" size="icon" className="size-10 shrink-0 text-danger" onClick={() => setCatRows(catRows.filter((_, j) => j !== i))} aria-label={t("common.remove_row")}>
-                    <Trash2 />
-                  </Button>
-                ) : null}
-              </div>
-            ))}
-            {!ro ? (
-              <Button variant="outline" size="sm" onClick={() => setCatRows([...catRows, { id: "", name: "", counts_against_balance: true }])}>
-                <Plus /> {t("settings.company.add_category")}
               </Button>
             ) : null}
           </CardContent>

@@ -18,11 +18,10 @@ export default async function CompanyPage() {
   const supabase = await createClient();
   const companyId = session.profile.company_id!;
 
-  const [{ data: company }, { data: sites }, { data: prices }, { data: categories }, { data: vehicles }, { data: fuelPrices }, { data: rules }, { data: shiftRows }, { data: providers }, { data: trainingRows }] = await Promise.all([
+  const [{ data: company }, { data: sites }, { data: prices }, { data: vehicles }, { data: fuelPrices }, { data: rules }, { data: shiftRows }, { data: providers }, { data: trainingRows }] = await Promise.all([
     supabase.from("companies").select("*").eq("id", companyId).maybeSingle(),
     supabase.from("sites").select("id, name, region").eq("company_id", companyId).is("deleted_at", null).order("name"),
     supabase.from("wash_prices").select("id, name, price_tzs").eq("company_id", companyId).is("deleted_at", null).order("sort_order").order("name"),
-    supabase.from("leave_categories").select("id, name, counts_against_balance").eq("company_id", companyId).is("deleted_at", null).order("name"),
     supabase.from("vehicles").select("id, registration, make, model, target_km_per_l, vehicle_type, engine_type").is("deleted_at", null).order("registration"),
     supabase.from("fuel_prices").select("id, price_per_litre, effective_from, note, engine_type").eq("company_id", companyId).is("deleted_at", null).order("effective_from", { ascending: false }).limit(60),
     supabase.from("service_interval_rules").select("id, vehicle_type, make, model, engine_type, interval_km, interval_months, notes").eq("company_id", companyId).is("deleted_at", null).order("vehicle_type").order("make").order("model"),
@@ -61,7 +60,6 @@ export default async function CompanyPage() {
         company={company as Parameters<typeof CompanyClient>[0]["company"]}
         sites={(sites ?? []) as { id: string; name: string; region: string | null }[]}
         prices={((prices ?? []) as { id: string; name: string | null; price_tzs: number }[]).map((p) => ({ ...p, name: p.name ?? "", price_tzs: Number(p.price_tzs) }))}
-        categories={(categories ?? []) as { id: string; name: string; counts_against_balance: boolean }[]}
         vehicles={(vehicles ?? []) as { id: string; registration: string; make: string; model: string; target_km_per_l: number | null }[]}
         canEdit={session.can("settings.company", "edit")}
       />

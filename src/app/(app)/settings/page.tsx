@@ -9,6 +9,7 @@ const ITEMS = [
   { key: "settings.users", href: "/settings/users", icon: "user-cog" },
   { key: "settings.roles", href: "/settings/roles", icon: "key-round" },
   { key: "settings.company", href: "/settings/company", icon: "building-2" },
+  { key: "settings.leave", href: "/settings/leave", icon: "calendar-days" },
   { key: "settings.reminders", href: "/settings/reminders", icon: "bell" },
   { key: "settings.templates", href: "/settings/templates", icon: "mail" },
   { key: "settings.audit", href: "/settings/audit", icon: "scroll-text" },

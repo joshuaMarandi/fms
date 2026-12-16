@@ -28,6 +28,7 @@ export type UserRow = {
   phone: string | null;
   job_title: string | null;
   department: string | null;
+  sex: "male" | "female" | null;
   is_active: boolean;
   driver_id: string | null;
   primary_role_id: string | null;
@@ -93,13 +94,17 @@ export function UsersClient({ rows, roles, modules, drivers, canEdit, canInvite,
 
 function InviteDialog({ open, onOpenChange, roles }: { open: boolean; onOpenChange: (o: boolean) => void; roles: RoleOption[] }) {
   const router = useRouter();
-  const [v, setV] = React.useState({ email: "", full_name: "", phone: "", role_id: roles.find((r) => r.name === "Driver")?.id ?? roles[0]?.id ?? "", job_title: "", department: "" });
+  const [v, setV] = React.useState({ email: "", full_name: "", phone: "", role_id: roles.find((r) => r.name === "Driver")?.id ?? roles[0]?.id ?? "", job_title: "", department: "", sex: "" as "" | "male" | "female" });
   const [busy, setBusy] = React.useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!v.sex) {
+      toast.error(t("settings.users.sex_required"));
+      return;
+    }
     setBusy(true);
-    const res = await inviteUser(v);
+    const res = await inviteUser({ ...v, sex: v.sex || null });
     setBusy(false);
     if (!res.ok) toast.error(res.error);
     else {
@@ -153,6 +158,7 @@ function InviteDialog({ open, onOpenChange, roles }: { open: boolean; onOpenChan
               <FieldLabel htmlFor="inv-dept">{t("settings.users.department")}</FieldLabel>
               <Input id="inv-dept" value={v.department} onChange={(e) => setV({ ...v, department: e.target.value })} className="h-10" />
             </Field>
+            <SexField id="inv-sex" value={v.sex} onChange={(sex) => setV({ ...v, sex })} />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
@@ -172,7 +178,7 @@ function EditUserSheet({ user, roles, modules, drivers, isOwner, onClose }: { us
   const [primary, setPrimary] = React.useState(user.primary_role_id ?? "");
   const [extra, setExtra] = React.useState<string[]>(user.extra_role_ids);
   const [active, setActive] = React.useState(user.is_active);
-  const [profile, setProfile] = React.useState({ job_title: user.job_title ?? "", department: user.department ?? "", driver_id: user.driver_id ?? "", phone: user.phone ?? "" });
+  const [profile, setProfile] = React.useState({ job_title: user.job_title ?? "", department: user.department ?? "", driver_id: user.driver_id ?? "", phone: user.phone ?? "", sex: (user.sex ?? "") as "" | "male" | "female" });
   const [ceiling, setCeiling] = React.useState<string[]>(user.ceiling);
   const [busy, setBusy] = React.useState(false);
 
@@ -180,11 +186,15 @@ function EditUserSheet({ user, roles, modules, drivers, isOwner, onClose }: { us
   const label = (key: string, name: string) => (hasKey(`resource.${key}`) ? t(`resource.${key}`) : name);
 
   async function save() {
+    if (!profile.sex) {
+      toast.error(t("settings.users.sex_required"));
+      return;
+    }
     setBusy(true);
     const results = await Promise.all([
       setUserRoles(user.id, primary, extra),
       setUserActive(user.id, active),
-      updateUserProfile(user.id, { job_title: profile.job_title || null, department: profile.department || null, driver_id: profile.driver_id || null, phone: profile.phone || null }),
+      updateUserProfile(user.id, { job_title: profile.job_title || null, department: profile.department || null, driver_id: profile.driver_id || null, phone: profile.phone || null, sex: profile.sex || null }),
       isOwner && primaryIsAdmin ? setAdminCeiling(user.id, ceiling) : Promise.resolve({ ok: true as const, data: null }),
     ]);
     setBusy(false);
@@ -251,6 +261,7 @@ function EditUserSheet({ user, roles, modules, drivers, isOwner, onClose }: { us
               <FieldLabel htmlFor="u-phone">{t("settings.users.phone")}</FieldLabel>
               <Input id="u-phone" type="tel" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} className="h-10" />
             </Field>
+            <SexField id="u-sex" value={profile.sex} onChange={(sex) => setProfile({ ...profile, sex })} />
             <Field>
               <FieldLabel htmlFor="u-driver">{t("settings.users.link_driver")}</FieldLabel>
               <SearchSelect id="u-driver" value={profile.driver_id} onChange={(v) => setProfile({ ...profile, driver_id: v })} options={drivers.map((d) => ({ value: d.id, label: d.full_name }))} placeholder={t("common.none")} />
@@ -281,5 +292,23 @@ function EditUserSheet({ user, roles, modules, drivers, isOwner, onClose }: { us
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Gender (needed for leave: which leave types the person may take). */
+function SexField({ id, value, onChange }: { id: string; value: "" | "male" | "female"; onChange: (v: "male" | "female") => void }) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{t("settings.users.sex")}</FieldLabel>
+      <Select value={value} onValueChange={(x) => onChange(x as "male" | "female")}>
+        <SelectTrigger id={id} className="h-10 w-full" aria-required="true">
+          <SelectValue placeholder={t("common.select_placeholder")} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="male">{t("drivers.sex.male")}</SelectItem>
+          <SelectItem value="female">{t("drivers.sex.female")}</SelectItem>
+        </SelectContent>
+      </Select>
+    </Field>
   );
 }

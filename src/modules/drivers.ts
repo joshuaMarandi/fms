@@ -29,6 +29,8 @@ export const driverPersonalSchema: FormSchema = {
           name: "sex",
           label: "drivers.sex",
           control: "radio",
+          required: true,
+          description: "drivers.sex_hint",
           inline: true,
           options: [
             { value: "male", label: "drivers.sex.male" },

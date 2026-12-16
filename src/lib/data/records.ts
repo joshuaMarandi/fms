@@ -157,13 +157,27 @@ export async function loadOptions(sources: OptionSource[]): Promise<LoadedOption
           break;
         }
         case "profiles": {
-          const { data } = await supabase.from("profiles").select("id, full_name, email, phone, job_title, department, employment_number, employer, driver_id").eq("is_active", true).order("full_name");
+          const { data } = await supabase.from("profiles").select("id, full_name, email, phone, job_title, department, employment_number, employer, driver_id, sex").eq("is_active", true).order("full_name");
           out.profiles = (data ?? []).map((x: Record<string, unknown>) => ({ ...x, value: x.id as string, label: x.full_name as string }));
           break;
         }
         case "leave_categories": {
-          const { data } = await supabase.from("leave_categories").select("id, name, counts_against_balance").is("deleted_at", null).order("name");
-          out.leave_categories = (data ?? []).map((x: Record<string, unknown>) => ({ ...x, value: x.id as string, label: x.name as string }));
+          // Leave settings: days a year, who may take it, whether it can still be chosen.
+          const { data } = await supabase.from("leave_categories").select("id, name, counts_against_balance, days_entitled, applies_to, is_active, sort_order").is("deleted_at", null).order("sort_order").order("name");
+          out.leave_categories = (data ?? []).map((x: Record<string, unknown>) => ({ ...x, days_entitled: Number(x.days_entitled), value: x.id as string, label: x.name as string }));
+          break;
+        }
+        case "leave_usage": {
+          // Days of each leave type per person and year: total, used (approved) and waiting (sent).
+          const { data } = await supabase.rpc("leave_usage");
+          out.leave_usage = ((data ?? []) as Record<string, unknown>[]).map((x) => ({
+            ...x,
+            total_days: Number(x.total_days),
+            used_days: Number(x.used_days),
+            pending_days: Number(x.pending_days),
+            value: `${x.employee_id}:${x.category_id}:${x.year}`,
+            label: "",
+          }));
           break;
         }
         case "roles": {
@@ -203,6 +217,18 @@ export async function loadOptions(sources: OptionSource[]): Promise<LoadedOption
             const label = x.time_from && x.time_to ? `${x.name} ${hm(x.time_from)} - ${hm(x.time_to)}` : x.name;
             return { ...x, value: label, label };
           });
+          break;
+        }
+        case "rental_companies": {
+          // Companies we hire vehicles from (Vehicle rentals > Settings).
+          const { data } = await supabase.from("rental_companies").select("id, name").is("deleted_at", null).order("name");
+          out.rental_companies = (data ?? []).map((x: Record<string, unknown>) => ({ ...x, value: x.id as string, label: x.name as string }));
+          break;
+        }
+        case "rental_rate_cards": {
+          // One rate card per rental company and vehicle type: a rental's rates start from it.
+          const { data } = await supabase.from("rental_rate_cards").select("*").is("deleted_at", null).order("vehicle_type");
+          out.rental_rate_cards = (data ?? []).map((x: Record<string, unknown>) => ({ ...x, value: x.vehicle_type as string, label: x.vehicle_type as string }));
           break;
         }
         case "wash_providers": {

@@ -9,6 +9,7 @@ import { AttachmentsBox } from "@/components/patterns/attachments-box";
 import type { DocRef } from "@/components/patterns/doc-button";
 import { WorkOrderEmail } from "@/components/modules/work-order-email";
 import { TravelNotify } from "@/components/modules/travel-notify";
+import { TripChat, type ChatMessage } from "@/components/modules/trip-chat";
 import { ViewAllDialog } from "@/components/modules/view-all-dialog";
 import { PettyCashHodVerify } from "@/components/modules/petty-cash-hod-verify";
 import { ExportMenu } from "@/components/patterns/export-menu";
@@ -926,6 +927,16 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
         </Card>
       );
     }
+    case "trip_chat": {
+      if (!record.id) return null;
+      const id = record.id as string;
+      const [{ data }] = await Promise.all([
+        supabase.from("request_messages").select("id, author_id, author_name, body, created_at").eq("vehicle_request_id", id).order("created_at").limit(500),
+        // Opening the request reads its message notice.
+        peek ? Promise.resolve(null) : supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", session.userId).eq("kind", "message").eq("link", `/daily-use/trip-requests/${id}`).is("read_at", null),
+      ]);
+      return <TripChat requestId={id} userId={session.userId} initial={(data ?? []) as ChatMessage[]} readOnly={peek} />;
+    }
     case "trip_assignment": {
       const [{ data: assignment }, { data: reviews }] = await Promise.all([
         supabase.from("vehicle_assignments").select("*, driver:drivers(full_name, phone), vehicle:vehicles(registration, make, model)").eq("vehicle_request_id", record.id as string).is("deleted_at", null).maybeSingle(),
@@ -1027,19 +1038,25 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
     }
     case "leave_balance": {
       const year = record.date_from ? new Date(record.date_from as string).getFullYear() : new Date().getFullYear();
-      const [{ data: bal }, { data: taken }] = await Promise.all([
-        supabase.from("v_leave_balances").select("*").eq("employee_id", record.employee_id as string).eq("balance_year", year).maybeSingle(),
+      const [{ data: usage }, { data: taken }] = await Promise.all([
+        supabase.rpc("leave_usage"),
         supabase.from("leave_requests").select("id, date_from, date_to, total_days, status, category:leave_categories(name)").eq("employee_id", record.employee_id as string).in("status", ["approved", "completed"]).is("deleted_at", null).order("date_from", { ascending: false }).limit(20),
       ]);
-      const b = bal as Record<string, unknown> | null;
+      // This leave type for the person and year (Leave settings): days a year, used, waiting, left.
+      const u = ((usage ?? []) as Record<string, unknown>[]).find((x) => x.employee_id === record.employee_id && x.category_id === record.category_id && Number(x.year) === year);
+      const total = Number(u?.total_days ?? 0);
+      const used = Number(u?.used_days ?? 0);
+      const pending = Number(u?.pending_days ?? 0);
+      const typeName = (record.category as { name?: string } | null)?.name ?? "";
       return (
         <Card className="mt-6">
           <CardHeader>
             <CardTitle className="text-base">{t("expenses.leave.taken_rows")}</CardTitle>
             <CardDescription>
-              {b
-                ? `${t("expenses.leave.entitled")}: ${formatNumber(b.entitled_days as number, 1)} · ${t("expenses.leave.taken")}: ${formatNumber(b.days_taken as number, 0)} · ${t("expenses.leave.balance")}: ${formatNumber(b.balance_days as number, 1)}`
+              {u
+                ? `${typeName ? `${typeName}: ` : ""}${t("expenses.leave.days_summary", { total: formatNumber(total, 1), used: formatNumber(used, 1), pending: formatNumber(pending, 1), left: formatNumber(Math.max(0, total - used - pending), 1), year })}`
                 : t("common.na")}
+              {record.entitled_days != null && Number(record.entitled_days) !== total ? ` · ${t("expenses.leave.entitled_when_requested", { days: formatNumber(Number(record.entitled_days), 1) })}` : null}
             </CardDescription>
           </CardHeader>
           <CardContent>

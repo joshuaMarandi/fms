@@ -3,7 +3,7 @@ import type { ColumnSpec, ModuleDef } from "./types";
 import { dailyInspections, mobilizationInspections, thirdPartyInspections, weeklyInspections } from "./inspections";
 import { fuelIssues, fuelLog, kmLogs, tripRequests } from "./daily-use";
 import { fleetRoster, miscExpenseRecords, miscExpenses, outstationAllowances, pettyCash, pettyCashTransactions, shiftHandover, travelArrivals, travelDepartures } from "./administration";
-import { vehicleRentals } from "./rentals";
+import { rentalsDaily, rentalsKm } from "./rentals";
 import {
   fuelExpenses,
   incidents,
@@ -63,7 +63,8 @@ const DEFINED: ModuleDef[] = [
   travelDepartures,
   travelArrivals,
   shiftHandover,
-  vehicleRentals,
+  rentalsDaily,
+  rentalsKm,
 ];
 
 /** The first file field of a module's form, where its documents are uploaded. */

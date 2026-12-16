@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/data/records";
 import { inviteUserServer } from "@/lib/users/invite";
 
-export async function inviteUser(input: { email: string; full_name: string; phone?: string; role_id: string; job_title?: string; department?: string }): Promise<ActionResult<{ id: string }>> {
+export async function inviteUser(input: { email: string; full_name: string; phone?: string; role_id: string; job_title?: string; department?: string; sex?: "male" | "female" | null }): Promise<ActionResult<{ id: string }>> {
   const res = await inviteUserServer(input);
   if (res.ok) revalidatePath("/settings/users");
   return res;
@@ -52,7 +52,7 @@ export async function setUserActive(userId: string, active: boolean): Promise<Ac
   return { ok: true, data: null };
 }
 
-export async function updateUserProfile(userId: string, values: { job_title?: string | null; department?: string | null; driver_id?: string | null; phone?: string | null }): Promise<ActionResult<null>> {
+export async function updateUserProfile(userId: string, values: { job_title?: string | null; department?: string | null; driver_id?: string | null; phone?: string | null; sex?: "male" | "female" | null }): Promise<ActionResult<null>> {
   const supabase = await createClient();
   const { error } = await supabase.from("profiles").update(values).eq("id", userId);
   if (error) return { ok: false, error: error.message };

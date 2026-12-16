@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useSession } from "@/components/permissions/provider";
 import { LOCALES, t } from "@/i18n";
 
-export function ProfileForm({ profile }: { profile: { full_name: string; phone: string; locale: string } }) {
+export function ProfileForm({ profile, canChangeSex }: { profile: { full_name: string; phone: string; locale: string; sex: "" | "male" | "female" }; canChangeSex: boolean }) {
   const session = useSession();
   const router = useRouter();
   const [values, setValues] = React.useState(profile);
@@ -20,9 +20,16 @@ export function ProfileForm({ profile }: { profile: { full_name: string; phone: 
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!values.sex) {
+      toast.error(t("profile.sex_required"));
+      return;
+    }
     setBusy(true);
     const supabase = createClient();
-    const { error } = await supabase.from("profiles").update({ full_name: values.full_name, phone: values.phone || null, locale: values.locale }).eq("id", session.userId);
+    const { error } = await supabase
+      .from("profiles")
+      .update({ full_name: values.full_name, phone: values.phone || null, locale: values.locale, ...(canChangeSex ? { sex: values.sex } : {}) })
+      .eq("id", session.userId);
     setBusy(false);
     if (error) toast.error(error.message);
     else {
@@ -40,6 +47,19 @@ export function ProfileForm({ profile }: { profile: { full_name: string; phone: 
       <Field>
         <FieldLabel htmlFor="phone">{t("profile.phone")}</FieldLabel>
         <Input id="phone" type="tel" inputMode="tel" value={values.phone} onChange={(e) => setValues({ ...values, phone: e.target.value })} />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="sex">{t("profile.sex")}</FieldLabel>
+        <Select value={values.sex} onValueChange={(v) => setValues({ ...values, sex: v as "male" | "female" })} disabled={!canChangeSex}>
+          <SelectTrigger id="sex" className="w-full" aria-required="true">
+            <SelectValue placeholder={t("common.select_placeholder")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="male">{t("drivers.sex.male")}</SelectItem>
+            <SelectItem value="female">{t("drivers.sex.female")}</SelectItem>
+          </SelectContent>
+        </Select>
+        <FieldDescription>{canChangeSex ? t("profile.sex_hint") : t("profile.sex_locked")}</FieldDescription>
       </Field>
       <Field>
         <FieldLabel htmlFor="locale">{t("profile.language")}</FieldLabel>

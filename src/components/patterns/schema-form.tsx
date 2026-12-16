@@ -422,7 +422,7 @@ function FieldRenderer({ field: f, form, ctx, disabled, recordId, schema, prefix
         />,
       );
     case "select": {
-      const sourceOpts = f.source ? (ctx.options[f.source] ?? []).filter((o) => !f.sourceFilter || f.sourceFilter(o, scopeValues)) : [];
+      const sourceOpts = f.source ? (ctx.options[f.source] ?? []).filter((o) => !f.sourceFilter || f.sourceFilter(o, scopeValues, ctx)) : [];
       const own = f.optionsBy ? f.optionsBy(scopeValues) : f.options;
       const opts = own ? own.map((o) => ({ ...o, label: tl(o.label) })) : sourceOpts;
       // The chosen option's explanation, under the list (for example what a crash category covers).

@@ -1,5 +1,6 @@
-import { ModuleRecordPage } from "@/components/modules/module-record-page";
+import { redirect } from "next/navigation";
 
+/** A new rental is daily or km based: chosen on the rentals page. */
 export default function Page() {
-  return <ModuleRecordPage moduleKey="fleet.rentals" />;
+  redirect("/fleet/rentals");
 }

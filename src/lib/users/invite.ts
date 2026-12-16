@@ -16,6 +16,8 @@ export type InviteInput = {
   role_id: string;
   job_title?: string | null;
   department?: string | null;
+  /** Needed for leave: which leave types the person may take. */
+  sex?: "male" | "female" | null;
   /** Only the system owner may invite into a company other than their own. */
   company_id?: string | null;
 };
@@ -32,7 +34,7 @@ export type InviteInput = {
 export async function inviteUserServer(input: InviteInput): Promise<ActionResult<{ id: string }>> {
   const email = input.email.trim().toLowerCase();
   const fullName = input.full_name.trim();
-  if (!email || !fullName || !input.role_id) return { ok: false, error: "Name, email and role are required." };
+  if (!email || !fullName || !input.role_id) return { ok: false, error: "Name, email and role are required." };
 
   const caller = await createClient();
   const { data: claims } = await caller.auth.getClaims();
@@ -88,6 +90,7 @@ export async function inviteUserServer(input: InviteInput): Promise<ActionResult
     phone: input.phone ?? null,
     job_title: input.job_title ?? null,
     department: input.department ?? null,
+    sex: input.sex ?? null,
   });
   if (profileErr) {
     await rollback();

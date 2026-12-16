@@ -35,7 +35,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
 
         <TabsContent value="profile" className="grid gap-6 lg:grid-cols-3">
           <div className="page-card p-6 lg:col-span-2">
-            <ProfileForm profile={{ full_name: session.profile.full_name, phone: session.profile.phone ?? "", locale: session.profile.locale }} />
+            <ProfileForm profile={{ full_name: session.profile.full_name, phone: session.profile.phone ?? "", locale: session.profile.locale, sex: session.profile.sex ?? "" }} canChangeSex={!session.profile.sex || session.can("settings.users", "edit")} />
           </div>
           <div className="page-card space-y-4 p-6 text-sm">
             <div>

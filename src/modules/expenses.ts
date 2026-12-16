@@ -981,6 +981,31 @@ export const timesheets: ModuleDef = {
   },
 };
 
+/**
+ * Leave settings: the person a leave request is for (empty: the user), their gender, and the leave
+ * types they may take. The database checks the same rules when the request is saved.
+ */
+type LeaveCtx = { options: Partial<Record<string, (Option & Record<string, unknown>)[]>>; session: { userId: string } };
+const leavePerson = (v: Record<string, unknown>, ctx: LeaveCtx) => (ctx.options.profiles ?? []).find((o) => o.value === ((v.employee_id as string) || ctx.session.userId));
+const leaveSex = (v: Record<string, unknown>, ctx: LeaveCtx) => (leavePerson(v, ctx)?.sex as string | null | undefined) ?? null;
+const leaveTypeAllowed = (o: Record<string, unknown>, sex: string | null) => o.is_active !== false && !!sex && (o.applies_to === "all" || o.applies_to === sex);
+const leaveDaysText = (v: Record<string, unknown>, ctx: LeaveCtx) => {
+  const person = leavePerson(v, ctx);
+  if (!person) return null;
+  if (!person.sex) return t("expenses.leave.gender_missing");
+  if (!v.category_id) return t("expenses.leave.choose_type_first");
+  const year = Number(String(v.date_from || todayISO()).slice(0, 4));
+  const u = (ctx.options.leave_usage ?? []).find((x) => x.employee_id === person.value && x.category_id === v.category_id && Number(x.year) === year);
+  if (!u) return null;
+  // A saved request that is waiting counts once only.
+  const self = v.status === "submitted" ? Number(v.total_days) || 0 : 0;
+  const total = Number(u.total_days);
+  const used = Number(u.used_days);
+  const pending = Math.max(0, Number(u.pending_days) - self);
+  return t("expenses.leave.days_summary", { total: fmtDays(total), used: fmtDays(used), pending: fmtDays(pending), left: fmtDays(Math.max(0, total - used - pending)), year });
+};
+const fmtDays = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
 export const leavePlans: ModuleDef = {
   key: "expenses.leave.plan",
   path: "/expenses/leave/plan",
@@ -1020,7 +1045,11 @@ export const leavePlans: ModuleDef = {
             step: 0.5,
             unit: "days",
             required: true,
-            prefill: { deps: ["employee_id", "plan_year"], compute: (v) => (v.entitled_days === "" || v.entitled_days == null ? 28 : undefined) },
+            // Annual Leave's days in Leave settings.
+            prefill: {
+              deps: ["employee_id", "plan_year"],
+              compute: (v, ctx) => (v.entitled_days === "" || v.entitled_days == null ? Number((ctx.options.leave_categories ?? []).find((o) => o.counts_against_balance && o.is_active !== false)?.days_entitled ?? 28) : undefined),
+            },
           },
           {
             name: "carried_forward_days",
@@ -1063,7 +1092,7 @@ export const leavePlans: ModuleDef = {
               { name: "date_from", label: "expenses.leave.date_from", control: "date", required: true },
               { name: "date_to", label: "expenses.leave.date_to", control: "date", required: true },
               { name: "days", label: "expenses.leave.days", control: "auto", format: "number", digits: 0, compute: (r) => (r.date_from && r.date_to ? Math.round((new Date(r.date_to as string).getTime() - new Date(r.date_from as string).getTime()) / 86400000) + 1 : null) },
-              { name: "category_id", label: "expenses.leave.category", control: "select", source: "leave_categories" },
+              { name: "category_id", label: "expenses.leave.category", control: "select", source: "leave_categories", sourceFilter: (o, r) => o.is_active !== false || o.value === r.category_id },
               { name: "notes", label: "common.notes", control: "text" },
             ],
             totals: [{ label: "expenses.leave.total_days", format: "number", compute: (rows) => rows.reduce((s, r) => s + (r.date_from && r.date_to ? Math.round((new Date(r.date_to as string).getTime() - new Date(r.date_from as string).getTime()) / 86400000) + 1 : 0), 0) }],
@@ -1095,7 +1124,7 @@ export const leaveRequests: ModuleDef = {
   description: "expenses.leave.requests.description",
   newLabel: "expenses.leave.requests.new",
   exportName: "leave-requests",
-  optionSources: ["profiles", "leave_categories", "drivers"],
+  optionSources: ["profiles", "leave_categories", "drivers", "leave_usage"],
   isRequest: true,
   editableStatuses: ["draft", "rejected"],
   detailExtra: "leave_balance",
@@ -1108,7 +1137,17 @@ export const leaveRequests: ModuleDef = {
       {
         fields: [
           { name: "employee_id", label: "expenses.leave.name", control: "select", source: "profiles", description: "expenses.employee_hint" },
-          { name: "category_id", label: "expenses.leave.category", control: "select", source: "leave_categories", required: true },
+          {
+            name: "category_id",
+            label: "expenses.leave.category",
+            control: "select",
+            source: "leave_categories",
+            required: true,
+            description: "expenses.leave.category_hint",
+            // Only active types the person may take; an old record keeps showing its own type.
+            sourceFilter: (o, v, ctx) => leaveTypeAllowed(o, leaveSex(v, ctx)) || (o.value === v.category_id && o.is_active === false),
+          },
+          { name: "leave_days", label: "expenses.leave.days_left", control: "auto", format: "text", colSpan: 2, compute: (v, ctx) => leaveDaysText(v, ctx) },
           { name: "date_from", label: "expenses.leave.date_from", control: "date", required: true },
           { name: "date_to", label: "expenses.leave.date_to", control: "date", required: true },
           { name: "total_days", label: "expenses.leave.total_days", control: "auto", format: "number", digits: 0, compute: (v) => (v.date_from && v.date_to ? Math.round((new Date(v.date_to as string).getTime() - new Date(v.date_from as string).getTime()) / 86400000) + 1 : null) },

@@ -96,7 +96,7 @@ declare
     'packages', 'package_resources', 'admin_ceilings', 'app_maintenance', 'company_registrations',
     'package_change_requests', 'company_shifts', 'wash_prices', 'training_course_types',
     'service_providers', 'service_interval_rules', 'sites', 'leave_categories', 'reminder_settings',
-    'message_templates', 'roster_settings', 'timesheet_hidden_roles', 'fuel_prices'];
+    'message_templates', 'roster_settings', 'timesheet_hidden_roles', 'fuel_prices', 'rental_companies', 'rental_rate_cards'];
   v_tables text[];
   v_left text[];
   v_err text;
@@ -275,9 +275,7 @@ begin
     insert into public.roster_settings (company_id, cycle_start, block_days) values (v_co, date '2025-12-29', 7);
   end if;
   if not exists (select 1 from public.leave_categories where company_id = v_co and deleted_at is null) then
-    insert into public.leave_categories (company_id, name, counts_against_balance) values
-      (v_co, 'Annual leave', true), (v_co, 'Sick leave', false), (v_co, 'Compassionate leave', false),
-      (v_co, 'Maternity or paternity leave', false), (v_co, 'Unpaid leave', false);
+    perform public.leave_type_defaults(v_co);
   end if;
   if not exists (select 1 from public.wash_prices where company_id = v_co and deleted_at is null) then
     insert into public.wash_prices (company_id, category, name, price_tzs, sort_order) values
@@ -408,7 +406,8 @@ begin
       coalesce(u.phone, '+2557' || lpad((14320517 + v.i * 1137391)::text, 8, '0')),
       coalesce(u.email, lower(replace(v_name, ' ', '.')) || '@example.co.tz'),
       v_company, date '2015-03-02' + (v.i * 211), 'DRV-' || lpad((100 + v.i)::text, 4, '0'), 'Driver', 'Fleet operations',
-      date '1978-05-14' + (v.i * 977), case when u.id is not null then null when v.i = 10 then 'female' else 'male' end::public.sex, 6 + v.i,
+      -- A driver with a user account takes the user's gender (kept the same on both).
+      date '1978-05-14' + (v.i * 977), case when u.id is not null then u.sex when v.i = 10 then 'female' else 'male' end::public.sex, 6 + v.i,
       true, array[v.driver_class] || case when v.vehicle_type in ('pickup', 'suv') then array['four_wd'] else '{}'::text[] end,
       v.driver_class, pg_temp.at(date '2025-12-15', '10:00'))
     returning id into v_id;
@@ -1374,16 +1373,18 @@ end $$;
 
 -- ---------------------------------------------------------------------------------------
 -- 18. Leave: each user's 2026 plan (which sets their balance) and leave requests (six a month),
---     approved by the fleet manager, HR and the HOD
+--     approved by the fleet manager, HR and the HOD. Leave settings decide what each person may take
+--     (by gender) and how many days, so requests are only for users whose gender is set.
 -- ---------------------------------------------------------------------------------------
 do $$
 declare
   v_co uuid := (select co from seed_ctx);
   v_d1 date := (select d1 from seed_ctx);
-  v_users integer := (select count(*) from seed_users);
-  v_annual uuid := (select id from public.leave_categories where company_id = (select co from seed_ctx) and deleted_at is null and counts_against_balance order by name limit 1);
-  v_sick uuid := (select id from public.leave_categories where company_id = (select co from seed_ctx) and deleted_at is null and not counts_against_balance order by (name ilike 'sick%') desc, name limit 1);
-  v_other uuid := (select id from public.leave_categories where company_id = (select co from seed_ctx) and deleted_at is null and not counts_against_balance and name not ilike 'sick%' order by name limit 1);
+  v_users integer;
+  v_annual uuid := (select id from public.leave_categories where company_id = (select co from seed_ctx) and deleted_at is null and is_active and applies_to = 'all' and counts_against_balance order by sort_order, name limit 1);
+  v_sick uuid := (select id from public.leave_categories where company_id = (select co from seed_ctx) and deleted_at is null and is_active and applies_to = 'all' and not counts_against_balance order by (name ilike 'sick%') desc, sort_order, name limit 1);
+  v_other uuid;
+  v_left numeric;
   u record;
   m record;
   k integer;
@@ -1392,12 +1393,20 @@ declare
   v_from date;
   v_days integer;
   v_cat uuid;
-  v_bal numeric;
   v_sent timestamptz;
   v_n integer := 0;
 begin
   if not pg_temp.can_approve('expenses.leave.requests', 'expenses.leave.requests.hr', 'expenses.leave.requests.hod') then
     raise notice 'Leave skipped: the package or the admin role does not include it.';
+    return;
+  end if;
+  create temp table seed_leave_users on commit drop as
+  select row_number() over (order by su.n)::integer as n, su.id, su.full_name, p.sex
+  from seed_users su join public.profiles p on p.id = su.id
+  where public.leave_person_sex(su.id, null) is not null;
+  v_users := (select count(*) from seed_leave_users);
+  if v_users = 0 then
+    raise notice 'Leave skipped: no user has a gender yet (Settings > Users).';
     return;
   end if;
   for u in select * from seed_users order by n loop
@@ -1413,18 +1422,27 @@ begin
   for m in select * from seed_month loop
     for k in 1..6 loop
       v_n := v_n + 1;
-      select * into u from seed_users where n = 1 + (v_n % v_users);
+      select * into u from seed_leave_users where n = 1 + ((v_n + m.m) % v_users);
       v_from := m.first_day + pg_temp.rnd(0, greatest(m.last_day - m.first_day - 1, 0));
       -- The last request of this month is for later in the month (still waiting).
       if m.m = (select max(sm.m) from seed_month sm) and k = 6 then
         v_from := v_d1 + 7;
       end if;
       v_days := case when k <= 3 then pg_temp.rnd(2, 4) else pg_temp.rnd(1, 2) end;
-      select balance_days into v_bal from public.v_leave_balances where employee_id = u.id and balance_year = 2026;
-      v_cat := case when k <= 3 and coalesce(v_bal, 99) >= v_days then v_annual when k = 4 then coalesce(v_other, v_sick) else v_sick end;
+      -- Another type the person may take (not Annual, Sick or Maternity), for example Compassionate Leave.
+      v_other := (select id from public.leave_categories where company_id = v_co and deleted_at is null and is_active
+        and applies_to in ('all', u.sex::text) and id not in (v_annual, v_sick) and days_entitled between 1 and 30
+        order by sort_order desc, name limit 1);
+      v_cat := case when k <= 3 then v_annual when k = 4 then coalesce(v_other, v_sick) else v_sick end;
+      -- Within the days left of that type this year, else Sick Leave.
+      select d.total_days - d.used_days - d.pending_days into v_left
+      from public.leave_type_days(u.id, null, v_cat, extract(year from v_from)::int, null) d;
+      if coalesce(v_left, 0) < v_days then
+        v_cat := v_sick;
+      end if;
       v_sent := pg_temp.at(v_from - 5, '09:30');
       insert into public.leave_requests (company_id, employee_id, category_id, date_from, date_to, reason, status, created_at)
-      values (v_co, u.id, coalesce(v_cat, v_annual), v_from, v_from + v_days - 1,
+      values (v_co, u.id, v_cat, v_from, v_from + v_days - 1,
         case when v_cat = v_annual then 'Family time' when v_cat = v_sick then 'Unwell, sick sheet attached' else 'Family matter' end,
         'submitted', v_sent)
       returning id into v_id;
@@ -1528,6 +1546,34 @@ end $$;
 -- 20. Shift handovers (Monday, Wednesday and Friday), travel departures and arrivals (six a month
 --     each), and vehicle rentals (five a month)
 -- ---------------------------------------------------------------------------------------
+-- Rental settings, only when the company has none: three rental companies, each with rate cards.
+do $$
+declare
+  v_co uuid := (select co from seed_ctx);
+begin
+  if exists (select 1 from public.rental_rate_cards where company_id = v_co and deleted_at is null) then return; end if;
+  insert into public.rental_companies (company_id, name, contact_person, phone, email)
+  select v_co, x.name, x.contact, x.phone, x.email from (values
+    ('Savannah Car Hire Ltd', 'Neema Mrema', '+255754201330', 'bookings@savannah-hire.co.tz'),
+    ('Kilimanjaro Fleet Rentals', 'Joseph Lyimo', '+255713448902', 'rentals@kilifleet.co.tz'),
+    ('Coastal 4x4 Hire', 'Mwanaisha Said', '+255767109284', 'hire@coastal4x4.co.tz')) x(name, contact, phone, email)
+  where not exists (select 1 from public.rental_companies c where c.company_id = v_co and lower(c.name) = lower(x.name) and c.deleted_at is null);
+  insert into public.rental_rate_cards (company_id, rental_company_id, vehicle_type, cost_depreciation_tzs, cost_insurance_tzs, cost_licence_tzs,
+    cost_maintenance_tzs, cost_tyres_tzs, cost_driver_tzs, cost_admin_tzs, cost_other_tzs, billable_days, markup_pct, rate_from, daily_rate_tzs,
+    standby_factor, fuel_included, fuel_per_day_tzs, daily_vat_pct, km_method, rate_per_km_tzs, fixed_fee_tzs, included_km, excess_rate_tzs, km_vat_pct)
+  select v_co, c.id, t.vehicle_type, t.dep, 150000, 50000, 300000, 200000, 700000, 100000, 100000, 22, 20,
+    case when c.name like 'Coastal%' then 'typed' else 'costs' end, case when c.name like 'Coastal%' then t.typed end,
+    0.5, c.name like 'Kilimanjaro%', case when c.name like 'Kilimanjaro%' then 60000 else 0 end, 18,
+    case when c.name like 'Savannah%' then 'km_only' else 'fixed_excess' end, t.per_km, t.fixed, t.incl, t.excess, 18
+  from public.rental_companies c
+  cross join (values
+    ('4WD Pickup', 600000, 150000::numeric, 1500::numeric, 3000000::numeric, 2000::numeric, 800::numeric),
+    ('Land Cruiser Hardtop', 900000, 200000, 1900, 3800000, 2000, 1000),
+    ('Coaster bus', 1200000, 260000, 2400, 5200000, 2500, 1300)) t(vehicle_type, dep, typed, per_km, fixed, incl, excess)
+  where c.company_id = v_co and c.deleted_at is null
+    and c.name in ('Savannah Car Hire Ltd', 'Kilimanjaro Fleet Rentals', 'Coastal 4x4 Hire');
+end $$;
+
 do $$
 declare
   v_co uuid := (select co from seed_ctx);
@@ -1596,6 +1642,9 @@ declare
   v_ftime time;
   v_n integer := 0;
   v_names text;
+  v_card record;
+  v_method text;
+  v_odo numeric;
 begin
   for m in select * from seed_month loop
     for k in 1..12 loop
@@ -1626,26 +1675,31 @@ begin
         u.full_name, r.driver_id, r.vehicle_id, null, pg_temp.at(r.d - 2, '11:00'));
     end loop;
 
-    -- Rentals: five a month, one of each way of charging and one more daily rental.
+    -- Rentals (vehicles we hire): five a month, three daily, one KM only and one Fixed + excess, with the
+    -- rates of the rate card of their company and vehicle type.
     for k in 1..5 loop
-      select sd.*, v.vehicle_type, v.target into r from seed_day sd join seed_v v on v.i = sd.i
-      where sd.d = pg_temp.mday(m.m, 1 + (k * 5 + m.m) % 26) and sd.i = 1 + (m.m + k * 2) % 10;
-      continue when r.i is null;
-      insert into public.vehicle_rentals (company_id, booking_ref, vehicle_id, customer, date_from, date_to, method, fuel_included,
-        cost_depreciation_tzs, cost_insurance_tzs, cost_licence_tzs, cost_maintenance_tzs, cost_tyres_tzs, cost_driver_tzs, cost_admin_tzs, cost_fuel_tzs, cost_other_tzs,
-        billable_days, expected_km, markup_pct, rate_from, rental_days, standby_days, fuel_per_day_tzs,
+      select sd.d into r from seed_day sd where sd.d = pg_temp.mday(m.m, 1 + (k * 5 + m.m) % 26) limit 1;
+      continue when r.d is null;
+      select c.*, rc.name as company_name into v_card from public.rental_rate_cards c join public.rental_companies rc on rc.id = c.rental_company_id
+      where c.company_id = v_co and c.deleted_at is null and rc.deleted_at is null
+      order by c.vehicle_type, rc.name offset (m.m * 5 + k) % (select count(*) from public.rental_rate_cards where company_id = v_co and deleted_at is null) limit 1;
+      v_method := case k when 2 then 'km_only' when 4 then 'fixed_excess' else 'daily' end;
+      v_odo := 20000 + ((m.m * 7 + k) * 7919) % 90000;
+      insert into public.vehicle_rentals (company_id, booking_ref, rental_company_id, vehicle_type, registration, date_from, date_to, method,
+        fuel_included, cost_depreciation_tzs, cost_insurance_tzs, cost_licence_tzs, cost_maintenance_tzs, cost_tyres_tzs, cost_driver_tzs, cost_admin_tzs, cost_other_tzs,
+        billable_days, markup_pct, rate_from, daily_rate_tzs, standby_factor, fuel_per_day_tzs, rental_days, standby_days,
         opening_km, closing_km, rate_per_km_tzs, fixed_fee_tzs, included_km, excess_rate_tzs, other_charges_tzs, vat_pct, notes, created_at)
-      values (v_co, 'RNT-2026-' || lpad((m.m * 10 + k)::text, 3, '0'), r.vehicle_id,
-        pg_temp.pick(array['Kilimanjaro Mining Services', 'Coastal Logistics Ltd', 'Bahari Events', 'Mlimani Construction', 'Green Hills Tours']),
-        r.d, r.d + case k when 1 then 14 when 5 then 6 else 9 end,
-        case k when 2 then 'km_only' when 3 then 'fixed_excess' when 4 then 'cost_based' else 'daily' end, k <> 5,
-        case when r.vehicle_type in ('heavy_truck', 'light_truck', 'bus') then 1200000 else 600000 end, 150000, 50000, 300000, 200000, 700000, 100000,
-        case when k = 4 then 900000 else 0 end, 100000,
-        22, 3000, 20, 'costs', case k when 1 then 15 when 5 then 7 else 10 end, case when k = 1 then 2 else 0 end, case when k = 1 then 25000 else 0 end,
-        r.odo_start, r.odo_start + case k when 2 then 1450 when 3 then 2600 when 4 then 1900 else null end,
-        case when k = 2 then 1500 end, case when k = 3 then 3000000 end, case when k = 3 then 2000 end, case when k = 3 then 800 end,
-        case when k = 5 then 30000 else 0 end, case when k in (3, 4) then 18 else 0 end,
-        case k when 1 then 'With driver, fuel included' when 5 then 'Customer buys the fuel' else null end, pg_temp.at(r.d - 3, '10:00'));
+      values (v_co, 'RNT-2026-' || lpad((m.m * 10 + k)::text, 3, '0'), v_card.rental_company_id, v_card.vehicle_type,
+        'T ' || (300 + ((m.m * 5 + k) * 37) % 600) || ' ' || chr(65 + (m.m + k) % 26) || chr(65 + (m.m * 3 + k) % 26) || chr(65 + (k * 7) % 26),
+        r.d, r.d + case k when 1 then 14 when 5 then 6 else 9 end, v_method,
+        v_card.fuel_included, v_card.cost_depreciation_tzs, v_card.cost_insurance_tzs, v_card.cost_licence_tzs, v_card.cost_maintenance_tzs,
+        v_card.cost_tyres_tzs, v_card.cost_driver_tzs, v_card.cost_admin_tzs, v_card.cost_other_tzs,
+        v_card.billable_days, v_card.markup_pct, v_card.rate_from, v_card.daily_rate_tzs, v_card.standby_factor, v_card.fuel_per_day_tzs,
+        case k when 1 then 15 when 5 then 7 else 10 end, case when k = 1 then 2 else 0 end,
+        case when v_method <> 'daily' then v_odo end, case when v_method <> 'daily' then v_odo + case k when 2 then 1450 else 2600 end end,
+        v_card.rate_per_km_tzs, v_card.fixed_fee_tzs, v_card.included_km, v_card.excess_rate_tzs,
+        case when k = 5 then 30000 else 0 end, case when v_method = 'daily' then v_card.daily_vat_pct else v_card.km_vat_pct end,
+        case k when 1 then 'With driver' when 5 then 'Airport pick-up included' else null end, pg_temp.at(r.d - 3, '10:00'));
     end loop;
   end loop;
 end $$;

@@ -1,4 +1,4 @@
-import { Bell, CircleAlert, CircleCheck, CircleX, Clock } from "lucide-react";
+import { Bell, CircleAlert, CircleCheck, CircleX, Clock, MessagesSquare } from "lucide-react";
 
 export function kindIcon(kind: string) {
   switch (kind) {
@@ -8,6 +8,8 @@ export function kindIcon(kind: string) {
       return <CircleX className="size-4 text-danger" aria-hidden="true" />;
     case "anomaly":
       return <CircleAlert className="size-4 text-danger" aria-hidden="true" />;
+    case "message":
+      return <MessagesSquare className="size-4 text-primary" aria-hidden="true" />;
     case "reminder":
       return <Clock className="size-4 text-warning" aria-hidden="true" />;
     default:

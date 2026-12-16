@@ -16,6 +16,8 @@ export type Profile = {
   employment_number: string | null;
   employer: string | null;
   driver_id: string | null;
+  /** Needed for leave: which leave types the person may take. */
+  sex: "male" | "female" | null;
   avatar_url: string | null;
   locale: string;
   is_active: boolean;

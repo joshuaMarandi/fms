@@ -10,7 +10,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/settings/u
   const supabase = await createClient();
 
   const [{ data: profiles }, { data: userRoles }, { data: roles }, { data: ceilings }, { data: resources }, { data: drivers }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, email, phone, job_title, department, is_active, driver_id, company_id").order("full_name"),
+    supabase.from("profiles").select("id, full_name, email, phone, job_title, department, is_active, driver_id, company_id, sex").order("full_name"),
     supabase.from("user_roles").select("user_id, role_id, is_primary"),
     supabase.from("roles").select("id, name, is_system, is_owner, is_admin, company_id").eq("is_developer", false).order("name"),
     supabase.from("admin_ceilings").select("user_id, resource_key"),
@@ -29,6 +29,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/settings/u
       phone: (p.phone as string) ?? null,
       job_title: (p.job_title as string) ?? null,
       department: (p.department as string) ?? null,
+      sex: (p.sex as UserRow["sex"]) ?? null,
       is_active: p.is_active as boolean,
       driver_id: (p.driver_id as string) ?? null,
       primary_role_id: primary?.role_id ?? null,
