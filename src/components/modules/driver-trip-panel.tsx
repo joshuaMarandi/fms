@@ -1,0 +1,425 @@
+"use client";
+
+import * as React from "react";
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import { Flag, Navigation, Timer, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
+import type { PickedLocation } from "@/components/modules/location-picker";
+import { createClient } from "@/lib/supabase/client";
+import { callRpc } from "@/lib/data/records";
+import { formatNumber } from "@/lib/utils";
+import { t } from "@/i18n";
+
+// The map runs in the browser only.
+const LocationPicker = dynamic(
+  () =>
+    import("@/components/modules/location-picker").then(
+      (m) => m.LocationPicker,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-48 animate-pulse rounded-lg bg-muted sm:h-56" />
+    ),
+  },
+);
+
+type Vehicle = {
+  id: string;
+  registration: string;
+  odometer_km: number | null;
+  status: string | null;
+};
+type OpenTrip = {
+  id: string;
+  vehicle_id: string;
+  registration: string | null;
+  departing_location: string;
+  departure_time: string | null;
+  departed_at: string | null;
+  km_start: number;
+};
+
+const EMPTY: PickedLocation = {
+  name: "",
+  lat: null,
+  lng: null,
+  accuracy: null,
+  source: "typed",
+};
+const REVALIDATE = ["/daily-use/km-log"];
+const clock = (d: Date) =>
+  d.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Africa/Dar_es_Salaam",
+  });
+
+/**
+ * The driver's trip, in two taps: Depart (Naondoka) takes where they are, the time and the vehicle's last
+ * km; Arrive (Nimefika) needs only the km end, and takes the time and where they arrived.
+ */
+export function DriverTripPanel({ driverId }: { driverId: string }) {
+  const router = useRouter();
+  const [loaded, setLoaded] = React.useState(false);
+  const [trip, setTrip] = React.useState<OpenTrip | null>(null);
+  const [vehicles, setVehicles] = React.useState<Vehicle[]>([]);
+  const [lastKm, setLastKm] = React.useState<Record<string, number>>({});
+  const [vehicleId, setVehicleId] = React.useState("");
+  const [where, setWhere] = React.useState<PickedLocation>(EMPTY);
+  const [kmEnd, setKmEnd] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [now, setNow] = React.useState(() => new Date());
+
+  const load = React.useCallback(async () => {
+    const supabase = createClient();
+    const [
+      { data: open },
+      { data: cars },
+      { data: activity },
+      { data: lastLog },
+    ] = await Promise.all([
+      supabase.rpc("driver_open_trip"),
+      supabase
+        .from("vehicles")
+        .select("id, registration, odometer_km, status")
+        .is("deleted_at", null)
+        .order("registration"),
+      supabase.from("v_vehicle_activity").select("vehicle_id, last_km_end"),
+      // The vehicle this driver drove last is chosen first.
+      supabase
+        .from("km_logs")
+        .select("vehicle_id")
+        .eq("driver_id", driverId)
+        .is("deleted_at", null)
+        .order("log_date", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    const list = ((cars ?? []) as Vehicle[]).filter(
+      (v) => v.status !== "out_of_service" && v.status !== "disposed",
+    );
+    setVehicles(list);
+    setLastKm(
+      Object.fromEntries(
+        (
+          (activity ?? []) as {
+            vehicle_id: string;
+            last_km_end: number | null;
+          }[]
+        )
+          .filter((a) => a.last_km_end !== null)
+          .map((a) => [a.vehicle_id, Number(a.last_km_end)]),
+      ),
+    );
+    setTrip(((open ?? []) as OpenTrip[])[0] ?? null);
+    setVehicleId(
+      (cur) =>
+        cur || (lastLog?.vehicle_id as string | undefined) || list[0]?.id || "",
+    );
+    setLoaded(true);
+  }, [driverId]);
+
+  React.useEffect(() => {
+    const first = window.setTimeout(() => void load(), 0);
+    const tick = window.setInterval(() => setNow(new Date()), 30000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(tick);
+    };
+  }, [load]);
+
+  const vehicle = vehicles.find((v) => v.id === vehicleId);
+  const kmStart = vehicle ? (lastKm[vehicle.id] ?? vehicle.odometer_km) : null;
+
+  async function depart() {
+    if (!vehicleId) {
+      toast.error(t("trip.choose_vehicle"));
+      return;
+    }
+    if (!where.name.trim()) {
+      toast.error(t("trip.need_from"));
+      return;
+    }
+    setBusy(true);
+    const res = await callRpc<string>(
+      "driver_trip_depart",
+      {
+        p_vehicle: vehicleId,
+        p_location: where.name.trim(),
+        p_lat: where.lat,
+        p_lng: where.lng,
+        p_accuracy: where.accuracy,
+        p_source: where.source,
+      },
+      REVALIDATE,
+    );
+    setBusy(false);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success(t("trip.departed"));
+    setWhere(EMPTY);
+    await load();
+    router.refresh();
+  }
+
+  async function arrive() {
+    if (!trip) return;
+    const end = Number(kmEnd);
+    if (kmEnd.trim() === "" || Number.isNaN(end)) {
+      toast.error(t("trip.need_km_end"));
+      return;
+    }
+    if (end < Number(trip.km_start)) {
+      toast.error(t("trip.km_end_low", { km: formatNumber(trip.km_start, 0) }));
+      return;
+    }
+    if (!where.name.trim()) {
+      toast.error(t("trip.need_to"));
+      return;
+    }
+    setBusy(true);
+    const res = await callRpc<string>(
+      "driver_trip_arrive",
+      {
+        p_trip: trip.id,
+        p_km_end: end,
+        p_destination: where.name.trim(),
+        p_lat: where.lat,
+        p_lng: where.lng,
+        p_accuracy: where.accuracy,
+        p_source: where.source,
+      },
+      REVALIDATE,
+    );
+    setBusy(false);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success(
+      t("trip.arrived", { km: formatNumber(end - Number(trip.km_start), 0) }),
+    );
+    setKmEnd("");
+    setWhere(EMPTY);
+    await load();
+    router.refresh();
+  }
+
+  async function cancel() {
+    if (!trip) return;
+    const res = await callRpc(
+      "driver_trip_cancel",
+      { p_trip: trip.id },
+      REVALIDATE,
+    );
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success(t("trip.cancelled"));
+    setWhere(EMPTY);
+    await load();
+    router.refresh();
+  }
+
+  if (!loaded)
+    return <div className="h-40 animate-pulse rounded-xl border bg-muted/40" />;
+
+  if (trip) {
+    const run =
+      kmEnd.trim() !== "" && !Number.isNaN(Number(kmEnd))
+        ? Number(kmEnd) - Number(trip.km_start)
+        : null;
+    const minutes = trip.departed_at
+      ? Math.max(
+          0,
+          Math.round(
+            (now.getTime() - new Date(trip.departed_at).getTime()) / 60000,
+          ),
+        )
+      : null;
+    return (
+      <Card className="border-primary/40">
+        <CardHeader className="gap-1">
+          <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+            <span className="relative flex size-2.5">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-primary" />
+            </span>
+            {t("trip.in_transit")} · {trip.registration}
+          </CardTitle>
+          <CardDescription>
+            {t("trip.from_at", {
+              place: trip.departing_location,
+              time: (trip.departure_time ?? "").slice(0, 5),
+            })}
+            {minutes !== null
+              ? ` · ${t("trip.on_the_way_for", { time: minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min` })}`
+              : ""}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div className="rounded-lg bg-muted/60 p-3">
+              <span className="block text-xs text-muted-foreground">
+                {t("daily_use.km_log.km_start")}
+              </span>
+              <span className="text-lg font-semibold tabular-nums">
+                {formatNumber(trip.km_start, 0)}
+              </span>
+            </div>
+            <div className="rounded-lg bg-muted/60 p-3">
+              <span className="block text-xs text-muted-foreground">
+                {t("trip.km_run")}
+              </span>
+              <span className="text-lg font-semibold tabular-nums">
+                {run !== null && run >= 0 ? formatNumber(run, 0) : "—"}
+              </span>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="trip-km-end" className="text-sm font-medium">
+              {t("daily_use.km_log.km_end")}
+            </label>
+            <Input
+              id="trip-km-end"
+              type="number"
+              inputMode="numeric"
+              min={Number(trip.km_start)}
+              value={kmEnd}
+              onChange={(e) => setKmEnd(e.target.value)}
+              placeholder={t("trip.km_end_placeholder", {
+                km: formatNumber(trip.km_start, 0),
+              })}
+              className="h-12 text-lg tabular-nums"
+            />
+          </div>
+          <LocationPicker
+            key={`arrive-${trip.id}`}
+            value={where}
+            onChange={setWhere}
+            label={t("trip.arrived_at")}
+            idPrefix="arrive"
+          />
+          <Button
+            type="button"
+            size="lg"
+            className="h-14 w-full text-base"
+            onClick={arrive}
+            disabled={busy}
+          >
+            <Flag className="size-5" /> {t("trip.arrive")}
+          </Button>
+          <div className="flex justify-center">
+            <ConfirmDialog
+              trigger={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground"
+                >
+                  <X /> {t("trip.cancel")}
+                </Button>
+              }
+              title={t("trip.cancel_title")}
+              description={t("trip.cancel_confirm")}
+              confirmLabel={t("trip.cancel")}
+              destructive
+              onConfirm={cancel}
+            />
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader className="gap-1">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Navigation className="size-4" aria-hidden="true" />{" "}
+          {t("trip.start_title")}
+        </CardTitle>
+        <CardDescription>{t("trip.start_hint")}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-1.5">
+          <label htmlFor="trip-vehicle" className="text-sm font-medium">
+            {t("inspections.vehicle")}
+          </label>
+          <Select value={vehicleId} onValueChange={setVehicleId}>
+            <SelectTrigger id="trip-vehicle" className="h-11 w-full">
+              <SelectValue placeholder={t("trip.choose_vehicle")} />
+            </SelectTrigger>
+            <SelectContent>
+              {vehicles.map((v) => (
+                <SelectItem key={v.id} value={v.id}>
+                  {v.registration}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          <div className="rounded-lg bg-muted/60 p-3">
+            <span className="block text-xs text-muted-foreground">
+              {t("daily_use.km_log.km_start")}
+            </span>
+            <span className="text-lg font-semibold tabular-nums">
+              {kmStart !== null && kmStart !== undefined
+                ? formatNumber(kmStart, 0)
+                : "—"}
+            </span>
+          </div>
+          <div className="rounded-lg bg-muted/60 p-3">
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Timer className="size-3" aria-hidden="true" />{" "}
+              {t("daily_use.km_log.departure_time")}
+            </span>
+            <span className="text-lg font-semibold tabular-nums">
+              {clock(now)}
+            </span>
+          </div>
+        </div>
+        <LocationPicker
+          key="depart"
+          value={where}
+          onChange={setWhere}
+          label={t("trip.leaving_from")}
+          idPrefix="depart"
+        />
+        <Button
+          type="button"
+          size="lg"
+          className="h-14 w-full text-base"
+          onClick={depart}
+          disabled={busy || !vehicleId}
+        >
+          <Navigation className="size-5" /> {t("trip.depart")}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
