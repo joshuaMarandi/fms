@@ -446,6 +446,7 @@ export const miscExpenses: ModuleDef = {
   key: "expenses.misc",
   path: "/expenses/misc",
   landOn: "month",
+  listExtra: "misc_summary",
   resource: "expenses.misc",
   table: "misc_expenses",
   title: "expenses.misc.title",

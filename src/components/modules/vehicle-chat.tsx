@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SchemaForm } from "@/components/patterns/schema-form";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { RouteDialogContext } from "@/components/shell/route-dialog";
@@ -45,10 +46,28 @@ const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
  * opens the trip request form; the saved request is submitted and shows in the group as a card. New
  * messages show without reloading (checked every few seconds while the page is open).
  */
-export function VehicleChat({ userId, groups: initialGroups, groupId, initial, people }: { userId: string; groups: ChatGroup[]; groupId: string | null; initial: ChatMessage[]; people: ChatPerson[] }) {
+export function VehicleChat({
+  userId,
+  groups: initialGroups,
+  groupId: initialGroupId,
+  initial,
+  people: initialPeople,
+  compact = false,
+}: {
+  userId: string;
+  groups: ChatGroup[];
+  groupId: string | null;
+  /** The open group's messages and members when the page loaded them; otherwise they load here. */
+  initial?: ChatMessage[];
+  people?: ChatPerson[];
+  /** In the floating chat panel: one column, the groups in a list above the messages. */
+  compact?: boolean;
+}) {
   const can = useCan();
   const [groups, setGroups] = React.useState(initialGroups);
-  const [messages, setMessages] = React.useState(initial);
+  const [groupId, setGroupId] = React.useState(initialGroupId);
+  const [messages, setMessages] = React.useState<ChatMessage[]>(initial ?? []);
+  const [people, setPeople] = React.useState<ChatPerson[]>(initialPeople ?? []);
   const [text, setText] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [requesting, setRequesting] = React.useState(false);
@@ -57,13 +76,15 @@ export function VehicleChat({ userId, groups: initialGroups, groupId, initial, p
   const canRequest = can(TRIPS, "create");
   const canApprove = can(TRIPS, "approve");
 
+  // The group whose messages are shown (a reply for another group, after a switch, is dropped).
+  const loadedFor = React.useRef(initial ? initialGroupId : null);
   const load = React.useCallback(async () => {
     const supabase = createClient();
     const [{ data: rows }, { data: list }] = await Promise.all([
       groupId ? supabase.from("chat_messages").select(SELECT).eq("group_id", groupId).order("created_at", { ascending: false }).limit(300) : Promise.resolve({ data: null }),
       supabase.rpc("chat_my_groups"),
     ]);
-    if (rows) {
+    if (rows && loadedFor.current === groupId) {
       const next = (rows as ChatMessage[]).reverse();
       setMessages((prev) => {
         // Messages that came in while the group is open are read.
@@ -73,6 +94,16 @@ export function VehicleChat({ userId, groups: initialGroups, groupId, initial, p
     }
     if (list) setGroups((list as ChatGroup[]).map((g) => (g.id === groupId ? { ...g, unread: 0 } : g)));
   }, [groupId]);
+
+  // Another group chosen (or nothing loaded yet): its messages and members, and it is read.
+  React.useEffect(() => {
+    if (!groupId || loadedFor.current === groupId) return;
+    loadedFor.current = groupId;
+    const supabase = createClient();
+    void Promise.all([load(), supabase.rpc("chat_group_people", { p_group: groupId }), supabase.rpc("chat_mark_read", { p_group: groupId })]).then(([, { data }]) => {
+      if (loadedFor.current === groupId) setPeople((data ?? []) as ChatPerson[]);
+    });
+  }, [groupId, load]);
 
   React.useEffect(() => {
     const timer = window.setInterval(() => {
@@ -124,34 +155,59 @@ export function VehicleChat({ userId, groups: initialGroups, groupId, initial, p
     );
   }
 
-  return (
-    <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
-      <Card className="gap-0 py-0">
-        <CardHeader className="border-b py-3">
-          <CardTitle className="text-sm">{t("chat.groups")}</CardTitle>
-        </CardHeader>
-        <nav aria-label={t("chat.groups")} className="max-h-[70svh] overflow-y-auto p-1.5">
-          {groups.map((g) => (
-            <Link
-              key={g.id}
-              href={`/daily-use/chat?group=${g.id}`}
-              aria-current={g.id === groupId ? "page" : undefined}
-              className={cn("flex items-start gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-muted", g.id === groupId && "bg-muted")}
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate font-medium">{g.name}</span>
-                  {g.last_at ? <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{formatDate(g.last_at)}</span> : null}
-                </div>
-                <p className="truncate text-xs text-muted-foreground">{preview(g)}</p>
-              </div>
-              {g.unread > 0 && g.id !== groupId ? <Badge className="mt-0.5 h-5 min-w-5 justify-center px-1.5 tabular-nums">{g.unread}</Badge> : null}
-            </Link>
-          ))}
-        </nav>
-      </Card>
+  const choose = (id: string) => {
+    setMessages([]);
+    setPeople([]);
+    setGroupId(id);
+  };
 
-      <Card className="gap-0 py-0">
+  return (
+    <div className={cn(compact ? "flex h-full min-h-0 flex-col gap-3" : "grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]")}>
+      {compact ? (
+        groups.length > 1 ? (
+          <Select value={groupId ?? undefined} onValueChange={choose}>
+            <SelectTrigger className="w-full" aria-label={t("chat.groups")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {groups.map((g) => (
+                <SelectItem key={g.id} value={g.id}>
+                  {g.name}
+                  {g.unread > 0 && g.id !== groupId ? ` (${g.unread})` : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null
+      ) : (
+        <Card className="gap-0 py-0">
+          <CardHeader className="border-b py-3">
+            <CardTitle className="text-sm">{t("chat.groups")}</CardTitle>
+          </CardHeader>
+          <nav aria-label={t("chat.groups")} className="max-h-[70svh] overflow-y-auto p-1.5">
+            {groups.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => choose(g.id)}
+                aria-current={g.id === groupId ? "true" : undefined}
+                className={cn("flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted", g.id === groupId && "bg-muted")}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-medium">{g.name}</span>
+                    {g.last_at ? <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{formatDate(g.last_at)}</span> : null}
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">{preview(g)}</p>
+                </div>
+                {g.unread > 0 && g.id !== groupId ? <Badge className="mt-0.5 h-5 min-w-5 justify-center px-1.5 tabular-nums">{g.unread}</Badge> : null}
+              </button>
+            ))}
+          </nav>
+        </Card>
+      )}
+
+      <Card className={cn("gap-0 py-0", compact && "min-h-0 flex-1")}>
         <CardHeader className="flex flex-row items-center justify-between gap-3 border-b py-3">
           <CardTitle className="flex min-w-0 items-center gap-2 text-base">
             <MessagesSquare className="size-4 shrink-0" aria-hidden="true" />
@@ -176,8 +232,8 @@ export function VehicleChat({ userId, groups: initialGroups, groupId, initial, p
             </PopoverContent>
           </Popover>
         </CardHeader>
-        <CardContent className="space-y-3 p-3 md:p-4">
-          <div ref={listRef} className="h-[55svh] space-y-3 overflow-y-auto pr-1" role="log" aria-live="polite" aria-label={group?.name}>
+        <CardContent className={cn("space-y-3 p-3 md:p-4", compact && "flex min-h-0 flex-1 flex-col")}>
+          <div ref={listRef} className={cn("space-y-3 overflow-y-auto pr-1", compact ? "min-h-0 flex-1" : "h-[55svh]")} role="log" aria-live="polite" aria-label={group?.name}>
             {messages.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">{t("chat.empty")}</p> : null}
             {messages.map((m, i) => {
               if (m.kind === "status") return <StatusLine key={m.id} m={m} />;

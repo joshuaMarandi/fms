@@ -1117,6 +1117,88 @@ export async function ListExtra({ name, searchParams, landOn }: { name: string; 
         </>
       );
     }
+    case "tyre_summary":
+    case "tyre_cost_summary":
+    case "wash_summary":
+    case "wash_cost_summary": {
+      // Tyre and wash requests in the chosen dates: Vehicle operations shows where the requests stand,
+      // Fleet expenses what the approved ones cost.
+      const tyres = name.startsWith("tyre");
+      const costView = name.endsWith("_cost_summary");
+      const money = tyres ? "total_cost_tzs" : "cost_tzs";
+      let q = supabase
+        .from(tyres ? "tyre_requests" : "wash_requests")
+        .select(`status, vehicle_id, ${money}${tyres ? ", quantity" : ", service_provider"}`)
+        .is("deleted_at", null)
+        .limit(10000);
+      if (range) q = q.gte("request_date", range.from).lte("request_date", range.to);
+      const { data } = await q;
+      type Row = { status: string; vehicle_id: string | null; total_cost_tzs?: number | null; cost_tzs?: number | null; quantity?: number | null; service_provider?: string | null };
+      const all = (data ?? []) as unknown as Row[];
+      const done = all.filter((r) => r.status === "approved" || r.status === "completed");
+      const cost = (rows: Row[]) => rows.reduce((s, r) => s + Number(r[money] ?? 0), 0);
+      const vehicles = (rows: Row[]) => new Set(rows.map((r) => r.vehicle_id).filter(Boolean)).size;
+      const qty = (rows: Row[]) => rows.reduce((s, r) => s + Number(r.quantity ?? 0), 0);
+      const waiting = all.filter((r) => r.status === "submitted").length;
+      const rejected = all.filter((r) => r.status === "rejected").length;
+      const k = tyres ? "expenses.tyres.tile" : "expenses.washing.tile";
+      // The provider used most (washes).
+      const providers = new Map<string, number>();
+      for (const r of done) if (r.service_provider) providers.set(r.service_provider, (providers.get(r.service_provider) ?? 0) + 1);
+      const top = [...providers.entries()].sort((a, b) => b[1] - a[1])[0];
+      const units = tyres ? qty(done) : done.length;
+      const tiles = costView
+        ? [
+            { label: t(`${k}.cost`), value: formatTzs(cost(done)), sub: t(`${k}.approved_count`, { count: done.length }) },
+            tyres
+              ? { label: t("expenses.tyres.tile.tyres"), value: formatNumber(qty(done)), sub: t("expenses.tyres.tile.tyres_sub") }
+              : { label: t("expenses.washing.tile.washes"), value: formatNumber(done.length), sub: top ? t("expenses.washing.tile.top_provider", { name: top[0] }) : undefined },
+            { label: t(`${k}.vehicles`), value: formatNumber(vehicles(done)), sub: t(`${k}.vehicles_sub`) },
+            { label: t(`${k}.average`), value: units ? formatTzs(cost(done) / units) : "—", sub: t(`${k}.average_sub`) },
+          ]
+        : [
+            { label: t(`${k}.requests`), value: formatNumber(all.length), sub: t(`${k}.vehicles_count`, { count: vehicles(all) }) },
+            { label: t(`${k}.waiting`), value: formatNumber(waiting), tone: waiting ? ("warning" as const) : undefined, sub: rejected ? t(`${k}.rejected_count`, { count: rejected }) : undefined },
+            tyres
+              ? { label: t("expenses.tyres.tile.tyres"), value: formatNumber(qty(done)), sub: t("expenses.tyres.tile.tyres_sub") }
+              : { label: t("expenses.washing.tile.washes"), value: formatNumber(done.length), sub: top ? t("expenses.washing.tile.top_provider", { name: top[0] }) : undefined },
+            { label: t(`${k}.cost`), value: formatTzs(cost(done)), sub: t(`${k}.approved_count`, { count: done.length }) },
+          ];
+      return (
+        <>
+          <SummaryDates label={when} />
+          <HubSummary tiles={tiles} />
+        </>
+      );
+    }
+    case "misc_summary": {
+      // Miscellaneous expenses in the chosen dates: recorded here or verified petty cash.
+      let q = supabase.from("misc_expenses").select("source, vehicle_id, amount_tzs").is("deleted_at", null).limit(10000);
+      if (range) q = q.gte("expense_date", range.from).lte("expense_date", range.to);
+      const { data } = await q;
+      const rows = (data ?? []) as { source: string | null; vehicle_id: string | null; amount_tzs: number | null }[];
+      const sum = (list: typeof rows) => list.reduce((s, r) => s + Number(r.amount_tzs ?? 0), 0);
+      const petty = rows.filter((r) => r.source === "petty_cash");
+      const direct = rows.filter((r) => r.source !== "petty_cash");
+      const forVehicles = rows.filter((r) => r.vehicle_id);
+      return (
+        <>
+          <SummaryDates label={when} />
+          <HubSummary
+            tiles={[
+              { label: t("expenses.misc.tile.total"), value: formatTzs(sum(rows)), sub: t("expenses.misc.tile.count", { count: rows.length }) },
+              { label: t("expenses.misc.tile.direct"), value: formatTzs(sum(direct)), sub: t("expenses.misc.tile.count", { count: direct.length }) },
+              { label: t("expenses.misc.tile.petty_cash"), value: formatTzs(sum(petty)), sub: t("expenses.misc.tile.count", { count: petty.length }) },
+              {
+                label: t("expenses.misc.tile.vehicles"),
+                value: formatTzs(sum(forVehicles)),
+                sub: t("expenses.misc.tile.vehicles_sub", { count: new Set(forVehicles.map((r) => r.vehicle_id)).size, general: formatTzs(sum(rows) - sum(forVehicles)) }),
+              },
+            ]}
+          />
+        </>
+      );
+    }
     case "trip_summary": {
       // Vehicle requests for the chosen dates (all time by default).
       let q = supabase.from("vehicle_requests").select("status, trip_type, requested_at").is("deleted_at", null).limit(10000);

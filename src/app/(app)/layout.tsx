@@ -13,6 +13,7 @@ import { HeaderToolsProvider } from "@/components/shell/header-tools";
 import { WaitingRequestsGate } from "@/components/shell/waiting-requests-gate";
 import { MaintenanceScreen } from "@/components/shell/maintenance-screen";
 import { MaintenanceBar } from "@/components/shell/maintenance-bar";
+import { ChatLauncher } from "@/components/shell/chat-launcher";
 import { requireSession } from "@/lib/auth/session";
 import { loadMaintenance } from "@/lib/maintenance";
 import { createClient } from "@/lib/supabase/server";
@@ -73,6 +74,7 @@ export default async function AppLayout({ children, modal }: LayoutProps<"/">) {
               <div className="mx-auto w-full max-w-350 space-y-6">{blocked ? <SubscriptionBlocked subscription={session.subscription} companyName={session.company?.name ?? null} /> : children}</div>
             </main>
             {session.isDriverOnly ? <DriverBottomNav /> : null}
+            {!session.platformMode && !blocked ? <ChatLauncher /> : null}
             {/* "New" forms opened from inside the app show here, in a dialog over the page. */}
             {blocked ? null : modal}
           </SidebarInset>

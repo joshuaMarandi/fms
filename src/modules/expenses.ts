@@ -498,6 +498,7 @@ export const tyreRequests: ModuleDef = {
   key: "expenses.tyres",
   path: "/expenses/tyres",
   landOn: "month",
+  listExtra: "tyre_summary",
   resource: "expenses.tyres",
   table: "tyre_requests",
   title: "expenses.tyres.title",
@@ -568,6 +569,7 @@ export const washRequests: ModuleDef = {
   key: "expenses.washing",
   path: "/expenses/washing",
   landOn: "month",
+  listExtra: "wash_summary",
   resource: "expenses.washing",
   table: "wash_requests",
   title: "expenses.washing.title",
@@ -629,8 +631,9 @@ export const washRequests: ModuleDef = {
  * Fleet expenses > Tyres cost and Car wash cost: the approved tyre and wash requests of Vehicle
  * operations, read only (they are recorded and opened there).
  */
-const costView = (base: ModuleDef, key: string, path: string, title: string, description: string, exportName: string): ModuleDef => ({
+const costView = (base: ModuleDef, key: string, path: string, title: string, description: string, exportName: string, listExtra: string): ModuleDef => ({
   ...base,
+  listExtra,
   key,
   path,
   viewOnly: true,
@@ -641,8 +644,8 @@ const costView = (base: ModuleDef, key: string, path: string, title: string, des
   // Every request (a cost list): not one row per vehicle.
   list: { ...base.list, latestPer: undefined, columns: base.list.columns.filter((c) => c.key !== "records_count"), in: { status: ["approved", "completed"] } },
 });
-export const tyreCost = costView(tyreRequests, "expenses.tyres.cost", "/expenses/tyres-cost", "expenses.tyres_cost.title", "expenses.tyres_cost.description", "tyres-cost");
-export const washCost = costView(washRequests, "expenses.washing.cost", "/expenses/wash-cost", "expenses.wash_cost.title", "expenses.wash_cost.description", "car-wash-cost");
+export const tyreCost = costView(tyreRequests, "expenses.tyres.cost", "/expenses/tyres-cost", "expenses.tyres_cost.title", "expenses.tyres_cost.description", "tyres-cost", "tyre_cost_summary");
+export const washCost = costView(washRequests, "expenses.washing.cost", "/expenses/wash-cost", "expenses.wash_cost.title", "expenses.wash_cost.description", "car-wash-cost", "wash_cost_summary");
 
 /** The company's trainings (Settings > Company > Training matrix), each with its own certificate. */
 type CourseOption = Option & { certificate?: string; validity_months?: number | null };
