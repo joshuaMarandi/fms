@@ -7,6 +7,7 @@ import { ReminderChip, StatusChip } from "@/components/patterns/status-chip";
 import { requireSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatNumber, todayISO } from "@/lib/utils";
+import { TripDialogButton } from "@/components/shell/start-trip-button";
 import { t } from "@/i18n";
 
 /** Driver role: no charts. A Today screen with vehicle, tasks and personal reminders. */
@@ -16,18 +17,23 @@ export async function DriverToday() {
   const today = todayISO();
   const driverId = session.profile.driver_id;
 
-  const [{ data: assignment }, { data: inspection }, { data: kmLog }, { data: reminders }, { data: requests }] = await Promise.all([
+  const [{ data: assignment }, { data: inspection }, { data: kmLog }, { data: reminders }, { data: requests }, { data: openTrip }, { data: cars }] = await Promise.all([
     driverId
-      ? supabase.from("vehicle_assignments").select("vehicle:vehicles(id, registration, make, model, odometer_km), request:vehicle_requests(date_needed, date_to, destination)").eq("driver_id", driverId).order("assigned_at", { ascending: false }).limit(1).maybeSingle()
+      ? supabase.from("vehicle_assignments").select("vehicle_id, request:vehicle_requests(date_needed, date_to, destination)").eq("driver_id", driverId).order("assigned_at", { ascending: false }).limit(1).maybeSingle()
       : { data: null },
     driverId ? supabase.from("daily_inspections").select("id, remark, vehicle_id").eq("driver_id", driverId).eq("inspection_date", today).is("deleted_at", null).limit(1).maybeSingle() : { data: null },
     driverId ? supabase.from("km_logs").select("id, total_km, trip_count, vehicle_id").eq("driver_id", driverId).eq("log_date", today).is("deleted_at", null).limit(1).maybeSingle() : { data: null },
     supabase.from("reminders").select("title, due_date, reminder_type").is("deleted_at", null).neq("status", "done").not("driver_id", "is", null).order("due_date").limit(6),
     driverId ? supabase.from("fuel_requests").select("id, request_date, status, approved_l").eq("driver_id", driverId).is("deleted_at", null).order("request_date", { ascending: false }).limit(3) : { data: [] },
+    // The trip on its way (started with Depart): finished here with Nimefika.
+    driverId ? supabase.rpc("driver_open_trip") : { data: [] },
+    // Vehicle details without Fleet rights.
+    driverId ? supabase.rpc("driver_vehicle_choices") : { data: [] },
   ]);
+  const trip = ((openTrip ?? []) as { registration: string | null; departing_location: string; departure_time: string | null; km_start: number }[])[0] ?? null;
 
-  const a = assignment as { vehicle: { id: string; registration: string; make: string; model: string; odometer_km: number } | null; request: { date_needed: string; date_to: string | null; destination: string } | null } | null;
-  const vehicle = a?.vehicle ?? null;
+  const a = assignment as { vehicle_id: string | null; request: { date_needed: string; date_to: string | null; destination: string } | null } | null;
+  const vehicle = ((cars ?? []) as { id: string; registration: string; make: string; model: string; odometer_km: number }[]).find((v) => v.id === a?.vehicle_id) ?? null;
   const insp = inspection as { id: string; remark: string; vehicle_id: string } | null;
   const log = kmLog as { id: string; total_km: number; trip_count: number } | null;
 
@@ -40,6 +46,25 @@ export async function DriverToday() {
   return (
     <>
       <PageHeader title={t("dashboard.today")} description={t("dashboard.today_description")} />
+      {trip ? (
+        <Card className="border-primary/40">
+          <CardHeader className="gap-1">
+            <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+              <span className="relative flex size-2.5">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />
+                <span className="relative inline-flex size-2.5 rounded-full bg-primary" />
+              </span>
+              {t("trip.in_transit")} · {trip.registration}
+            </CardTitle>
+            <CardDescription>
+              {t("trip.from_at", { place: trip.departing_location, time: (trip.departure_time ?? "").slice(0, 5) })} · {t("daily_use.km_log.km_start")} {formatNumber(trip.km_start)}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <TripDialogButton label={t("trip.arrive")} size="lg" className="h-14 w-full text-base" />
+          </CardContent>
+        </Card>
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("dashboard.my_vehicle")}</CardTitle>

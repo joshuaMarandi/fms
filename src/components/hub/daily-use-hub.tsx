@@ -37,13 +37,33 @@ export async function DailyUseHub({ kind, searchParams }: { kind: "km_log" | "fu
   // Lands on the current month; other dates (or any date) from the filter.
   const range = rangeFromParams(searchParams, { defaultMonth: true });
   const supabase = await createClient();
-  const [rows, { data: totalRows }, { data: schedules }] = await Promise.all([
+  const table = kind === "km_log" ? "km_logs" : kind === "fuel_log" ? "fuel_requests" : "fuel_issues";
+  const dateCol = kind === "km_log" ? "log_date" : kind === "fuel_log" ? "request_date" : "issue_date";
+  const driverOnly = session.isDriverOnly && !!session.profile.driver_id;
+  const [allRows, { data: totalRows }, { data: schedules }, { data: openTrips }, { data: myOpen }, { data: mine }] = await Promise.all([
     loadHubVehicles(),
     supabase.rpc("vehicle_totals", { p_kind: kind === "km_log" ? "km_log" : kind === "fuel_log" ? "fuel_requests" : "fuel_issues", p_from: range?.from ?? null, p_to: range?.to ?? null }),
     kind === "km_log"
       ? supabase.from("service_schedules").select("vehicle_id, next_service_km").is("deleted_at", null).order("created_at", { ascending: false })
       : Promise.resolve({ data: [] as { vehicle_id: string; next_service_km: number | null }[] }),
+    // Vehicles on the way (a trip started with Depart, not arrived yet).
+    kind === "km_log" ? supabase.from("km_log_trips").select("km_logs!inner(vehicle_id)").is("km_end", null).is("deleted_at", null) : Promise.resolve({ data: [] }),
+    kind === "km_log" && driverOnly ? supabase.rpc("driver_open_trip") : Promise.resolve({ data: [] }),
+    // A driver: the vehicles of their own records (newest first), for the list and each one's last date.
+    driverOnly ? supabase.from(table).select(`vehicle_id, ${dateCol}`).is("deleted_at", null).order(dateCol, { ascending: false }).limit(2000) : Promise.resolve({ data: [] }),
   ]);
+  const onTrip = new Set<string>([
+    ...((openTrips ?? []) as { km_logs: { vehicle_id: string } | { vehicle_id: string }[] | null }[]).flatMap((r) => (Array.isArray(r.km_logs) ? r.km_logs : r.km_logs ? [r.km_logs] : []).map((l) => l.vehicle_id)),
+    ...((myOpen ?? []) as { vehicle_id: string }[]).map((r) => r.vehicle_id),
+  ]);
+  // A driver sees the vehicles they have driven (and the one on the way), not the whole fleet.
+  const myLast = new Map<string, string>();
+  for (const r of (mine ?? []) as Record<string, string>[]) if (!myLast.has(r.vehicle_id)) myLast.set(r.vehicle_id, r[dateCol]);
+  const rows = driverOnly
+    ? allRows
+        .filter((r) => myLast.has(r.id) || onTrip.has(r.id))
+        .map((r) => (kind === "km_log" && !r.a.last_km_log_date && myLast.has(r.id) ? { ...r, a: { ...r.a, last_km_log_date: myLast.get(r.id) } } : r))
+    : allRows;
   // The current schedule of each vehicle is its newest row.
   const nextService = new Map<string, number | null>();
   for (const s of (schedules ?? []) as { vehicle_id: string; next_service_km: number | null }[]) if (!nextService.has(s.vehicle_id)) nextService.set(s.vehicle_id, s.next_service_km);
@@ -89,7 +109,7 @@ export async function DailyUseHub({ kind, searchParams }: { kind: "km_log" | "fu
       const last = r.a.last_km_log_date as string | null;
       const tot = totals.get(r.id);
       const late = missed(r);
-      const chip: HubVehicle["chip"] = !last ? { label: t("hub.no_km_log"), tone: late ? "danger" : "neutral" } : last === today ? { label: t("hub.logged_today"), tone: "success" } : { label: t("hub.last_log", { date: formatDate(last) }), tone: late ? "danger" : "info" };
+      const chip: HubVehicle["chip"] = onTrip.has(r.id) ? { label: t("trip.in_transit"), tone: "info" } : !last ? { label: t("hub.no_km_log"), tone: late ? "danger" : "neutral" } : last === today ? { label: t("hub.logged_today"), tone: "success" } : { label: t("hub.last_log", { date: formatDate(last) }), tone: late ? "danger" : "info" };
       return {
         ...base(r),
         chip,

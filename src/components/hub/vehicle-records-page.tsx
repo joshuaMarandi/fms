@@ -205,7 +205,10 @@ export async function VehicleRecordsPage({
 
   const [{ data, error }, { data: vehicles }] = await Promise.all([
     query,
-    supabase.from("vehicles").select("id, registration, make, model").is("deleted_at", null).order("registration"),
+    // A driver has no Fleet rights: the vehicles' names come from driver_vehicle_choices.
+    session.isDriverOnly && session.profile.driver_id
+      ? supabase.rpc("driver_vehicle_choices")
+      : supabase.from("vehicles").select("id, registration, make, model").is("deleted_at", null).order("registration"),
   ]);
   const rows = ((data ?? []) as unknown as Row[]).map((r) => (def.list.derive ? { ...r, ...def.list.derive(r) } : r));
   // Maintenance and repair: the other tabs of the same vehicle and dates.

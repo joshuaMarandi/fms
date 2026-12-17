@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getSession } from "@/lib/auth/session";
 
 export type HubRow = {
   id: string;
@@ -15,8 +16,13 @@ export type HubRow = {
 /** Vehicles with their per-vehicle activity (v_vehicle_activity) and safety flag. */
 export async function loadHubVehicles(): Promise<HubRow[]> {
   const supabase = await createClient();
+  // A driver has no Fleet rights: the company's vehicles come from driver_vehicle_choices.
+  const session = await getSession();
+  const driver = !!session?.isDriverOnly && !!session.profile.driver_id;
   const [{ data: vehicles }, { data: activity }, { data: safety }] = await Promise.all([
-    supabase.from("vehicles").select("id, registration, make, model, odometer_km, status, status_reason").is("deleted_at", null).order("registration"),
+    driver
+      ? supabase.rpc("driver_vehicle_choices")
+      : supabase.from("vehicles").select("id, registration, make, model, odometer_km, status, status_reason").is("deleted_at", null).order("registration"),
     supabase.from("v_vehicle_activity").select("*"),
     supabase.from("v_vehicle_safety").select("vehicle_id, not_safe_for_use"),
   ]);
