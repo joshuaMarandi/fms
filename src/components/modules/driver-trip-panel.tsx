@@ -91,43 +91,31 @@ export function DriverTripPanel({ driverId }: { driverId: string }) {
 
   const load = React.useCallback(async () => {
     const supabase = createClient();
-    const [
-      { data: open },
-      { data: cars },
-      { data: activity },
-      { data: lastLog },
-    ] = await Promise.all([
-      supabase.rpc("driver_open_trip"),
-      supabase
-        .from("vehicles")
-        .select("id, registration, odometer_km, status")
-        .is("deleted_at", null)
-        .order("registration"),
-      supabase.from("v_vehicle_activity").select("vehicle_id, last_km_end"),
-      // The vehicle this driver drove last is chosen first.
-      supabase
-        .from("km_logs")
-        .select("vehicle_id")
-        .eq("driver_id", driverId)
-        .is("deleted_at", null)
-        .order("log_date", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    ]);
-    const list = ((cars ?? []) as Vehicle[]).filter(
+    const [{ data: open }, { data: cars }, { data: lastLog }] =
+      await Promise.all([
+        supabase.rpc("driver_open_trip"),
+        // The company's vehicles with each one's last km end (from every driver's trips).
+        supabase.rpc("driver_vehicle_choices"),
+        // The vehicle this driver drove last is chosen first.
+        supabase
+          .from("km_logs")
+          .select("vehicle_id")
+          .eq("driver_id", driverId)
+          .is("deleted_at", null)
+          .order("log_date", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+    const all = (cars ?? []) as (Vehicle & { last_km_end: number | null })[];
+    const list = all.filter(
       (v) => v.status !== "out_of_service" && v.status !== "disposed",
     );
     setVehicles(list);
     setLastKm(
       Object.fromEntries(
-        (
-          (activity ?? []) as {
-            vehicle_id: string;
-            last_km_end: number | null;
-          }[]
-        )
-          .filter((a) => a.last_km_end !== null)
-          .map((a) => [a.vehicle_id, Number(a.last_km_end)]),
+        all
+          .filter((v) => v.last_km_end !== null)
+          .map((v) => [v.id, Number(v.last_km_end)]),
       ),
     );
     setTrip(((open ?? []) as OpenTrip[])[0] ?? null);

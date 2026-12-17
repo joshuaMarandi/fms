@@ -326,6 +326,8 @@ function FieldRenderer({ field: f, form, ctx, disabled, recordId, schema, prefix
   const values = form.watch();
   const scopeValues = prefix ? (getPath(values, prefix) as Record<string, unknown>) ?? {} : values;
   if (!conditionMet(f.showWhen, scopeValues)) return null;
+  // A driver's own record: the driver is them, so the field is not asked.
+  if (f.selfForDriver && ctx.session.driverId && (!recordId || !scopeValues[f.name] || scopeValues[f.name] === ctx.session.driverId)) return null;
   const error = getPath(form.formState.errors, name) as { message?: string } | undefined;
   const id = `f-${name.replace(/\./g, "-")}`;
   const label = tl(f.labelBy?.(scopeValues) ?? f.label);

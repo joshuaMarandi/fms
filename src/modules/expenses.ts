@@ -20,7 +20,7 @@ const num = (v: unknown) => (v === "" || v === null || v === undefined ? NaN : N
 const safe = (v: number) => (Number.isNaN(v) || !Number.isFinite(v) ? null : v);
 
 const vehicleField: Field = { name: "vehicle_id", label: "inspections.vehicle", control: "select", source: "vehicles", required: true };
-const driverField: Field = { name: "driver_id", label: "inspections.driver_name", control: "select", source: "drivers", description: "Auto: the current driver when left empty" };
+const driverField: Field = { name: "driver_id", label: "inspections.driver_name", control: "select", source: "drivers", description: "Auto: the current driver when left empty", selfForDriver: true };
 
 export const fuelExpenses: ModuleDef = {
   key: "expenses.fuel",

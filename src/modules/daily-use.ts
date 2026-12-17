@@ -64,7 +64,7 @@ export const kmLogs: ModuleDef = {
       {
         fields: [
           { name: "vehicle_id", label: "inspections.vehicle", control: "select", source: "vehicles", required: true },
-          { name: "driver_id", label: "inspections.driver_name", control: "select", source: "drivers", description: "Auto: the current driver when left empty" },
+          { name: "driver_id", label: "inspections.driver_name", control: "select", source: "drivers", description: "Auto: the current driver when left empty", selfForDriver: true },
           { name: "log_date", label: "common.date", control: "date", required: true },
           {
             name: "trips",
@@ -145,7 +145,7 @@ export const kmLogs: ModuleDef = {
 };
 
 const fuelDriverFields: Field[] = [
-  { name: "driver_id", label: "inspections.driver_name", control: "select", source: "drivers", description: "Auto: the current driver when left empty" },
+  { name: "driver_id", label: "inspections.driver_name", control: "select", source: "drivers", description: "Auto: the current driver when left empty", selfForDriver: true },
   { name: "vehicle_id", label: "inspections.vehicle", control: "select", source: "vehicles", required: true },
   {
     name: "tank_capacity",

@@ -106,6 +106,7 @@ const inspectionCore = (childFk: string): Field[] => [
     control: "select",
     source: "drivers",
     description: "Auto: the current driver when left empty",
+    selfForDriver: true,
   },
   { name: "vehicle_id", label: "inspections.vehicle", control: "select", source: "vehicles", required: true },
   { name: "inspection_date", label: "inspections.date", control: "date", required: true },

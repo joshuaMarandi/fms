@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getSession } from "@/lib/auth/session";
 import type { Option, OptionSource } from "@/lib/forms/schema";
 import { TRAINING_COURSE_SELECT } from "@/lib/training-matrix";
 import { DEFAULT_SHIFTS } from "@/lib/shifts";
@@ -130,6 +131,12 @@ export async function loadOptions(sources: OptionSource[]): Promise<LoadedOption
     sources.map(async (s) => {
       switch (s) {
         case "vehicles": {
+          // A driver chooses from the company's vehicles (no Fleet rights needed), with each one's last km.
+          if ((await getSession())?.profile.driver_id) {
+            const { data } = await supabase.rpc("driver_vehicle_choices");
+            out.vehicles = ((data ?? []) as Record<string, unknown>[]).map((v) => ({ ...v, value: v.id as string, label: `${v.registration} (${v.make} ${v.model})` }));
+            break;
+          }
           const [{ data }, { data: activity }] = await Promise.all([
             supabase.from("vehicles").select("id, registration, make, model, odometer_km, fuel_tank_capacity_l, target_km_per_l, yom, owner_name, status, engine_type").is("deleted_at", null).order("registration"),
             supabase.from("v_vehicle_activity").select("vehicle_id, last_km_end, last_km_destination, last_fuel_odometer, last_fuel_filled"),
