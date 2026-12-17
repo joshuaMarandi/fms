@@ -6,19 +6,19 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Maximize2, MessagesSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { VehicleChat, type ChatGroup } from "@/components/modules/vehicle-chat";
+import { VehicleChat, type ChatTrip } from "@/components/modules/vehicle-chat";
 import { useCan, usePermissions } from "@/components/permissions/provider";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 
 const POLL_MS = 30000;
-/** The pages that show the chat button: trip requests (the list and each request). */
-const SHOWN_ON = ["/daily-use/trip-requests"];
+const BASE = "/daily-use/trip-requests";
+const TRIP_PAGE = /^\/daily-use\/trip-requests\/([0-9a-f-]{36})$/i;
 
 /**
- * The vehicle chat as a floating button on the trip request pages: it shows the unread messages and
- * opens the chat in a side panel, so a vehicle can be requested (or answered) without leaving the page.
+ * The vehicle chat as a floating button on the trip request pages, with the unread messages. It opens
+ * the chat in a side panel: on a trip request, that trip's chat; on the list, the list of trips.
  */
 export function ChatLauncher() {
   const pathname = usePathname();
@@ -26,21 +26,21 @@ export function ChatLauncher() {
   const can = useCan();
   const { session } = usePermissions();
   // Not over a form being filled in (on a phone its Save bar is at the bottom of the screen).
-  const shown =
-    SHOWN_ON.some((p) => pathname === p || pathname.startsWith(`${p}/`)) && !pathname.endsWith("/new") && !editing && can("daily_use.trip_requests.chat", "view");
+  const shown = (pathname === BASE || pathname.startsWith(`${BASE}/`)) && !pathname.endsWith("/new") && !editing && can("daily_use.trip_requests.chat", "view");
+  const tripId = TRIP_PAGE.exec(pathname)?.[1] ?? null;
   const [open, setOpen] = React.useState(false);
-  const [groups, setGroups] = React.useState<ChatGroup[] | null>(null);
+  const [unread, setUnread] = React.useState(0);
 
   const load = React.useCallback(async () => {
-    const { data } = await createClient().rpc("chat_my_groups");
-    if (data) setGroups(data as ChatGroup[]);
+    const { data } = await createClient().rpc("chat_my_trips", { p_search: null, p_status: null, p_limit: 150 });
+    if (data) setUnread((data as ChatTrip[]).reduce((n, x) => n + x.unread, 0));
   }, []);
 
   React.useEffect(() => {
-    if (!shown) return;
+    if (!shown || open) return;
     const first = window.setTimeout(() => void load(), 0);
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible" && !open) void load();
+      if (document.visibilityState === "visible") void load();
     }, POLL_MS);
     return () => {
       window.clearTimeout(first);
@@ -48,20 +48,16 @@ export function ChatLauncher() {
     };
   }, [shown, open, load]);
 
-  if (!shown || !groups?.length) return null;
-  const unread = groups.reduce((n, g) => n + g.unread, 0);
-  // Opens on the group with something new, else the latest.
-  const start = groups.find((g) => g.unread > 0) ?? groups[0]!;
-
+  if (!shown) return null;
   return (
     <>
       <Button
         type="button"
         size="icon"
         onClick={() => setOpen(true)}
-        className={cn("fixed right-4 z-40 size-14 rounded-full shadow-lg md:right-6 md:bottom-6", session.isDriverOnly ? "bottom-24" : "bottom-4")}
+        className={cn("no-print fixed right-4 z-40 size-14 rounded-full shadow-lg md:right-6 md:bottom-6", session.isDriverOnly ? "bottom-24" : "bottom-4")}
         aria-label={unread ? t("chat.open_unread", { count: unread }) : t("chat.open")}
-        title={t("chat.open")}
+        title={tripId ? t("chat.open_trip") : t("chat.open")}
       >
         <MessagesSquare className="size-6" />
         {unread > 0 ? (
@@ -70,26 +66,20 @@ export function ChatLauncher() {
           </span>
         ) : null}
       </Button>
-      <Sheet
-        open={open}
-        onOpenChange={(v) => {
-          setOpen(v);
-          if (!v) void load();
-        }}
-      >
-        <SheetContent side="right" className="flex w-full flex-col gap-3 p-4 sm:max-w-lg">
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="right" className="flex h-svh w-full flex-col gap-3 p-3 sm:max-w-md md:p-4">
           <SheetHeader className="flex-row items-start justify-between gap-2 p-0 pr-8">
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <SheetTitle>{t("chat.title")}</SheetTitle>
-              <SheetDescription>{t("chat.panel_hint")}</SheetDescription>
+              <SheetDescription className="hidden sm:block">{t("chat.panel_hint")}</SheetDescription>
             </div>
             <Button asChild variant="ghost" size="icon" className="size-8 shrink-0" title={t("chat.full_page")}>
-              <Link href={`/daily-use/chat?group=${start.id}`} onClick={() => setOpen(false)} aria-label={t("chat.full_page")}>
+              <Link href={tripId ? `/daily-use/chat?trip=${tripId}` : "/daily-use/chat"} onClick={() => setOpen(false)} aria-label={t("chat.full_page")}>
                 <Maximize2 />
               </Link>
             </Button>
           </SheetHeader>
-          {open ? <VehicleChat compact userId={session.userId} groups={groups} groupId={start.id} /> : null}
+          <div className="min-h-0 flex-1">{open ? <VehicleChat compact userId={session.userId} initialTripId={tripId} /> : null}</div>
         </SheetContent>
       </Sheet>
     </>

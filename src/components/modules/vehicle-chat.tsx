@@ -2,15 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Car, MessagesSquare, SendHorizontal, Users } from "lucide-react";
+import { ArrowLeft, Car, ExternalLink, MessagesSquare, Search, SendHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SchemaForm } from "@/components/patterns/schema-form";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { RouteDialogContext } from "@/components/shell/route-dialog";
@@ -20,270 +18,211 @@ import { callRpc } from "@/lib/data/records";
 import { cn, formatDate } from "@/lib/utils";
 import { t } from "@/i18n";
 
-export type ChatGroup = { id: string; name: string; department: string | null; members: number; last_body: string | null; last_kind: string | null; last_author: string | null; last_at: string | null; unread: number };
-export type ChatPerson = { id: string; full_name: string; responsible: boolean };
+/** A trip in the list (chat_my_trips). */
+export type ChatTrip = {
+  id: string;
+  requester_name: string | null;
+  destination: string | null;
+  trip_type: string | null;
+  date_needed: string | null;
+  date_to: string | null;
+  time_from: string | null;
+  status: string;
+  requested_at: string | null;
+  last_body: string | null;
+  last_kind: string | null;
+  last_author: string | null;
+  last_meta: Record<string, string | null> | null;
+  last_at: string | null;
+  unread: number;
+};
 export type ChatMessage = {
   id: string;
   author_id: string | null;
   author_name: string;
-  kind: "text" | "request" | "status";
+  kind: "text" | "status";
   body: string;
-  vehicle_request_id: string | null;
-  meta: Record<string, string | number | null>;
+  meta: Record<string, string | null>;
   created_at: string;
 };
+type Assignment = { driver: { full_name: string; phone: string | null } | null; vehicle: { registration: string } | null };
+type TripDetail = {
+  id: string;
+  requester_id: string | null;
+  created_by: string | null;
+  requester_name: string | null;
+  requester_phone: string | null;
+  trip_type: string | null;
+  date_needed: string | null;
+  date_to: string | null;
+  time_from: string | null;
+  time_to: string | null;
+  occupants: number | null;
+  destination: string | null;
+  purpose: string | null;
+  status: string;
+  assignment: Assignment | Assignment[] | null;
+};
 
-const POLL_MS = 10000;
+const MESSAGES_POLL_MS = 8000;
+const TRIPS_POLL_MS = 20000;
 const MAX = 2000;
-const SELECT = "id, author_id, author_name, kind, body, vehicle_request_id, meta, created_at";
 const TRIPS = "daily_use.trip_requests";
+const FILTERS = ["", "submitted", "approved", "rejected"] as const;
+const DETAIL =
+  "id, requester_id, created_by, requester_name, requester_phone, trip_type, date_needed, date_to, time_from, time_to, occupants, destination, purpose, status, assignment:vehicle_assignments(driver:drivers(full_name, phone), vehicle:vehicles(registration))";
 
-const time = (v: unknown) => (typeof v === "string" && v ? v.slice(0, 5) : "");
-const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+const hhmm = (v: unknown) => (typeof v === "string" && v ? v.slice(0, 5) : "");
+const tripTitle = (x: { requester_name: string | null; destination: string | null }) => [x.requester_name, x.destination].filter(Boolean).join(" → ");
+const tripDates = (x: { date_needed: string | null; date_to: string | null }) => [formatDate(x.date_needed), x.date_to ? formatDate(x.date_to) : ""].filter(Boolean).join(" - ");
 
 /**
- * The vehicle chat: the groups on the left, the open group's messages on the right. "Request a vehicle"
- * opens the trip request form; the saved request is submitted and shows in the group as a card. New
- * messages show without reloading (checked every few seconds while the page is open).
+ * The vehicle chat: every trip request is a chat. The trips the person may see are listed (newest
+ * activity first); opening one shows its chat. "Request a vehicle" fills the trip request form and opens
+ * the new trip's chat. On a phone (and in the side panel) the list and the chat take turns.
  */
 export function VehicleChat({
   userId,
-  groups: initialGroups,
-  groupId: initialGroupId,
-  initial,
-  people: initialPeople,
+  initialTrips,
+  initialTripId = null,
   compact = false,
 }: {
   userId: string;
-  groups: ChatGroup[];
-  groupId: string | null;
-  /** The open group's messages and members when the page loaded them; otherwise they load here. */
-  initial?: ChatMessage[];
-  people?: ChatPerson[];
-  /** In the floating chat panel: one column, the groups in a list above the messages. */
+  initialTrips?: ChatTrip[];
+  /** The trip whose chat opens first (for example the trip request being looked at). */
+  initialTripId?: string | null;
+  /** In the side panel: the list and the chat take turns at every width. */
   compact?: boolean;
 }) {
   const can = useCan();
-  const [groups, setGroups] = React.useState(initialGroups);
-  const [groupId, setGroupId] = React.useState(initialGroupId);
-  const [messages, setMessages] = React.useState<ChatMessage[]>(initial ?? []);
-  const [people, setPeople] = React.useState<ChatPerson[]>(initialPeople ?? []);
-  const [text, setText] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
+  const [trips, setTrips] = React.useState<ChatTrip[] | null>(initialTrips ?? null);
+  const [search, setSearch] = React.useState("");
+  const [filter, setFilter] = React.useState<(typeof FILTERS)[number]>("");
+  const [tripId, setTripId] = React.useState<string | null>(initialTripId);
   const [requesting, setRequesting] = React.useState(false);
-  const listRef = React.useRef<HTMLDivElement>(null);
-  const group = groups.find((g) => g.id === groupId) ?? null;
   const canRequest = can(TRIPS, "create");
-  const canApprove = can(TRIPS, "approve");
+  const preloaded = React.useRef(!!initialTrips);
 
-  // The group whose messages are shown (a reply for another group, after a switch, is dropped).
-  const loadedFor = React.useRef(initial ? initialGroupId : null);
-  const load = React.useCallback(async () => {
-    const supabase = createClient();
-    const [{ data: rows }, { data: list }] = await Promise.all([
-      groupId ? supabase.from("chat_messages").select(SELECT).eq("group_id", groupId).order("created_at", { ascending: false }).limit(300) : Promise.resolve({ data: null }),
-      supabase.rpc("chat_my_groups"),
-    ]);
-    if (rows && loadedFor.current === groupId) {
-      const next = (rows as ChatMessage[]).reverse();
-      setMessages((prev) => {
-        // Messages that came in while the group is open are read.
-        if (groupId && next.length && next[next.length - 1]!.id !== prev[prev.length - 1]?.id) void supabase.rpc("chat_mark_read", { p_group: groupId });
-        return next;
-      });
-    }
-    if (list) setGroups((list as ChatGroup[]).map((g) => (g.id === groupId ? { ...g, unread: 0 } : g)));
-  }, [groupId]);
+  const loadTrips = React.useCallback(async () => {
+    const { data, error } = await createClient().rpc("chat_my_trips", { p_search: search.trim() || null, p_status: filter || null, p_limit: 150 });
+    if (!error) setTrips((data ?? []) as ChatTrip[]);
+  }, [search, filter]);
 
-  // Another group chosen (or nothing loaded yet): its messages and members, and it is read.
+  // The list follows the search (once typing stops) and the filter, and refreshes while open.
   React.useEffect(() => {
-    if (!groupId || loadedFor.current === groupId) return;
-    loadedFor.current = groupId;
-    const supabase = createClient();
-    void Promise.all([load(), supabase.rpc("chat_group_people", { p_group: groupId }), supabase.rpc("chat_mark_read", { p_group: groupId })]).then(([, { data }]) => {
-      if (loadedFor.current === groupId) setPeople((data ?? []) as ChatPerson[]);
-    });
-  }, [groupId, load]);
-
-  React.useEffect(() => {
+    const wait = preloaded.current ? TRIPS_POLL_MS : 300;
+    preloaded.current = false;
+    const first = window.setTimeout(() => void loadTrips(), wait);
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void load();
-    }, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [load]);
+      if (document.visibilityState === "visible") void loadTrips();
+    }, TRIPS_POLL_MS);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
+  }, [loadTrips]);
 
-  // Newest message in view.
-  React.useEffect(() => {
-    const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length]);
+  const open = (id: string | null) => {
+    setTripId(id);
+    // On the chat page the address names the open trip (a link to it, or a refresh, opens it again).
+    if (!compact) window.history.replaceState(null, "", id ? `?trip=${id}` : window.location.pathname);
+    if (id) setTrips((list) => list?.map((x) => (x.id === id ? { ...x, unread: 0 } : x)) ?? list);
+  };
 
-  async function send(e?: React.FormEvent) {
-    e?.preventDefault();
-    const body = text.trim();
-    if (!body || busy || !groupId) return;
-    setBusy(true);
-    const { error } = await createClient().from("chat_messages").insert({ group_id: groupId, author_id: userId, body });
-    setBusy(false);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    setText("");
-    await load();
-  }
-
-  // The trip request is saved by the form; then it is submitted and posted to the group.
+  // The trip request is saved by the form; then it is submitted and its chat opens.
   async function requested(requestId: string) {
     setRequesting(false);
-    if (!groupId) return;
-    const res = await callRpc("chat_request_vehicle", { p_group: groupId, p_request: requestId }, ["/daily-use/trip-requests"]);
+    const res = await callRpc("chat_request_vehicle", { p_request: requestId }, ["/daily-use/trip-requests"]);
     if (!res.ok) {
       toast.error(res.error);
       return;
     }
     toast.success(t("chat.request_sent"));
-    await load();
+    open(requestId);
+    await loadTrips();
   }
   const dialogCtx = React.useMemo(() => ({ close: () => setRequesting(false) }), []);
 
-  if (!groups.length) {
-    return (
-      <Card>
-        <CardContent className="py-10 text-center text-sm text-muted-foreground">{t("chat.no_groups")}</CardContent>
-      </Card>
-    );
-  }
-
-  const choose = (id: string) => {
-    setMessages([]);
-    setPeople([]);
-    setGroupId(id);
-  };
-
   return (
-    <div className={cn(compact ? "flex h-full min-h-0 flex-col gap-3" : "grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]")}>
-      {compact ? (
-        groups.length > 1 ? (
-          <Select value={groupId ?? undefined} onValueChange={choose}>
-            <SelectTrigger className="w-full" aria-label={t("chat.groups")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {groups.map((g) => (
-                <SelectItem key={g.id} value={g.id}>
-                  {g.name}
-                  {g.unread > 0 && g.id !== groupId ? ` (${g.unread})` : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : null
-      ) : (
-        <Card className="gap-0 py-0">
-          <CardHeader className="border-b py-3">
-            <CardTitle className="text-sm">{t("chat.groups")}</CardTitle>
-          </CardHeader>
-          <nav aria-label={t("chat.groups")} className="max-h-[70svh] overflow-y-auto p-1.5">
-            {groups.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                onClick={() => choose(g.id)}
-                aria-current={g.id === groupId ? "true" : undefined}
-                className={cn("flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted", g.id === groupId && "bg-muted")}
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-medium">{g.name}</span>
-                    {g.last_at ? <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{formatDate(g.last_at)}</span> : null}
-                  </div>
-                  <p className="truncate text-xs text-muted-foreground">{preview(g)}</p>
-                </div>
-                {g.unread > 0 && g.id !== groupId ? <Badge className="mt-0.5 h-5 min-w-5 justify-center px-1.5 tabular-nums">{g.unread}</Badge> : null}
-              </button>
-            ))}
-          </nav>
-        </Card>
+    <div
+      className={cn(
+        "flex min-h-0 overflow-hidden rounded-xl border bg-card",
+        compact ? "h-full" : "h-[calc(100svh-11rem)] min-h-[26rem] md:h-[calc(100svh-13rem)] lg:grid lg:grid-cols-[22rem_minmax(0,1fr)]",
       )}
-
-      <Card className={cn("gap-0 py-0", compact && "min-h-0 flex-1")}>
-        <CardHeader className="flex flex-row items-center justify-between gap-3 border-b py-3">
-          <CardTitle className="flex min-w-0 items-center gap-2 text-base">
-            <MessagesSquare className="size-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">{group?.name}</span>
-          </CardTitle>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm">
-                <Users /> {t("chat.members", { count: people.length })}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-72">
-              <p className="mb-2 text-xs text-muted-foreground">{t("chat.members_hint")}</p>
-              <ul className="max-h-72 space-y-1 overflow-y-auto text-sm">
-                {people.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between gap-2">
-                    <span className="truncate">{p.full_name}</span>
-                    {p.responsible ? <Badge variant="secondary">{t("chat.responsible")}</Badge> : null}
-                  </li>
-                ))}
-              </ul>
-            </PopoverContent>
-          </Popover>
-        </CardHeader>
-        <CardContent className={cn("space-y-3 p-3 md:p-4", compact && "flex min-h-0 flex-1 flex-col")}>
-          <div ref={listRef} className={cn("space-y-3 overflow-y-auto pr-1", compact ? "min-h-0 flex-1" : "h-[55svh]")} role="log" aria-live="polite" aria-label={group?.name}>
-            {messages.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">{t("chat.empty")}</p> : null}
-            {messages.map((m, i) => {
-              if (m.kind === "status") return <StatusLine key={m.id} m={m} />;
-              const mine = m.author_id === userId;
-              const prev = messages[i - 1];
-              const sameAuthor = !!prev && prev.kind !== "status" && prev.author_id === m.author_id;
-              return (
-                <div key={m.id} className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
-                  {!sameAuthor ? <span className="mb-1 px-1 text-xs font-medium text-muted-foreground">{mine ? t("chat.you") : m.author_name}</span> : null}
-                  {m.kind === "request" ? (
-                    <RequestCard m={m} canOpen={mine || canApprove} />
-                  ) : (
-                    <div className={cn("max-w-[85%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words", mine ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm border bg-muted/60")}>{m.body}</div>
-                  )}
-                  <span className="mt-0.5 px-1 text-[11px] text-muted-foreground tabular-nums">{formatDate(m.created_at, true)}</span>
-                </div>
-              );
-            })}
-          </div>
-          <form onSubmit={send} className="flex items-end gap-2">
-            {canRequest ? (
-              <Button type="button" variant="outline" className="h-11 shrink-0" onClick={() => setRequesting(true)}>
-                <Car /> <span className="hidden sm:inline">{t("chat.request_vehicle")}</span>
-              </Button>
-            ) : null}
-            <label htmlFor="chat-text" className="sr-only">
-              {t("chat.placeholder")}
-            </label>
-            <Textarea
-              id="chat-text"
-              value={text}
-              maxLength={MAX}
-              rows={2}
-              placeholder={t("chat.placeholder")}
-              className="min-h-11 resize-none"
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                // Enter sends; Shift + Enter starts a new line.
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void send();
-                }
-              }}
-            />
-            <Button type="submit" size="icon" className="size-11 shrink-0" disabled={busy || !text.trim()} aria-label={t("chat.send")}>
-              <SendHorizontal />
+    >
+      {/* The trips */}
+      <section aria-label={t("chat.trips")} className={cn("min-h-0 w-full flex-col lg:border-r", tripId ? "hidden" : "flex", !compact && "lg:flex")}>
+        <div className="space-y-2 border-b p-3">
+          {canRequest ? (
+            <Button className="w-full" onClick={() => setRequesting(true)}>
+              <Car /> {t("chat.request_vehicle")}
             </Button>
-          </form>
-        </CardContent>
-      </Card>
+          ) : null}
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("chat.search")} aria-label={t("chat.search")} className="pl-8" />
+          </div>
+          <div className="-mx-1 flex gap-1 overflow-x-auto px-1" role="group" aria-label={t("common.status")}>
+            {FILTERS.map((f) => (
+              <Button
+                key={f || "all"}
+                type="button"
+                size="sm"
+                variant={filter === f ? "secondary" : "ghost"}
+                className="h-8 shrink-0 px-2.5 text-xs"
+                aria-pressed={filter === f}
+                onClick={() => setFilter(f)}
+              >
+                {f ? t(`status.${f}`) : t("common.all")}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
+          {trips === null ? <li className="py-10 text-center text-sm text-muted-foreground">{t("common.loading")}</li> : null}
+          {trips?.length === 0 ? <li className="py-10 text-center text-sm text-muted-foreground">{t("chat.no_trips")}</li> : null}
+          {trips?.map((x) => (
+            <li key={x.id}>
+              <button
+                type="button"
+                onClick={() => open(x.id)}
+                aria-current={x.id === tripId ? "true" : undefined}
+                className={cn("flex w-full items-start gap-2 rounded-lg px-2.5 py-2.5 text-left hover:bg-muted", x.id === tripId && "bg-muted")}
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-sm font-medium">{tripTitle(x) || t("chat.trip")}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{formatDate(x.last_at ?? x.requested_at)}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="min-w-0 truncate">
+                      {tripDates(x)}
+                      {x.time_from ? `, ${hhmm(x.time_from)}` : ""}
+                    </span>
+                    <StatusChip status={x.status} className="ml-auto shrink-0" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <p className={cn("min-w-0 flex-1 truncate text-xs", x.unread ? "font-medium text-foreground" : "text-muted-foreground")}>{preview(x)}</p>
+                    {x.unread > 0 ? <Badge className="h-5 min-w-5 shrink-0 justify-center px-1.5 tabular-nums">{x.unread}</Badge> : null}
+                  </div>
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* The chat of the trip chosen */}
+      <section aria-label={t("chat.title")} className={cn("min-h-0 w-full min-w-0 flex-col", tripId ? "flex" : "hidden", !compact && "lg:flex")}>
+        {tripId ? (
+          <TripThread key={tripId} tripId={tripId} userId={userId} compact={compact} onBack={() => open(null)} onSent={loadTrips} />
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">
+            <MessagesSquare className="size-8" aria-hidden="true" />
+            {t("chat.choose_trip")}
+          </div>
+        )}
+      </section>
 
       <Dialog open={requesting} onOpenChange={setRequesting}>
         <DialogContent
@@ -292,7 +231,7 @@ export function VehicleChat({
         >
           <div className="border-b p-4 pr-12 md:px-6">
             <DialogTitle>{t("chat.request_vehicle")}</DialogTitle>
-            <DialogDescription>{t("chat.request_hint", { group: group?.name ?? "" })}</DialogDescription>
+            <DialogDescription>{t("chat.request_hint")}</DialogDescription>
           </div>
           <div className="route-dialog-body min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 md:p-6">
             {requesting ? (
@@ -307,71 +246,195 @@ export function VehicleChat({
   );
 }
 
-function preview(g: ChatGroup): string {
-  if (!g.last_kind) return t("chat.no_messages");
-  if (g.last_kind === "request") return t("chat.preview_request", { name: g.last_author ?? "" });
-  if (g.last_kind === "status") return t("chat.preview_status");
-  return `${g.last_author ? `${g.last_author}: ` : ""}${g.last_body ?? ""}`;
+function preview(x: ChatTrip): string {
+  if (!x.last_kind) return t("chat.no_messages");
+  if (x.last_kind === "status") return statusText(x.last_meta ?? {}, x.last_body ?? "");
+  return `${x.last_author ? `${x.last_author}: ` : ""}${x.last_body ?? ""}`;
 }
 
-/** A trip request made in the chat: what was asked and where it stands. */
-function RequestCard({ m, canOpen }: { m: ChatMessage; canOpen: boolean }) {
-  const x = m.meta;
-  const status = str(x.status) || "submitted";
-  const dates = [formatDate(str(x.date_needed)), x.date_to ? formatDate(str(x.date_to)) : ""].filter(Boolean).join(" - ");
-  const hours = [time(x.time_from), time(x.time_to)].filter(Boolean).join(" - ");
-  const rows: [string, string][] = [
-    [t("daily_use.trips.requester"), str(x.requester_name)],
-    [t("daily_use.trips.type"), x.trip_type ? t(`daily_use.trips.type.${x.trip_type}`) : ""],
-    [t("daily_use.trips.destination"), str(x.destination)],
-    [t("chat.when"), [dates, hours].filter(Boolean).join(", ")],
-    [t("daily_use.trips.occupants"), str(x.occupants)],
-    [t("daily_use.trips.purpose"), m.body],
-  ];
+function statusText(meta: Record<string, string | null>, body: string): string {
+  if (meta.status === "assigned") return t("chat.status.assigned", { vehicle: meta.vehicle ?? "", driver: [meta.driver, meta.driver_phone ? `(${meta.driver_phone})` : ""].filter(Boolean).join(" ") });
+  const s = t(`status.${meta.status ?? ""}`);
+  return meta.status === "rejected" && body ? `${s}: ${body}` : s;
+}
+
+/** One trip's chat: what was asked, the messages and the box to write in. */
+function TripThread({ tripId, userId, compact, onBack, onSent }: { tripId: string; userId: string; compact: boolean; onBack: () => void; onSent: () => void }) {
+  const can = useCan();
+  const [trip, setTrip] = React.useState<TripDetail | null>(null);
+  const [messages, setMessages] = React.useState<ChatMessage[] | null>(null);
+  const [missing, setMissing] = React.useState(false);
+  const [text, setText] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const lastId = React.useRef<string | null>(null);
+
+  const load = React.useCallback(async () => {
+    const supabase = createClient();
+    const [{ data: detail }, { data: rows }] = await Promise.all([
+      supabase.from("vehicle_requests").select(DETAIL).eq("id", tripId).maybeSingle(),
+      supabase.from("chat_messages").select("id, author_id, author_name, kind, body, meta, created_at").eq("vehicle_request_id", tripId).order("created_at", { ascending: false }).limit(300),
+    ]);
+    if (!detail) {
+      setMissing(true);
+      return;
+    }
+    setTrip(detail as unknown as TripDetail);
+    const next = ((rows ?? []) as ChatMessage[]).reverse();
+    setMessages(next);
+    // Opening the chat, and new messages while it is open, read it.
+    const newest = next[next.length - 1]?.id ?? "";
+    if (newest !== lastId.current) {
+      lastId.current = newest;
+      void supabase.rpc("chat_mark_read", { p_request: tripId });
+    }
+  }, [tripId]);
+
+  React.useEffect(() => {
+    const first = window.setTimeout(() => void load(), 0);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, MESSAGES_POLL_MS);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
+  }, [load]);
+
+  // Newest message in view.
+  React.useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages?.length, trip?.id]);
+
+  async function send(e?: React.FormEvent) {
+    e?.preventDefault();
+    const body = text.trim();
+    if (!body || busy) return;
+    setBusy(true);
+    const { error } = await createClient().from("chat_messages").insert({ vehicle_request_id: tripId, author_id: userId, body });
+    setBusy(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setText("");
+    await load();
+    onSent();
+  }
+
+  const assignment = Array.isArray(trip?.assignment) ? trip?.assignment[0] : trip?.assignment;
+  const canOpen = !!trip && (can(TRIPS, "approve") || userId === trip.requester_id || userId === trip.created_by);
+  const driver = assignment?.driver ? `${assignment.driver.full_name}${assignment.driver.phone ? ` (${assignment.driver.phone})` : ""}` : "";
+  const facts: [string, string][] = trip
+    ? [
+        [t("daily_use.trips.type"), trip.trip_type ? t(`daily_use.trips.type.${trip.trip_type}`) : ""],
+        [t("chat.when"), [tripDates(trip), [hhmm(trip.time_from), hhmm(trip.time_to)].filter(Boolean).join(" - ")].filter(Boolean).join(", ")],
+        [t("daily_use.trips.occupants"), trip.occupants ? String(trip.occupants) : ""],
+        [t("chat.vehicle_driver"), [assignment?.vehicle?.registration, driver].filter(Boolean).join(", ")],
+        [t("daily_use.trips.purpose"), trip.purpose ?? ""],
+      ]
+    : [];
+
   return (
-    <div className="w-full max-w-md rounded-xl border bg-card p-3 text-sm shadow-xs">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 font-medium">
-          <Car className="size-4 text-muted-foreground" aria-hidden="true" /> {t("chat.vehicle_request")}
-        </span>
-        <StatusChip status={status} />
-      </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-        {rows
-          .filter(([, v]) => v)
-          .map(([k, v]) => (
-            <React.Fragment key={k}>
-              <dt className="text-muted-foreground">{k}</dt>
-              <dd className="break-words">{v}</dd>
-            </React.Fragment>
-          ))}
-      </dl>
-      {canOpen && m.vehicle_request_id ? (
-        <div className="mt-2 flex justify-end">
-          <Button asChild variant="link" size="sm" className="h-auto p-0">
-            <Link href={`/daily-use/trip-requests/${m.vehicle_request_id}`}>{t("common.open")}</Link>
-          </Button>
+    <>
+      <header className="flex items-center gap-1.5 border-b p-2 md:gap-2 md:p-3">
+        <Button type="button" variant="ghost" size="icon" className={cn("shrink-0", !compact && "lg:hidden")} onClick={onBack} aria-label={t("chat.back_to_trips")}>
+          <ArrowLeft />
+        </Button>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{trip ? tripTitle(trip) : t("chat.trip")}</p>
+          {trip ? (
+            <p className="truncate text-xs text-muted-foreground">
+              {tripDates(trip)}
+              {trip.requester_phone ? ` · ${trip.requester_phone}` : ""}
+            </p>
+          ) : null}
         </div>
-      ) : null}
-    </div>
-  );
-}
+        {trip ? <StatusChip status={trip.status} className="shrink-0" /> : null}
+        {canOpen ? (
+          <Button asChild variant="ghost" size="icon" className="shrink-0" title={t("chat.open_request")}>
+            <Link href={`/daily-use/trip-requests/${tripId}`} aria-label={t("chat.open_request")}>
+              <ExternalLink />
+            </Link>
+          </Button>
+        ) : null}
+      </header>
 
-/** What happened to a request made in the chat, as a line across the thread. */
-function StatusLine({ m }: { m: ChatMessage }) {
-  const x = m.meta;
-  const trip = t("chat.status.trip", { name: str(x.requester_name), destination: str(x.destination) });
-  const by = m.author_name ? t("chat.status.by", { name: m.author_name }) : "";
-  let what: React.ReactNode;
-  if (x.status === "assigned") what = t("chat.status.assigned", { vehicle: str(x.vehicle), driver: [str(x.driver), x.driver_phone ? `(${x.driver_phone})` : ""].filter(Boolean).join(" ") });
-  else if (x.status === "rejected") what = `${t("status.rejected")}${m.body ? `: ${m.body}` : ""}`;
-  else what = <StatusChip status={str(x.status)} className="align-middle" />;
-  return (
-    <div className="flex flex-col items-center gap-1 py-1 text-center">
-      <p className="max-w-[90%] rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
-        <span className="font-medium text-foreground">{trip}</span> {what} {by}
-      </p>
-      <span className="text-[11px] text-muted-foreground tabular-nums">{formatDate(m.created_at, true)}</span>
-    </div>
+      <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 md:p-4" role="log" aria-live="polite" aria-label={t("chat.title")}>
+        {missing ? <p className="py-10 text-center text-sm text-muted-foreground">{t("chat.trip_missing")}</p> : null}
+        {!trip && !missing ? <p className="py-10 text-center text-sm text-muted-foreground">{t("common.loading")}</p> : null}
+        {trip ? (
+          <div className="mx-auto w-full max-w-xl rounded-xl border bg-muted/40 p-3 text-sm">
+            <p className="mb-2 flex items-center gap-1.5 font-medium">
+              <Car className="size-4 text-muted-foreground" aria-hidden="true" /> {t("chat.vehicle_request")}
+            </p>
+            <dl className="grid grid-cols-1 gap-x-3 sm:grid-cols-[auto_1fr] sm:gap-y-1">
+              {facts
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <React.Fragment key={k}>
+                    <dt className="text-xs text-muted-foreground sm:text-sm">{k}</dt>
+                    <dd className="mb-1.5 break-words sm:mb-0">{v}</dd>
+                  </React.Fragment>
+                ))}
+            </dl>
+          </div>
+        ) : null}
+        {trip && messages?.length === 0 ? <p className="py-4 text-center text-sm text-muted-foreground">{t("chat.empty")}</p> : null}
+        {messages?.map((m, i) => {
+          if (m.kind === "status") {
+            return (
+              <div key={m.id} className="flex flex-col items-center gap-0.5 py-1 text-center">
+                <p className="max-w-[92%] rounded-2xl bg-muted px-3 py-1 text-xs text-muted-foreground">
+                  {statusText(m.meta, m.body)}
+                  {m.author_name ? ` · ${m.author_name}` : ""}
+                </p>
+                <span className="text-[11px] text-muted-foreground tabular-nums">{formatDate(m.created_at, true)}</span>
+              </div>
+            );
+          }
+          const mine = m.author_id === userId;
+          const prev = messages[i - 1];
+          const sameAuthor = !!prev && prev.kind === "text" && prev.author_id === m.author_id;
+          return (
+            <div key={m.id} className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
+              {!sameAuthor ? <span className="mb-1 px-1 text-xs font-medium text-muted-foreground">{mine ? t("chat.you") : m.author_name}</span> : null}
+              <div className={cn("max-w-[85%] rounded-2xl px-3 py-2 text-sm break-words whitespace-pre-wrap", mine ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm border bg-muted/60")}>
+                {m.body}
+              </div>
+              <span className="mt-0.5 px-1 text-[11px] text-muted-foreground tabular-nums">{formatDate(m.created_at, true)}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      {trip ? (
+        <form onSubmit={send} className="flex items-end gap-2 border-t p-2 md:p-3">
+          <label htmlFor={`chat-${tripId}`} className="sr-only">
+            {t("chat.placeholder")}
+          </label>
+          <Textarea
+            id={`chat-${tripId}`}
+            value={text}
+            maxLength={MAX}
+            rows={1}
+            placeholder={t("chat.placeholder")}
+            className="max-h-32 min-h-11 resize-none"
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter sends; Shift + Enter starts a new line.
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void send();
+              }
+            }}
+          />
+          <Button type="submit" size="icon" className="size-11 shrink-0" disabled={busy || !text.trim()} aria-label={t("chat.send")}>
+            <SendHorizontal />
+          </Button>
+        </form>
+      ) : null}
+    </>
   );
 }
