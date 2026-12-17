@@ -21,10 +21,11 @@ export type PickedLocation = {
 type GpsState = "locating" | "found" | "denied" | "unavailable" | "unsupported";
 
 const DEFAULT_CENTER: [number, number] = [-6.7924, 39.2083];
-// OpenStreetMap's own tile servers refuse apps ("Access blocked"), so the map pictures come from
-// CARTO (OpenStreetMap data). Another provider can be set with NEXT_PUBLIC_MAP_TILES (and its credit).
-const TILES = process.env.NEXT_PUBLIC_MAP_TILES || "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-const TILES_CREDIT = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// Map pictures: OpenStreetMap's own servers refuse apps ("Access blocked") and CARTO now needs a key,
+// so the default is Esri's street map (no key). Another provider can be set with NEXT_PUBLIC_MAP_TILES
+// (a {z}/{x}/{y} address) and its credit with NEXT_PUBLIC_MAP_ATTRIBUTION.
+const TILES = process.env.NEXT_PUBLIC_MAP_TILES || "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+const TILES_CREDIT = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION || "Tiles &copy; Esri";
 
 /** A short name for a position (street, area, town), or null when it cannot be had. */
 async function placeName(lat: number, lng: number, signal?: AbortSignal): Promise<string | null> {
@@ -102,7 +103,7 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
         if (cancelled || !mapEl.current) return;
         const start: [number, number] = latest.current.lat !== null && latest.current.lng !== null ? [latest.current.lat, latest.current.lng] : DEFAULT_CENTER;
         const m = L.map(mapEl.current, { zoomControl: true, attributionControl: true }).setView(start, latest.current.lat !== null ? 16 : 12);
-        const tiles = L.tileLayer(TILES, { maxZoom: 19, subdomains: "abcd", attribution: TILES_CREDIT }).addTo(m);
+        const tiles = L.tileLayer(TILES, { maxZoom: 19, maxNativeZoom: 18, attribution: TILES_CREDIT }).addTo(m);
         let tileErrors = 0;
         tiles.on("tileerror", () => {
           tileErrors++;
