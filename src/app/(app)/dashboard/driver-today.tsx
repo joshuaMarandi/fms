@@ -7,7 +7,6 @@ import { ReminderChip, StatusChip } from "@/components/patterns/status-chip";
 import { requireSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatNumber, todayISO } from "@/lib/utils";
-import { DriverTripPanel } from "@/components/modules/driver-trip-panel";
 import { t } from "@/i18n";
 
 /** Driver role: no charts. A Today screen with vehicle, tasks and personal reminders. */
@@ -41,12 +40,6 @@ export async function DriverToday() {
   return (
     <>
       <PageHeader title={t("dashboard.today")} description={t("dashboard.today_description")} />
-      {/* Depart (Naondoka) and Arrive (Nimefika) first: the driver's main job of the day. */}
-      {driverId && session.can("daily_use.km_log", "create") ? (
-        <DriverTripPanel driverId={driverId} />
-      ) : !driverId ? (
-        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{t("trip.not_linked")}</p>
-      ) : null}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("dashboard.my_vehicle")}</CardTitle>

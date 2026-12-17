@@ -9,6 +9,7 @@ import { QuickAction } from "./quick-action";
 import { ThemeToggle } from "./theme-toggle";
 import { HeaderToolsSlot } from "./header-tools";
 import { SessionTimer } from "./session-timer";
+import { StartTripButton } from "./start-trip-button";
 import { t } from "@/i18n";
 
 /**
@@ -30,6 +31,7 @@ export function Topbar({ notifications, unread }: { notifications: NotificationR
       </div>
       <div className="ml-auto flex min-w-0 shrink-0 items-center justify-end gap-1.5 md:gap-2">
         <HeaderToolsSlot />
+        <StartTripButton />
         <Suspense fallback={null}>
           <QuickAction />
         </Suspense>

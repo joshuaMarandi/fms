@@ -25,7 +25,7 @@ import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
 import type { PickedLocation } from "@/components/modules/location-picker";
 import { createClient } from "@/lib/supabase/client";
 import { callRpc } from "@/lib/data/records";
-import { formatNumber } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 import { t } from "@/i18n";
 
 // The map runs in the browser only.
@@ -77,7 +77,19 @@ const clock = (d: Date) =>
  * The driver's trip, in two taps: Depart (Naondoka) takes where they are, the time and the vehicle's last
  * km; Arrive (Nimefika) needs only the km end, and takes the time and where they arrived.
  */
-export function DriverTripPanel({ driverId }: { driverId: string }) {
+/** Card shown in the header's Start trip dialog: flat (no card frame). onDone after Depart or Arrive. */
+const FLAT =
+  "gap-4 border-0 bg-transparent py-0 shadow-none [&>[data-slot=card-content]]:px-0 [&>[data-slot=card-header]]:px-0";
+
+export function DriverTripPanel({
+  driverId,
+  inDialog = false,
+  onDone,
+}: {
+  driverId: string;
+  inDialog?: boolean;
+  onDone?: () => void;
+}) {
   const router = useRouter();
   const [loaded, setLoaded] = React.useState(false);
   const [trip, setTrip] = React.useState<OpenTrip | null>(null);
@@ -169,6 +181,7 @@ export function DriverTripPanel({ driverId }: { driverId: string }) {
     setWhere(EMPTY);
     await load();
     router.refresh();
+    onDone?.();
   }
 
   async function arrive() {
@@ -212,6 +225,7 @@ export function DriverTripPanel({ driverId }: { driverId: string }) {
     setWhere(EMPTY);
     await load();
     router.refresh();
+    onDone?.();
   }
 
   async function cancel() {
@@ -248,7 +262,7 @@ export function DriverTripPanel({ driverId }: { driverId: string }) {
         )
       : null;
     return (
-      <Card className="border-primary/40">
+      <Card className={cn(inDialog ? FLAT : "border-primary/40")}>
         <CardHeader className="gap-1">
           <CardTitle className="flex flex-wrap items-center gap-2 text-base">
             <span className="relative flex size-2.5">
@@ -344,7 +358,7 @@ export function DriverTripPanel({ driverId }: { driverId: string }) {
   }
 
   return (
-    <Card>
+    <Card className={cn(inDialog && FLAT)}>
       <CardHeader className="gap-1">
         <CardTitle className="flex items-center gap-2 text-base">
           <Navigation className="size-4" aria-hidden="true" />{" "}

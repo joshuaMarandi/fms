@@ -48,8 +48,6 @@ export const kmLogs: ModuleDef = {
   key: "daily_use.km_log",
   path: "/daily-use/km-log",
   resource: "daily_use.km_log",
-  // Drivers: Depart (Naondoka) and Arrive (Nimefika) above the list.
-  listExtra: "driver_trip",
   table: "km_logs",
   title: "daily_use.km_log.title",
   description: "daily_use.km_log.description",

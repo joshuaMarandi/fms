@@ -21,7 +21,10 @@ export type PickedLocation = {
 type GpsState = "locating" | "found" | "denied" | "unavailable" | "unsupported";
 
 const DEFAULT_CENTER: [number, number] = [-6.7924, 39.2083];
-const TILES = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+// OpenStreetMap's own tile servers refuse apps ("Access blocked"), so the map pictures come from
+// CARTO (OpenStreetMap data). Another provider can be set with NEXT_PUBLIC_MAP_TILES (and its credit).
+const TILES = process.env.NEXT_PUBLIC_MAP_TILES || "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+const TILES_CREDIT = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
 
 /** A short name for a position (street, area, town), or null when it cannot be had. */
 async function placeName(lat: number, lng: number, signal?: AbortSignal): Promise<string | null> {
@@ -99,7 +102,7 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
         if (cancelled || !mapEl.current) return;
         const start: [number, number] = latest.current.lat !== null && latest.current.lng !== null ? [latest.current.lat, latest.current.lng] : DEFAULT_CENTER;
         const m = L.map(mapEl.current, { zoomControl: true, attributionControl: true }).setView(start, latest.current.lat !== null ? 16 : 12);
-        const tiles = L.tileLayer(TILES, { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(m);
+        const tiles = L.tileLayer(TILES, { maxZoom: 19, subdomains: "abcd", attribution: TILES_CREDIT }).addTo(m);
         let tileErrors = 0;
         tiles.on("tileerror", () => {
           tileErrors++;

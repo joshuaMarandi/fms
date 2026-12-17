@@ -10,7 +10,6 @@ import type { DocRef } from "@/components/patterns/doc-button";
 import { WorkOrderEmail } from "@/components/modules/work-order-email";
 import { TravelNotify } from "@/components/modules/travel-notify";
 import { ViewAllDialog } from "@/components/modules/view-all-dialog";
-import { DriverTripPanel } from "@/components/modules/driver-trip-panel";
 import { PettyCashHodVerify } from "@/components/modules/petty-cash-hod-verify";
 import { ExportMenu } from "@/components/patterns/export-menu";
 import { DocButton } from "@/components/patterns/doc-button";
@@ -1199,12 +1198,6 @@ export async function ListExtra({ name, searchParams, landOn }: { name: string; 
           />
         </>
       );
-    }
-    case "driver_trip": {
-      // A driver records trips with Depart and Arrive (everyone else uses the KM log form).
-      const driverId = session.profile.driver_id;
-      if (!driverId || !session.can("daily_use.km_log", "create")) return null;
-      return <DriverTripPanel driverId={driverId} />;
     }
     case "trip_summary": {
       // Vehicle requests for the chosen dates (all time by default).
