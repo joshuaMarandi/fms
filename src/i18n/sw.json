@@ -44,6 +44,8 @@
   "trip.cancel_confirm": "Tumia hii kama safari ilianzishwa kwa makosa: itaondolewa kwenye kumbukumbu ya km.",
   "trip.cancelled": "Safari imefutwa",
   "trip.gps.locating": "Inatafuta mahali ulipo...",
+  "trip.gps.improving": "Inatafuta mahali ulipo... (ndani ya mita {m} kwa sasa, inasubiri GPS)",
+  "trip.gps.rough": "Mahali si sahihi (ndani ya mita {m}): hii ni makisio ya mtandao, si GPS. Washa Location kwenye simu (usahihi wa juu), toka nje kisha bonyeza Tafuta tena, au sogeza alama mahali sahihi.",
   "trip.gps.found": "Mahali pamepatikana. Sogeza alama kama si sahihi.",
   "trip.gps.found_accuracy": "Mahali pamepatikana (ndani ya mita {m}). Sogeza alama kama si sahihi.",
   "trip.gps.denied": "Mahali pamezimwa kwa tovuti hii. Andika mahali hapa chini, au ruhusu mahali kisha bonyeza Tafuta tena.",

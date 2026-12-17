@@ -701,6 +701,8 @@
   "trip.cancel_confirm": "Use this when the trip was started by mistake: it is removed from the KM log.",
   "trip.cancelled": "Trip cancelled",
   "trip.gps.locating": "Finding where you are...",
+  "trip.gps.improving": "Finding where you are... (within {m} m so far, waiting for GPS)",
+  "trip.gps.rough": "Location is rough (within {m} m): this is a guess from the network, not GPS. Turn on Location on the phone (high accuracy), go outside and press Locate again, or move the pin to the right place.",
   "trip.gps.found": "Location found. Move the pin if it is not right.",
   "trip.gps.found_accuracy": "Location found (within {m} m). Move the pin if it is not right.",
   "trip.gps.denied": "Location is turned off for this site. Type the place below, or allow location and press Locate again.",
