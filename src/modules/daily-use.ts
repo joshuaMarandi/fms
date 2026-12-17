@@ -218,8 +218,6 @@ export const tripRequests: ModuleDef = {
   editableStatuses: ["draft", "rejected"],
   // Inside a request: the assignment, then every request of the same person (newest first).
   detailExtra: "trip_assignment,requester_requests",
-  // Beside the decision: the request's message thread (requester, fleet managers, the driver given the trip).
-  sideExtra: "trip_chat",
   listExtra: "trip_summary",
   titleOf: (r) => `${r.requester_name ?? ""}: ${r.destination ?? ""}`,
   approvalExtra: (options) => [

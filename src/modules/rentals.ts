@@ -1,5 +1,5 @@
 import type { Field, FormComputeContext, Option } from "@/lib/forms/schema";
-import type { ColumnSpec, ModuleDef } from "./types";
+import type { ModuleDef } from "./types";
 import { daysBetween, rentalCharges } from "@/lib/rentals";
 import { t } from "@/i18n";
 
@@ -61,7 +61,6 @@ const closingFields: Field[] = [
   { name: "documents", label: "common.documents", control: "file", bucket: "forms", multiple: true, labels: ["rentals.doc.contract", "rentals.doc.invoice"] },
 ];
 
-const COMPANY_COL: ColumnSpec = { key: "customer", header: "rentals.rental_company" };
 const select = "*";
 
 export const rentalsDaily: ModuleDef = {
@@ -144,14 +143,12 @@ export const rentalsDaily: ModuleDef = {
     orderBy: { column: "date_from", ascending: false },
     in: { method: ["daily"] },
     searchKeys: ["registration", "customer", "vehicle_type", "booking_ref"],
-    totals: ["other_charges_tzs", "subtotal_tzs", "vat_tzs", "total_tzs"],
+    totals: ["other_charges_tzs", "subtotal_tzs"],
+    // The columns of the Rental Log sheet; the rest is on the record.
     columns: [
       { key: "booking_ref", header: "rentals.booking_ref" },
       { key: "registration", header: "rentals.registration" },
       { key: "vehicle_type", header: "rentals.vehicle_type" },
-      COMPANY_COL,
-      { key: "date_from", header: "rentals.date_from", type: "date" },
-      { key: "date_to", header: "rentals.date_to", type: "date" },
       { key: "rental_days", header: "rentals.rental_days", type: "number", digits: 1 },
       { key: "standby_days", header: "rentals.standby_days", type: "number", digits: 1 },
       { key: "daily_rate_tzs", header: "rentals.daily_rate", type: "tzs" },
@@ -159,8 +156,6 @@ export const rentalsDaily: ModuleDef = {
       { key: "fuel_per_day_tzs", header: "rentals.fuel_per_day", type: "tzs" },
       { key: "other_charges_tzs", header: "rentals.other_charges", type: "tzs" },
       { key: "subtotal_tzs", header: "rentals.total_excl_vat", type: "tzs" },
-      { key: "vat_tzs", header: "rentals.vat", type: "tzs" },
-      { key: "total_tzs", header: "rentals.total", type: "tzs" },
     ],
   },
 };
@@ -242,11 +237,10 @@ export const rentalsKm: ModuleDef = {
     in: { method: ["km_only", "fixed_excess", "cost_based"] },
     searchKeys: ["registration", "customer", "vehicle_type", "booking_ref"],
     derive: (r) => ({ period: period(r.date_from, r.date_to), km_status: kmStatus(r) }),
-    totals: ["rental_charge_tzs", "vat_tzs", "total_tzs"],
+    totals: ["rental_charge_tzs"],
+    // The columns of the KM calculator sheet; the rest is on the record.
     columns: [
       { key: "registration", header: "rentals.registration" },
-      { key: "vehicle_type", header: "rentals.vehicle_type" },
-      COMPANY_COL,
       { key: "period", header: "rentals.period" },
       { key: "method", header: "rentals.method", type: "label", options: ALL_METHODS },
       { key: "opening_km", header: "rentals.opening_km", type: "km" },
@@ -258,8 +252,6 @@ export const rentalsKm: ModuleDef = {
       { key: "excess_rate_tzs", header: "rentals.excess_rate", type: "tzs" },
       { key: "billable_km", header: "rentals.billable_km", type: "km" },
       { key: "rental_charge_tzs", header: "rentals.rental_charge", type: "tzs" },
-      { key: "vat_tzs", header: "rentals.vat", type: "tzs" },
-      { key: "total_tzs", header: "rentals.total", type: "tzs" },
       { key: "km_status", header: "rentals.status" },
     ],
   },

@@ -3,6 +3,9 @@ import { MODULES } from "@/modules/registry";
 /** The main create action for the current page: resource key, href and label key. */
 export const QUICK_ACTIONS: { prefix: string; resource: string; href: string; label: string }[] = [
   { prefix: "/fleet", resource: "fleet.details", href: "/fleet/new", label: "fleet.add_vehicle" },
+  { prefix: "/fleet/rentals", resource: "fleet.rentals", href: "/fleet/rentals/new", label: "rentals.new" },
+  { prefix: "/fleet/rentals/daily", resource: "fleet.rentals", href: "/fleet/rentals/daily/new", label: "rentals.daily.new" },
+  { prefix: "/fleet/rentals/km", resource: "fleet.rentals", href: "/fleet/rentals/km/new", label: "rentals.km.new" },
   { prefix: "/drivers", resource: "drivers.personal", href: "/drivers/new", label: "drivers.add_driver" },
   { prefix: "/inspections/daily", resource: "inspections.daily", href: "/inspections/daily/new", label: "inspections.new" },
   { prefix: "/inspections/weekly", resource: "inspections.daily", href: "/inspections/weekly/new", label: "inspections.new" },

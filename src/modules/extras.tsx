@@ -9,7 +9,6 @@ import { AttachmentsBox } from "@/components/patterns/attachments-box";
 import type { DocRef } from "@/components/patterns/doc-button";
 import { WorkOrderEmail } from "@/components/modules/work-order-email";
 import { TravelNotify } from "@/components/modules/travel-notify";
-import { TripChat, type ChatMessage } from "@/components/modules/trip-chat";
 import { ViewAllDialog } from "@/components/modules/view-all-dialog";
 import { PettyCashHodVerify } from "@/components/modules/petty-cash-hod-verify";
 import { ExportMenu } from "@/components/patterns/export-menu";
@@ -926,16 +925,6 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
           </CardContent>
         </Card>
       );
-    }
-    case "trip_chat": {
-      if (!record.id) return null;
-      const id = record.id as string;
-      const [{ data }] = await Promise.all([
-        supabase.from("request_messages").select("id, author_id, author_name, body, created_at").eq("vehicle_request_id", id).order("created_at").limit(500),
-        // Opening the request reads its message notice.
-        peek ? Promise.resolve(null) : supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", session.userId).eq("kind", "message").eq("link", `/daily-use/trip-requests/${id}`).is("read_at", null),
-      ]);
-      return <TripChat requestId={id} userId={session.userId} initial={(data ?? []) as ChatMessage[]} readOnly={peek} />;
     }
     case "trip_assignment": {
       const [{ data: assignment }, { data: reviews }] = await Promise.all([

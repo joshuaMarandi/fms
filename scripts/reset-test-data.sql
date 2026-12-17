@@ -1122,6 +1122,77 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------------------
+-- 14b. Vehicle chat: six short trips a month were requested in the chat (a message, then the
+--      request card); their approval or rejection and the vehicle given show in the group
+-- ---------------------------------------------------------------------------------------
+do $$
+declare
+  v_co uuid := (select co from seed_ctx);
+  v_adm uuid := (select adm from seed_ctx);
+  q record;
+  v_g uuid;
+  v_id uuid;
+  v_at timestamptz;
+  a record;
+begin
+  insert into public.chat_groups (company_id, department)
+  select distinct v_co, nullif(trim(p.department), '') from public.profiles p where p.company_id = v_co and p.is_active
+  on conflict do nothing;
+
+  for q in
+    select x.* from (
+      select r.*, p.department,
+             row_number() over (partition by date_trunc('month', r.date_needed) order by r.requested_at) as rn
+      from public.vehicle_requests r join public.profiles p on p.id = r.requester_id
+      where r.company_id = v_co and r.trip_type = 'short' and r.deleted_at is null
+    ) x where x.rn <= 6
+    order by x.requested_at
+  loop
+    select id into v_g from public.chat_groups where company_id = v_co and coalesce(department, '') = coalesce(nullif(trim(q.department), ''), '');
+    continue when v_g is null;
+
+    insert into public.chat_messages (group_id, author_id, kind, body)
+    values (v_g, q.requester_id, 'text', 'Good afternoon, I need a vehicle on ' || to_char(q.date_needed, 'Dy DD Mon') || ' from '
+      || to_char(q.time_from, 'HH24:MI') || ' to ' || q.destination || '. Request below.')
+    returning id into v_id;
+    update public.chat_messages set created_at = q.requested_at where id = v_id;
+
+    insert into public.chat_messages (group_id, author_id, kind, body, vehicle_request_id, meta)
+    values (v_g, q.requester_id, 'request', coalesce(q.purpose, ''), q.id, jsonb_build_object(
+      'status', q.status, 'requester_name', q.requester_name, 'trip_type', q.trip_type, 'destination', q.destination,
+      'date_needed', q.date_needed, 'date_to', q.date_to, 'time_from', q.time_from, 'time_to', q.time_to,
+      'occupants', q.occupants, 'purpose_type', q.purpose_type))
+    returning id into v_id;
+    update public.chat_messages set created_at = q.requested_at + interval '1 minute' where id = v_id;
+
+    continue when q.status not in ('approved', 'rejected');
+    v_at := coalesce(q.approved_at, q.updated_at, q.requested_at + interval '1 hour');
+    insert into public.chat_messages (group_id, author_id, kind, body, vehicle_request_id, meta)
+    values (v_g, coalesce(q.approved_by, v_adm), 'status', coalesce(case when q.status = 'rejected' then q.rejection_reason end, ''), q.id,
+      jsonb_build_object('status', q.status, 'destination', q.destination, 'requester_name', q.requester_name))
+    returning id into v_id;
+    update public.chat_messages set created_at = v_at where id = v_id;
+
+    select v.registration, d.full_name, d.phone into a
+    from public.vehicle_assignments va
+    left join public.vehicles v on v.id = va.vehicle_id
+    left join public.drivers d on d.id = va.driver_id
+    where va.vehicle_request_id = q.id and va.deleted_at is null;
+    continue when not found;
+    insert into public.chat_messages (group_id, author_id, kind, body, vehicle_request_id, meta)
+    values (v_g, coalesce(q.approved_by, v_adm), 'status', '', q.id, jsonb_build_object('status', 'assigned', 'vehicle', a.registration,
+      'driver', a.full_name, 'driver_phone', a.phone, 'destination', q.destination, 'requester_name', q.requester_name))
+    returning id into v_id;
+    update public.chat_messages set created_at = v_at + interval '1 second' where id = v_id;
+  end loop;
+
+  -- The old messages are read: the groups open with nothing unread.
+  insert into public.chat_reads (group_id, user_id, read_at)
+  select g.id, m, now() from public.chat_groups g cross join lateral public.chat_member_ids(g.id) m where g.company_id = v_co
+  on conflict (group_id, user_id) do update set read_at = excluded.read_at;
+end $$;
+
+-- ---------------------------------------------------------------------------------------
 -- 15. Trainings: courses completed (five a month: first what each driver's class must have), the
 --     training plan, and toolbox talks (five a month) with attendance
 -- ---------------------------------------------------------------------------------------
@@ -1753,7 +1824,8 @@ from (
   union all select 28, 'Travel departures', count(*), (select min(n) from (select count(*) n from public.travel_movements where company_id = (select co from seed_ctx) and direction = 'departure' group by date_trunc('month', travel_date)) y) from public.travel_movements where company_id = (select co from seed_ctx) and direction = 'departure'
   union all select 29, 'Travel arrivals', count(*), (select min(n) from (select count(*) n from public.travel_movements where company_id = (select co from seed_ctx) and direction = 'arrival' group by date_trunc('month', travel_date)) y) from public.travel_movements where company_id = (select co from seed_ctx) and direction = 'arrival'
   union all select 30, 'Vehicle rentals', count(*), (select min(n) from (select count(*) n from public.vehicle_rentals where company_id = (select co from seed_ctx) group by date_trunc('month', date_from)) y) from public.vehicle_rentals where company_id = (select co from seed_ctx)
-  union all select 31, 'Reminders', count(*), null from public.reminders where company_id = (select co from seed_ctx)
+  union all select 31, 'Chat (vehicle requests)', count(*), (select min(n) from (select count(*) n from public.chat_messages where company_id = (select co from seed_ctx) and kind = 'request' group by date_trunc('month', created_at)) y) from public.chat_messages where company_id = (select co from seed_ctx) and kind = 'request'
+  union all select 32, 'Reminders', count(*), null from public.reminders where company_id = (select co from seed_ctx)
 ) x
 order by x.o;
 
