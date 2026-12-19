@@ -499,7 +499,6 @@ function CardDialog({ card, companyId, companies, cards, onClose }: { card: Rate
     ...Object.fromEntries(KM_COSTS.map(([k]) => [k, s(c?.[k], "0")])),
     km_expected_km: s(c?.km_expected_km, "3000"),
     km_markup_pct: s(c?.km_markup_pct, "20"),
-    km_rate_from: c?.km_rate_from ?? "typed",
     notes: c?.notes ?? "",
   }));
   // A booking to check the rates on (not saved): days for the daily rates, km for the KM rates.
@@ -532,7 +531,10 @@ function CardDialog({ card, companyId, companies, cards, onClose }: { card: Rate
   });
   const kmCosts = Object.fromEntries(KM_COSTS.map(([k]) => [k, num(k) ?? 0]));
   const builder = kmCostRate({ ...kmCosts, km_expected_km: num("km_expected_km"), km_markup_pct: num("km_markup_pct") });
-  const kmRate = v.km_rate_from === "costs" ? builder.ratePerKm : num("rate_per_km_tzs");
+  // KM only: the rate per km always comes from the cost rate builder. A card whose rate was typed earlier
+  // (no builder costs yet) keeps that rate until its monthly costs are entered.
+  const fromBuilder = builder.monthlyCost > 0;
+  const kmRate = fromBuilder ? builder.ratePerKm : (c?.rate_per_km_tzs ?? null);
   const km = { opening_km: n(check.opening_km), closing_km: n(check.closing_km), vat_pct: num("km_vat_pct"), other_charges_tzs: 0 };
   const kmRunBad = n(check.opening_km) !== null && n(check.closing_km) !== null && (n(check.closing_km) ?? 0) < (n(check.opening_km) ?? 0);
   const kmOnly = rentalCharges({ method: "km_only", ...km, rate_per_km_tzs: kmRate });
@@ -578,7 +580,7 @@ function CardDialog({ card, companyId, companies, cards, onClose }: { card: Rate
       ...kmCosts,
       km_expected_km: num("km_expected_km") ?? 0,
       km_markup_pct: num("km_markup_pct") ?? 0,
-      km_rate_from: v.km_rate_from,
+      km_rate_from: fromBuilder ? "costs" : "typed",
       fixed_fee_tzs: num("fixed_fee_tzs"),
       included_km: num("included_km"),
       excess_rate_tzs: num("excess_rate_tzs"),
@@ -773,37 +775,21 @@ function CardDialog({ card, companyId, companies, cards, onClose }: { card: Rate
                 {kmView === "km_only" ? (
                   <section className="space-y-4 border-t pt-5">
                     <h3 className="text-sm font-semibold">{t("rentals.settings.km_rates")}</h3>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Field>
-                        <FieldLabel htmlFor="card-km-rate-from">{t("rentals.km_rate_from")}</FieldLabel>
-                        <Select value={String(v.km_rate_from)} onValueChange={(x) => set("km_rate_from", String(x))}>
-                          <SelectTrigger id="card-km-rate-from" className="h-10 w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="typed">{t("rentals.km_rate_from.typed")}</SelectItem>
-                            <SelectItem value="costs">{t("rentals.km_rate_from.costs")}</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </Field>
-                      {v.km_rate_from === "costs" ? null : numberField("rate_per_km_tzs", "rentals.rate_per_km", { unit: "TZS" })}
-                    </div>
-                    {v.km_rate_from === "costs" ? (
-                      <div className="space-y-4 rounded-lg border p-4">
-                        <div>
-                          <p className="text-sm font-semibold">{t("rentals.block.cost_builder")}</p>
-                          <p className="text-xs text-muted-foreground">{t("rentals.block.cost_builder_hint")}</p>
-                        </div>
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{KM_COSTS.map(([k, label, hint]) => numberField(k, label, { unit: "TZS", hint }))}</div>
-                        <TotalLine label="rentals.km_cost.total" value={formatTzs(builder.monthlyCost)} />
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                          {numberField("km_expected_km", "rentals.km_cost.expected_km", { unit: "km", step: 1 })}
-                          {numberField("km_markup_pct", "rentals.markup_pct", { unit: "%", step: 0.1 })}
-                          <Figure label="rentals.km_cost.cost_per_km" value={formatTzs(builder.costPerKm)} />
-                          <Figure label="rentals.km_cost.rate_per_km" value={formatTzs(builder.ratePerKm)} strong />
-                        </div>
+                    <div className="space-y-4 rounded-lg border p-4">
+                      <div>
+                        <p className="text-sm font-semibold">{t("rentals.block.cost_builder")}</p>
+                        <p className="text-xs text-muted-foreground">{t("rentals.block.cost_builder_hint")}</p>
                       </div>
-                    ) : null}
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{KM_COSTS.map(([k, label, hint]) => numberField(k, label, { unit: "TZS", hint }))}</div>
+                      <TotalLine label="rentals.km_cost.total" value={formatTzs(builder.monthlyCost)} />
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        {numberField("km_expected_km", "rentals.km_cost.expected_km", { unit: "km", step: 1 })}
+                        {numberField("km_markup_pct", "rentals.markup_pct", { unit: "%", step: 0.1 })}
+                        <Figure label="rentals.km_cost.cost_per_km" value={formatTzs(builder.costPerKm)} />
+                        <Figure label="rentals.km_cost.rate_per_km" value={formatTzs(builder.ratePerKm)} strong />
+                      </div>
+                      {!fromBuilder && c?.rate_per_km_tzs != null ? <p className="text-xs text-muted-foreground">{t("rentals.settings.typed_rate_kept", { rate: formatTzs(c.rate_per_km_tzs) })}</p> : null}
+                    </div>
                     <div className="grid gap-4 sm:grid-cols-2">{numberField("km_vat_pct", "rentals.vat_pct", { unit: "%", step: 0.1, max: 100 })}</div>
                   </section>
                 ) : (
