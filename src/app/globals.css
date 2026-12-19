@@ -506,3 +506,57 @@
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------------------------------
+   Toasts: after every save, edit, delete or error. Big, centred at the top, solid colour by
+   result (green done, yellow take note, red failed, blue information), 5 seconds.
+   ------------------------------------------------------------------------------------------ */
+:root {
+  --toast-success: #146c43;
+  --toast-warning: #f2b632;
+  --toast-error: #b3261e;
+  --toast-info: #1f567a;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  padding: 1rem 1.25rem;
+  gap: 0.875rem;
+  font-size: 1rem;
+  line-height: 1.4;
+  border-width: 0;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-title] {
+  font-size: 1rem;
+  font-weight: 600;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-description] {
+  font-size: 0.9rem;
+  opacity: 0.95;
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="success"] {
+  background: var(--toast-success) !important;
+  color: #ffffff !important;
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="error"] {
+  background: var(--toast-error) !important;
+  color: #ffffff !important;
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="warning"] {
+  background: var(--toast-warning) !important;
+  color: #231600 !important;
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="info"] {
+  background: var(--toast-info) !important;
+  color: #ffffff !important;
+}
+[data-sonner-toaster] [data-sonner-toast] [data-description] {
+  color: inherit !important;
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-close-button],
+[data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-close-button],
+[data-sonner-toaster] [data-sonner-toast][data-type="warning"] [data-close-button],
+[data-sonner-toaster] [data-sonner-toast][data-type="info"] [data-close-button] {
+  background: rgb(255 255 255 / 0.9);
+  color: #17211e;
+  border-color: transparent;
+}

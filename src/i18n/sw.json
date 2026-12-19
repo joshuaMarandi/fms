@@ -75,5 +75,9 @@
   "history.total": "Jumla",
   "history.none": "Hakuna kumbukumbu katika tarehe hizi.",
   "history.all_statuses": "Hali zote",
-  "expenses.misc.view_all_vehicle": "Historia ya gari hili"
+  "expenses.misc.view_all_vehicle": "Historia ya gari hili",
+  "table.filters": "Vichujio",
+  "table.all_values": "Zote",
+  "list_filter.year": "Mwaka",
+  "list_filter.all_years": "Miaka yote"
 }

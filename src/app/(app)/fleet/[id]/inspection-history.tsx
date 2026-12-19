@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useListFilter } from "@/components/patterns/list-filter";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ReminderChip } from "@/components/patterns/status-chip";
@@ -46,6 +49,7 @@ export function InspectionHistory({
   const latest = rows[0] ?? null;
   const columns = [{ key: "date", header: t("fleet.history.date") }, { key: "next", header: nextLabel }, ...(noteLabel ? [{ key: "note", header: noteLabel }] : [])];
   const data = rows.map((r) => ({ date: formatDate(r.date), next: r.next ? formatDate(r.next) : "", note: r.note ?? "" }));
+  const { shown, bar } = useListFilter(rows, (r) => `${formatDate(r.date)} ${r.next ? formatDate(r.next) : ""} ${r.note ?? ""}`, (r) => r.date);
   return (
     <section className="page-card p-4 md:p-5">
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -69,9 +73,10 @@ export function InspectionHistory({
         <p className="text-sm text-muted-foreground">{t("fleet.history.none")}</p>
       ) : (
         <div className="overflow-x-auto">
+          {bar}
           <table className="w-full min-w-130 text-sm">
             <thead>
-              <tr className="border-b text-left text-xs tracking-wide text-muted-foreground uppercase">
+              <tr className="border-b text-left text-xs text-muted-foreground">
                 <th className="py-2 pr-3 font-medium">{t("fleet.history.date")}</th>
                 <th className="py-2 pr-3 font-medium">{nextLabel}</th>
                 {noteLabel ? <th className="py-2 pr-3 font-medium">{noteLabel}</th> : null}
@@ -79,7 +84,7 @@ export function InspectionHistory({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => (
+              {shown.map((r) => (
                 <tr key={r.id} className="border-b last:border-0">
                   <td className="py-2 pr-3">
                     {r.href ? (
@@ -89,7 +94,7 @@ export function InspectionHistory({
                     ) : (
                       <span className="font-medium">{formatDate(r.date)}</span>
                     )}
-                    {i === 0 ? <span className="status-chip status-chip-success ml-2">{t("fleet.history.latest")}</span> : null}
+                    {r.id === latest?.id ? <span className="status-chip status-chip-success ml-2">{t("fleet.history.latest")}</span> : null}
                   </td>
                   <td className="py-2 pr-3">{r.next ? formatDate(r.next) : <span className="text-muted-foreground">—</span>}</td>
                   {noteLabel ? <td className="max-w-70 py-2 pr-3 whitespace-pre-line">{r.note || <span className="text-muted-foreground">—</span>}</td> : null}

@@ -15,7 +15,9 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Inbox, MoreHorizontal, Search, Settings2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Filter, Inbox, MoreHorizontal, Search, Settings2, X } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import type { FilterFn } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -46,6 +48,23 @@ export type RowAction<T> = {
   destructive?: boolean;
   hidden?: (row: T) => boolean;
 };
+
+/** Values of a cell as plain text for the column filters (lists become their items). */
+function cellTexts(v: unknown): string[] {
+  if (v === null || v === undefined || v === "") return [];
+  if (Array.isArray(v)) return v.flatMap(cellTexts);
+  if (typeof v === "object") return [];
+  return [String(v).trim()].filter(Boolean);
+}
+
+/** A column filter: the cell (or one of its items) is the value chosen. */
+const pickFilter: FilterFn<Record<string, unknown>> = (row, id, value) => {
+  if (value === undefined || value === "") return true;
+  return cellTexts(row.getValue(id)).includes(String(value));
+};
+
+const DATE_TEXT = /^(\d{4}-\d{2}-\d{2}|\d{1,2} [A-Z][a-z]{2} \d{4})/;
+const NUMBER_TEXT = /^-?[\d,.\s]+(%| km| h| TZS| L)?$|^TZS\s?[\d,.]+$/;
 
 export type DataTableProps<T> = {
   columns: ColumnDef<T, unknown>[];
@@ -153,9 +172,11 @@ export function DataTable<T extends Record<string, unknown>>({
   }, [data, dateOf, rangeFrom, rangeTo]);
 
   const allColumns = React.useMemo<ColumnDef<T, unknown>[]>(() => {
-    if (!rowActions || rowActions.length === 0) return columns;
+    // Every column but the status one filters on the value chosen in Filters (the status chips have their own).
+    const withPick = columns.map((c) => (c.id === statusColumn || (c as { accessorKey?: string }).accessorKey === statusColumn || c.filterFn ? c : { ...c, filterFn: pickFilter as unknown as FilterFn<T> }));
+    if (!rowActions || rowActions.length === 0) return withPick;
     return [
-      ...columns,
+      ...withPick,
       {
         id: "_actions",
         header: () => <span className="sr-only">{t("common.actions")}</span>,
@@ -189,7 +210,7 @@ export function DataTable<T extends Record<string, unknown>>({
         },
       },
     ];
-  }, [columns, rowActions]);
+  }, [columns, rowActions, statusColumn]);
 
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table is not compiler-safe; this component opts out ("use no memo")
   const table = useReactTable({
@@ -213,6 +234,30 @@ export function DataTable<T extends Record<string, unknown>>({
       return keys.some((k) => String(row.original[k] ?? "").toLowerCase().includes(q));
     },
   });
+
+  // Filters by column: each column with a short list of values (vehicle, driver, type, provider...) gets a
+  // choice of its values. Dates, amounts and long texts are left to the date filter and the search.
+  const columnChoices = table
+    .getAllLeafColumns()
+    .filter((c) => c.id !== "_actions" && c.id !== statusColumn && c.getCanFilter() && (c.columnDef.meta as { filter?: boolean } | undefined)?.filter !== false)
+    .map((c) => {
+      const counts = new Map<string, number>();
+      for (const r of table.getCoreRowModel().rows) for (const x of cellTexts(r.getValue(c.id))) counts.set(x, (counts.get(x) ?? 0) + 1);
+      const values = [...counts.keys()];
+      const forced = (c.columnDef.meta as { filter?: boolean } | undefined)?.filter === true;
+      const usable =
+        forced ||
+        (values.length >= 2 &&
+          values.length <= 80 &&
+          values.length < Math.max(3, table.getCoreRowModel().rows.length) &&
+          !values.every((x) => NUMBER_TEXT.test(x)) &&
+          !values.some((x) => DATE_TEXT.test(x)) &&
+          values.reduce((s, x) => s + x.length, 0) / Math.max(1, values.length) <= 48);
+      const header = c.columnDef.header;
+      return usable ? { id: c.id, label: typeof header === "string" ? header : c.id, values: values.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) } : null;
+    })
+    .filter((x): x is { id: string; label: string; values: string[] } => !!x);
+  const activeFilters = columnFilters.filter((f) => f.id !== statusColumn && f.value !== undefined && f.value !== "");
 
   const statusFilter = statusColumn ? (table.getColumn(statusColumn)?.getFilterValue() as string | undefined) : undefined;
   const statuses = statusOptions ?? (statusColumn ? Array.from(new Set(data.map((d) => String(d[statusColumn] ?? "")).filter(Boolean))) : []);
@@ -258,6 +303,49 @@ export function DataTable<T extends Record<string, unknown>>({
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input value={globalFilter} onChange={(e) => setGlobalFilter(e.target.value)} placeholder={t("table.search")} aria-label={t("table.search")} className="h-10 pl-9" />
         </div>
+        {columnChoices.length ? (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className={cn("h-10", activeFilters.length && "border-primary text-primary")}>
+                <Filter /> {t("table.filters")}
+                {activeFilters.length ? <span className="ml-0.5 rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">{activeFilters.length}</span> : null}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-[min(92vw,40rem)] p-0">
+              <div className="flex items-center justify-between border-b px-4 py-3">
+                <p className="text-sm font-semibold">{t("table.filter_by_column")}</p>
+                {activeFilters.length ? (
+                  <Button variant="ghost" size="sm" onClick={() => setColumnFilters((f) => f.filter((x) => x.id === statusColumn))}>
+                    <X /> {t("common.clear_filters")}
+                  </Button>
+                ) : null}
+              </div>
+              <div className="grid max-h-[60vh] gap-3 overflow-y-auto p-4 sm:grid-cols-2">
+                {columnChoices.map((c) => {
+                  const current = (table.getColumn(c.id)?.getFilterValue() as string | undefined) ?? "";
+                  return (
+                    <label key={c.id} className="space-y-1.5 text-sm">
+                      <span className="block text-xs font-medium text-muted-foreground">{c.label}</span>
+                      <Select value={current || "__all"} onValueChange={(v) => table.getColumn(c.id)?.setFilterValue(v === "__all" ? undefined : v)}>
+                        <SelectTrigger className={cn("h-10 w-full", current && "border-primary")}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-72">
+                          <SelectItem value="__all">{t("table.all_values")}</SelectItem>
+                          {c.values.map((v) => (
+                            <SelectItem key={v} value={v}>
+                              {v}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </label>
+                  );
+                })}
+              </div>
+            </PopoverContent>
+          </Popover>
+        ) : null}
         {statusColumn && statuses.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("common.status")}>
             {statuses.map((s) => {
@@ -328,6 +416,25 @@ export function DataTable<T extends Record<string, unknown>>({
         </div>
       </div>
 
+      {activeFilters.length ? (
+        <div className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-3 py-2">
+          {activeFilters.map((f) => {
+            const label = columnChoices.find((c) => c.id === f.id)?.label ?? f.id;
+            return (
+              <span key={f.id} className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-card py-0.5 pr-1 pl-3 text-xs">
+                <span className="text-muted-foreground">{label}:</span>
+                <span className="font-medium">{String(f.value)}</span>
+                <button type="button" className="rounded-full p-0.5 hover:bg-muted" aria-label={t("table.remove_filter", { name: label })} onClick={() => table.getColumn(f.id)?.setFilterValue(undefined)}>
+                  <X className="size-3.5" />
+                </button>
+              </span>
+            );
+          })}
+          <Button variant="ghost" size="sm" className="h-7" onClick={() => setColumnFilters((x) => x.filter((y) => y.id === statusColumn))}>
+            {t("common.clear_filters")}
+          </Button>
+        </div>
+      ) : null}
       <div className="overflow-x-auto">
         <Table className={dense ? "text-xs" : undefined}>
           <TableHeader className="sticky top-0 z-10 bg-card">

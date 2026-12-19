@@ -3332,5 +3332,11 @@
   "rentals.settings.km_check_hint": "Type the opening and closing km of a rental (not saved): the km run and the charge are worked out as in the KM workbook.",
   "rentals.settings.check_odometer": "Check the odometer: the closing km is below the opening km.",
   "rentals.settings.excess_charge": "Excess charge",
-  "rentals.settings.typed_rate_kept": "This card's rate per km ({rate}) was typed in earlier. It stays until the monthly costs above are entered; then the calculated rate is used."
+  "rentals.settings.typed_rate_kept": "This card's rate per km ({rate}) was typed in earlier. It stays until the monthly costs above are entered; then the calculated rate is used.",
+  "table.filters": "Filters",
+  "table.filter_by_column": "Filter by column",
+  "table.all_values": "All",
+  "table.remove_filter": "Remove the {name} filter",
+  "list_filter.year": "Year",
+  "list_filter.all_years": "All years"
 }

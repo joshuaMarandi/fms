@@ -53,7 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider>
           <NavigationProgress />
           <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
-          <Toaster position="top-right" richColors={false} closeButton />
+          <Toaster position="top-center" duration={5000} closeButton visibleToasts={4} />
         </ThemeProvider>
         <RegisterServiceWorker />
         <VersionWatcher />

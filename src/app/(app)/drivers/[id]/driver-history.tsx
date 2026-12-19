@@ -1,3 +1,6 @@
+"use client";
+
+import { useListFilter } from "@/components/patterns/list-filter";
 import { DocButton, type DocRef, type DocUpload } from "@/components/patterns/doc-button";
 import { ExportMenu } from "@/components/patterns/export-menu";
 import { t } from "@/i18n";
@@ -22,6 +25,7 @@ export function DriverHistory({
   exportAs?: { filename: string; subtitle: string };
 }) {
   const columns = headers.map((h, i) => ({ key: `c${i}`, header: h }));
+  const { shown, bar } = useListFilter(rows, (r) => (r.text ?? r.cells.map((c) => (typeof c === "string" || typeof c === "number" ? String(c) : ""))).join(" "));
   const data = rows.map((r) => Object.fromEntries(headers.map((_, i) => [`c${i}`, r.text?.[i] ?? (typeof r.cells[i] === "string" ? r.cells[i] : "")])));
   return (
     <section className="page-card mt-6 p-4 md:p-5">
@@ -33,9 +37,10 @@ export function DriverHistory({
         <p className="text-sm text-muted-foreground">{t("drivers.history.none")}</p>
       ) : (
         <div className="overflow-x-auto">
+          {bar}
           <table className="w-full min-w-130 text-sm">
             <thead>
-              <tr className="border-b text-left text-xs tracking-wide text-muted-foreground uppercase">
+              <tr className="border-b text-left text-xs text-muted-foreground">
                 {headers.map((h) => (
                   <th key={h} className="py-2 pr-3 font-medium">
                     {h}
@@ -45,7 +50,7 @@ export function DriverHistory({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {shown.map((r) => (
                 <tr key={r.id} className="border-b last:border-0">
                   {r.cells.map((c, i) => (
                     <td key={i} className="py-2.5 pr-3">
