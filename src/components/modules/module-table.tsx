@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import { toast } from "sonner";
 import { DataTable } from "@/components/patterns/data-table";
@@ -191,6 +191,14 @@ export function ModuleTable({ moduleKey, rows, pathPrefix, hiddenColumns, varian
   const [closingAnomaly, setClosingAnomaly] = React.useState<OpenAnomaly | null>(null);
   const canCloseAnomaly = can("inspections", "approve");
   const base = pathPrefix ?? def.recordPath ?? def.path;
+  // A record opened from the list keeps the list's dates, so its history pop-up starts on them.
+  const sp = useSearchParams();
+  const dates = new URLSearchParams();
+  for (const k of ["period", "from", "to"]) {
+    const v = sp?.get(k);
+    if (v) dates.set(k, v);
+  }
+  const dq = dates.toString();
   const hiddenKey = (hiddenColumns ?? []).join(",");
   const fileField = moduleFileField(def);
   const mayAttach = can(def.resource, "edit") || can(def.resource, "create");
@@ -244,13 +252,13 @@ export function ModuleTable({ moduleKey, rows, pathPrefix, hiddenColumns, varian
         }}
         totals={def.list.totals ? Object.fromEntries(def.list.totals.map((k) => [k, formatTzs])) : undefined}
         exportExpand={def.list.exportLines ? (row, exported) => expandLines(def.list, row, exported) : undefined}
-        rowHref={(r) => `${base}/${r.id}`}
+        rowHref={(r) => `${base}/${r.id}${dq ? `?${dq}` : ""}`}
         dateFilter={dateFilter}
         canExport={can(def.resource, "export")}
         exportName={def.exportName}
         exportTitle={tl(def.title)}
         rowActions={[
-          { label: t("common.view"), href: (r) => `${base}/${r.id}` },
+          { label: t("common.view"), href: (r) => `${base}/${r.id}${dq ? `?${dq}` : ""}` },
           // Opens the record straight in its form. A draft may also be changed by whoever the module allows.
           { label: t("common.edit"), href: (r) => `${base}/${r.id}?edit=1`, hidden: (r) => !!def.lockedWhen?.(r) || !(canEdit || (draftEditable(def.schema.creatorEditsDraft, r, session.userId) && can(def.resource, "create"))) },
           { label: t("common.delete"), destructive: true, onSelect: (r) => setPendingDelete(r), hidden: (r) => !canDelete || !!def.lockedWhen?.(r) },

@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { rentalCharges } from "../src/lib/rentals.ts";
+import { kmCostRate, rentalCharges } from "../src/lib/rentals.ts";
 
 type DailyIn = { costs: number[]; billable: number; markup: number; days: number; standby: number; factor: number; fuel: number; other: number; vat: number };
 type KmIn = { method: "KM Only" | "Fixed + Excess"; open: number; close: number; rate: number | null; fixed: number | null; included: number | null; excess: number | null };
@@ -74,4 +74,16 @@ fix.km.forEach(({ input, excel }, i) => {
     assert.equal(c.billableKm, excel.billableKm, "billable km");
     cents(c.rental, excel.rental as number, "rental charge");
   });
+});
+
+// Cost Rate Builder sheet of Vehicle_Rental_KM_Calculator.xlsx, its sample figures (the workbook's own
+// results: B12 2,900,000, B17 966.666..., B19 1,160), plus a case with no expected km (IFERROR gives 0).
+test("KM cost rate builder matches the workbook", () => {
+  const r = kmCostRate({ km_cost_depreciation_tzs: 1200000, km_cost_insurance_tzs: 200000, km_cost_maintenance_tzs: 350000, km_cost_tyres_tzs: 150000, km_cost_admin_tzs: 100000, km_cost_fuel_tzs: 900000, km_cost_driver_tzs: 0, km_cost_other_tzs: 0, km_expected_km: 3000, km_markup_pct: 20 });
+  assert.equal(r.monthlyCost, 2900000);
+  assert.equal(r.costPerKm, 966.67);
+  assert.equal(r.ratePerKm, 1160);
+  const none = kmCostRate({ km_cost_depreciation_tzs: 500000, km_expected_km: 0, km_markup_pct: 20 });
+  assert.equal(none.costPerKm, 0);
+  assert.equal(none.ratePerKm, 0);
 });

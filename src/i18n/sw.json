@@ -70,5 +70,10 @@
   "travel.retention.on": "Futa kumbukumbu za zamani za safari kiotomatiki",
   "travel.retention.keep_days": "Hifadhi kumbukumbu za safari kwa (siku)",
   "travel.retention.confirm_title": "Badilisha usafishaji wa kumbukumbu za safari?",
-  "travel.retention.confirm_on": "Kila siku, safari zenye tarehe ya zaidi ya siku {days} zilizopita zitafutwa pamoja na wasafiri na viambatisho. Ufutaji ni wa kudumu na hauwezi kurudishwa."
+  "travel.retention.confirm_on": "Kila siku, safari zenye tarehe ya zaidi ya siku {days} zilizopita zitafutwa pamoja na wasafiri na viambatisho. Ufutaji ni wa kudumu na hauwezi kurudishwa.",
+  "history.records": "Kumbukumbu",
+  "history.total": "Jumla",
+  "history.none": "Hakuna kumbukumbu katika tarehe hizi.",
+  "history.all_statuses": "Hali zote",
+  "expenses.misc.view_all_vehicle": "Historia ya gari hili"
 }

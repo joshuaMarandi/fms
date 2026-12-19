@@ -10,6 +10,7 @@ import type { DocRef } from "@/components/patterns/doc-button";
 import { WorkOrderEmail } from "@/components/modules/work-order-email";
 import { TravelNotify } from "@/components/modules/travel-notify";
 import { ViewAllDialog } from "@/components/modules/view-all-dialog";
+import { RecordHistoryDialog } from "@/components/modules/record-history-dialog";
 import { PettyCashHodVerify } from "@/components/modules/petty-cash-hod-verify";
 import { ExportMenu } from "@/components/patterns/export-menu";
 import { DocButton } from "@/components/patterns/doc-button";
@@ -131,8 +132,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
 
   switch (name) {
     case "outstation_driver": {
-      // Under the decision: a button opening everything this driver was given (the same totals as the
-      // list, then each allowance).
+      // A button opening this driver's allowances in the dates chosen on the list (changeable in the pop-up).
       const driverId = record.driver_id as string | null;
       if (!driverId) return null;
       const { data } = await supabase
@@ -141,72 +141,36 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
         .eq("driver_id", driverId)
         .is("deleted_at", null)
         .order("date_from", { ascending: false })
-        .limit(500);
-      const rows = (data ?? []) as { id: string; date_from: string; date_to: string; location: string | null; total_days: number | null; allowance_tzs: number | null; other_total_tzs: number | null; total_cost_tzs: number | null; status: string }[];
-      const counted = rows.filter((r) => r.status !== "rejected" && r.status !== "draft");
-      const sum = (k: "allowance_tzs" | "other_total_tzs" | "total_cost_tzs") => counted.reduce((s, r) => s + Number(r[k] ?? 0), 0);
-      const driverName = ((data ?? [])[0] as { driver?: { full_name?: string } | null } | undefined)?.driver?.full_name;
+        .limit(1000);
+      const raw = (data ?? []) as unknown as { id: string; date_from: string; date_to: string; location: string | null; total_days: number | null; allowance_tzs: number | null; other_total_tzs: number | null; total_cost_tzs: number | null; status: string; driver: { full_name: string } | null }[];
+      const driverName = raw[0]?.driver?.full_name;
       return (
-        <ViewAllDialog
+        <RecordHistoryDialog
           label={t("admin.outstation.view_all_driver")}
           title={driverName ? t("admin.outstation.driver_allowances_of", { name: driverName }) : t("admin.outstation.driver_allowances")}
-          description={t("admin.outstation.driver_allowances_hint")}
-        >
-        <div className="space-y-4">
-          <HubSummary
-            tiles={[
-              { label: t("admin.outstation.tile.total_cost"), value: formatTzs(sum("total_cost_tzs")), sub: t("admin.outstation.tile.for_driver", { count: counted.length }) },
-              { label: t("admin.outstation.tile.allowance"), value: formatTzs(sum("allowance_tzs")) },
-              { label: t("admin.outstation.tile.other"), value: formatTzs(sum("other_total_tzs")) },
-            ]}
-          />
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{t("admin.outstation.driver_allowances")}</CardTitle>
-            </CardHeader>
-            <CardContent className="overflow-x-auto">
-              <table className="w-full min-w-160 text-sm">
-                <thead className="text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="py-1 pr-3">{t("admin.outstation.date_from")}</th>
-                    <th className="py-1 pr-3">{t("admin.outstation.date_to")}</th>
-                    <th className="py-1 pr-3">{t("admin.outstation.location")}</th>
-                    <th className="py-1 pr-3 text-right">{t("admin.outstation.total_days")}</th>
-                    <th className="py-1 pr-3 text-right">{t("admin.outstation.tile.allowance")}</th>
-                    <th className="py-1 pr-3 text-right">{t("admin.outstation.tile.other")}</th>
-                    <th className="py-1 pr-3 text-right">{t("admin.outstation.total_cost")}</th>
-                    <th className="py-1">{t("common.status")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.id} className={r.id === record.id ? "border-t bg-muted/40" : "border-t"}>
-                      <td className="py-1.5 pr-3">
-                        <Link href={r.id === record.id ? `/administration/outstation/${r.id}` : `/peek/expenses.admin.outstation/${r.id}`} className="font-medium hover:underline">
-                          {formatDate(r.date_from)}
-                        </Link>
-                      </td>
-                      <td className="py-1.5 pr-3">{formatDate(r.date_to)}</td>
-                      <td className="py-1.5 pr-3">{r.location ?? ""}</td>
-                      <td className="py-1.5 pr-3 text-right tabular-nums">{r.total_days ?? ""}</td>
-                      <td className="py-1.5 pr-3 text-right tabular-nums">{formatTzs(Number(r.allowance_tzs ?? 0))}</td>
-                      <td className="py-1.5 pr-3 text-right tabular-nums">{formatTzs(Number(r.other_total_tzs ?? 0))}</td>
-                      <td className="py-1.5 pr-3 text-right font-medium tabular-nums">{formatTzs(Number(r.total_cost_tzs ?? 0))}</td>
-                      <td className="py-1.5">
-                        <StatusChip status={r.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardContent>
-          </Card>
-        </div>
-        </ViewAllDialog>
+          description={t("history.hint")}
+          currentId={record.id as string}
+          dateKey="date_from"
+          sumKey="total_cost_tzs"
+          sumLabel={t("admin.outstation.tile.total_cost")}
+          countedStatuses={["submitted", "approved", "completed"]}
+          searchKeys={["location", "status"]}
+          rows={raw.map((r) => ({ id: r.id, href: r.id === record.id ? `/administration/outstation/${r.id}` : `/peek/expenses.admin.outstation/${r.id}`, date_from: r.date_from, date_to: r.date_to, location: r.location ?? "", total_days: r.total_days, allowance_tzs: r.allowance_tzs, other_total_tzs: r.other_total_tzs, total_cost_tzs: r.total_cost_tzs, status: r.status }))}
+          columns={[
+            { key: "date_from", label: t("admin.outstation.date_from"), kind: "date" },
+            { key: "date_to", label: t("admin.outstation.date_to"), kind: "date" },
+            { key: "location", label: t("admin.outstation.location") },
+            { key: "total_days", label: t("admin.outstation.total_days"), kind: "number" },
+            { key: "allowance_tzs", label: t("admin.outstation.tile.allowance"), kind: "tzs" },
+            { key: "other_total_tzs", label: t("admin.outstation.tile.other"), kind: "tzs" },
+            { key: "status", label: t("common.status"), kind: "status" },
+            { key: "total_cost_tzs", label: t("admin.outstation.total_cost"), kind: "tzs" },
+          ]}
+        />
       );
     }
     case "wash_vehicle": {
-      // Under the decision: a button opening every wash of this vehicle (totals, then each wash).
+      // A button opening this vehicle's washes in the dates chosen on the list (changeable in the pop-up).
       const vehicleId = record.vehicle_id as string | null;
       if (!vehicleId) return null;
       const { data } = await supabase
@@ -215,69 +179,35 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
         .eq("vehicle_id", vehicleId)
         .is("deleted_at", null)
         .order("request_date", { ascending: false })
-        .limit(500);
-      const rows = (data ?? []) as unknown as { id: string; request_date: string; odometer_km: number | null; category_names: string[] | null; service_provider: string | null; cost_tzs: number | null; status: string; driver: { full_name: string } | null; vehicle: { registration: string } | null }[];
-      const counted = rows.filter((r) => r.status === "approved" || r.status === "completed");
-      const total = counted.reduce((s, r) => s + Number(r.cost_tzs ?? 0), 0);
-      const reg = rows[0]?.vehicle?.registration ?? "";
+        .limit(1000);
+      const raw = (data ?? []) as unknown as { id: string; request_date: string; odometer_km: number | null; category_names: string[] | null; service_provider: string | null; cost_tzs: number | null; status: string; driver: { full_name: string } | null; vehicle: { registration: string } | null }[];
+      const reg = raw[0]?.vehicle?.registration ?? "";
       return (
-        <ViewAllDialog
+        <RecordHistoryDialog
           label={t("expenses.washing.view_all_vehicle")}
           title={reg ? t("expenses.washing.vehicle_washes_of", { registration: reg }) : t("expenses.washing.vehicle_washes")}
-          description={t("expenses.washing.vehicle_washes_hint")}
-        >
-          <div className="space-y-4">
-            <HubSummary
-              tiles={[
-                { label: t("expenses.washing.tile.total_cost"), value: formatTzs(total), sub: t("expenses.washing.tile.approved", { count: counted.length }) },
-                { label: t("expenses.washing.washes_count"), value: String(rows.length) },
-              ]}
-            />
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">{t("expenses.washing.vehicle_washes")}</CardTitle>
-              </CardHeader>
-              <CardContent className="overflow-x-auto">
-                <table className="w-full min-w-160 text-sm">
-                  <thead className="text-left text-xs text-muted-foreground">
-                    <tr>
-                      <th className="py-1 pr-3">{t("common.date")}</th>
-                      <th className="py-1 pr-3">{t("inspections.driver_name")}</th>
-                      <th className="py-1 pr-3 text-right">{t("expenses.maintenance.odometer")}</th>
-                      <th className="py-1 pr-3">{t("expenses.washing.category")}</th>
-                      <th className="py-1 pr-3">{t("expenses.washing.provider")}</th>
-                      <th className="py-1 pr-3 text-right">{t("expenses.washing.cost")}</th>
-                      <th className="py-1">{t("common.status")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r) => (
-                      <tr key={r.id} className={r.id === record.id ? "border-t bg-muted/40" : "border-t"}>
-                        <td className="py-1.5 pr-3">
-                          <Link href={r.id === record.id ? `/expenses/washing/${r.id}` : `/peek/expenses.washing/${r.id}`} scroll={false} className="font-medium hover:underline">
-                            {formatDate(r.request_date)}
-                          </Link>
-                        </td>
-                        <td className="py-1.5 pr-3">{r.driver?.full_name ?? ""}</td>
-                        <td className="py-1.5 pr-3 text-right tabular-nums">{r.odometer_km == null ? "" : `${formatNumber(Number(r.odometer_km), 0)} km`}</td>
-                        <td className="py-1.5 pr-3">{(r.category_names ?? []).join(", ")}</td>
-                        <td className="py-1.5 pr-3">{r.service_provider ?? ""}</td>
-                        <td className="py-1.5 pr-3 text-right font-medium tabular-nums">{formatTzs(Number(r.cost_tzs ?? 0))}</td>
-                        <td className="py-1.5">
-                          <StatusChip status={r.status} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </CardContent>
-            </Card>
-          </div>
-        </ViewAllDialog>
+          description={t("history.hint")}
+          currentId={record.id as string}
+          dateKey="request_date"
+          sumKey="cost_tzs"
+          sumLabel={t("expenses.washing.tile.total_cost")}
+          countedStatuses={["approved", "completed"]}
+          searchKeys={["driver", "categories", "service_provider", "status"]}
+          rows={raw.map((r) => ({ id: r.id, href: r.id === record.id ? `/expenses/washing/${r.id}` : `/peek/expenses.washing/${r.id}`, request_date: r.request_date, driver: r.driver?.full_name ?? "", odometer_km: r.odometer_km, categories: (r.category_names ?? []).join(", "), service_provider: r.service_provider ?? "", cost_tzs: r.cost_tzs, status: r.status }))}
+          columns={[
+            { key: "request_date", label: t("common.date"), kind: "date" },
+            { key: "driver", label: t("inspections.driver_name") },
+            { key: "odometer_km", label: t("expenses.maintenance.odometer"), kind: "km" },
+            { key: "categories", label: t("expenses.washing.category") },
+            { key: "service_provider", label: t("expenses.washing.provider") },
+            { key: "status", label: t("common.status"), kind: "status" },
+            { key: "cost_tzs", label: t("expenses.washing.cost"), kind: "tzs" },
+          ]}
+        />
       );
     }
     case "tyre_vehicle": {
-      // Under the decision: a button opening every tyre request of this vehicle (totals, then each one).
+      // A button opening this vehicle's tyre requests in the dates chosen on the list (changeable in the pop-up).
       const vehicleId = record.vehicle_id as string | null;
       if (!vehicleId) return null;
       const { data } = await supabase
@@ -286,67 +216,70 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
         .eq("vehicle_id", vehicleId)
         .is("deleted_at", null)
         .order("request_date", { ascending: false })
-        .limit(500);
-      const rows = (data ?? []) as unknown as { id: string; request_date: string; odometer_km: number | null; tyre_size: string | null; tyre_make: string | null; tyre_brand: string | null; quantity: number | null; total_cost_tzs: number | null; status: string; driver: { full_name: string } | null; vehicle: { registration: string } | null }[];
-      const counted = rows.filter((r) => r.status === "approved" || r.status === "completed");
-      const reg = rows[0]?.vehicle?.registration ?? "";
+        .limit(1000);
+      const raw = (data ?? []) as unknown as { id: string; request_date: string; odometer_km: number | null; tyre_size: string | null; tyre_make: string | null; tyre_brand: string | null; quantity: number | null; total_cost_tzs: number | null; status: string; driver: { full_name: string } | null; vehicle: { registration: string } | null }[];
+      const reg = raw[0]?.vehicle?.registration ?? "";
       return (
-        <ViewAllDialog
+        <RecordHistoryDialog
           label={t("expenses.tyres.view_all_vehicle")}
           title={reg ? t("expenses.tyres.vehicle_requests_of", { registration: reg }) : t("expenses.tyres.vehicle_requests")}
-          description={t("expenses.tyres.vehicle_requests_hint")}
-        >
-          <div className="space-y-4">
-            <HubSummary
-              tiles={[
-                { label: t("expenses.tyres.tile.total_cost"), value: formatTzs(counted.reduce((s, r) => s + Number(r.total_cost_tzs ?? 0), 0)), sub: t("expenses.tyres.tile.approved", { count: counted.length }) },
-                { label: t("expenses.tyres.tile.tyres"), value: formatNumber(counted.reduce((s, r) => s + Number(r.quantity ?? 0), 0)) },
-                { label: t("expenses.tyres.requests_count"), value: String(rows.length) },
-              ]}
-            />
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">{t("expenses.tyres.vehicle_requests")}</CardTitle>
-              </CardHeader>
-              <CardContent className="overflow-x-auto">
-                <table className="w-full min-w-160 text-sm">
-                  <thead className="text-left text-xs text-muted-foreground">
-                    <tr>
-                      <th className="py-1 pr-3">{t("expenses.tyres.request_date")}</th>
-                      <th className="py-1 pr-3">{t("inspections.driver_name")}</th>
-                      <th className="py-1 pr-3 text-right">{t("expenses.tyres.odometer")}</th>
-                      <th className="py-1 pr-3">{t("expenses.tyres.size")}</th>
-                      <th className="py-1 pr-3">{t("expenses.tyres.make")}</th>
-                      <th className="py-1 pr-3 text-right">{t("expenses.tyres.quantity")}</th>
-                      <th className="py-1 pr-3 text-right">{t("expenses.tyres.total")}</th>
-                      <th className="py-1">{t("common.status")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r) => (
-                      <tr key={r.id} className={r.id === record.id ? "border-t bg-muted/40" : "border-t"}>
-                        <td className="py-1.5 pr-3">
-                          <Link href={r.id === record.id ? `/expenses/tyres/${r.id}` : `/peek/expenses.tyres/${r.id}`} scroll={false} className="font-medium hover:underline">
-                            {formatDate(r.request_date)}
-                          </Link>
-                        </td>
-                        <td className="py-1.5 pr-3">{r.driver?.full_name ?? ""}</td>
-                        <td className="py-1.5 pr-3 text-right tabular-nums">{r.odometer_km == null ? "" : `${formatNumber(Number(r.odometer_km), 0)} km`}</td>
-                        <td className="py-1.5 pr-3">{r.tyre_size ?? ""}</td>
-                        <td className="py-1.5 pr-3">{[r.tyre_make, r.tyre_brand].filter(Boolean).join(" ")}</td>
-                        <td className="py-1.5 pr-3 text-right tabular-nums">{r.quantity ?? ""}</td>
-                        <td className="py-1.5 pr-3 text-right font-medium tabular-nums">{formatTzs(Number(r.total_cost_tzs ?? 0))}</td>
-                        <td className="py-1.5">
-                          <StatusChip status={r.status} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </CardContent>
-            </Card>
-          </div>
-        </ViewAllDialog>
+          description={t("history.hint")}
+          currentId={record.id as string}
+          dateKey="request_date"
+          sumKey="total_cost_tzs"
+          sumLabel={t("expenses.tyres.tile.total_cost")}
+          countedStatuses={["approved", "completed"]}
+          searchKeys={["driver", "tyre_size", "make", "status"]}
+          rows={raw.map((r) => ({ id: r.id, href: r.id === record.id ? `/expenses/tyres/${r.id}` : `/peek/expenses.tyres/${r.id}`, request_date: r.request_date, driver: r.driver?.full_name ?? "", odometer_km: r.odometer_km, tyre_size: r.tyre_size ?? "", make: [r.tyre_make, r.tyre_brand].filter(Boolean).join(" "), quantity: r.quantity, total_cost_tzs: r.total_cost_tzs, status: r.status }))}
+          columns={[
+            { key: "request_date", label: t("expenses.tyres.request_date"), kind: "date" },
+            { key: "driver", label: t("inspections.driver_name") },
+            { key: "odometer_km", label: t("expenses.tyres.odometer"), kind: "km" },
+            { key: "tyre_size", label: t("expenses.tyres.size") },
+            { key: "make", label: t("expenses.tyres.make") },
+            { key: "quantity", label: t("expenses.tyres.quantity"), kind: "number" },
+            { key: "status", label: t("common.status"), kind: "status" },
+            { key: "total_cost_tzs", label: t("expenses.tyres.total"), kind: "tzs" },
+          ]}
+        />
+      );
+    }
+    case "misc_vehicle": {
+      // A button opening this vehicle's miscellaneous expenses in the dates chosen on the list.
+      const vehicleId = record.vehicle_id as string | null;
+      if (!vehicleId) return null;
+      const { data } = await supabase
+        .from("misc_expenses")
+        .select("id, expense_date, description, source, petty_cash_owner, quantity, unit, unit_price_tzs, amount_tzs, supplier, vehicle:vehicles(registration)")
+        .eq("vehicle_id", vehicleId)
+        .is("deleted_at", null)
+        .order("expense_date", { ascending: false })
+        .limit(1000);
+      const raw = (data ?? []) as unknown as { id: string; expense_date: string; description: string | null; source: string | null; petty_cash_owner: string | null; quantity: number | null; unit: string | null; unit_price_tzs: number | null; amount_tzs: number | null; supplier: string | null; vehicle: { registration: string } | null }[];
+      const reg = raw[0]?.vehicle?.registration ?? "";
+      return (
+        <RecordHistoryDialog
+          label={t("expenses.misc.view_all_vehicle")}
+          title={reg ? t("expenses.misc.vehicle_expenses_of", { registration: reg }) : t("expenses.misc.vehicle_expenses")}
+          description={t("history.hint")}
+          currentId={record.id as string}
+          dateKey="expense_date"
+          sumKey="amount_tzs"
+          sumLabel={t("expenses.misc.amount")}
+          searchKeys={["description", "supplier", "source_label", "petty_cash_owner"]}
+          rows={raw.map((r) => ({ id: r.id, href: r.id === record.id ? `/expenses/misc/${r.id}` : `/peek/expenses.misc/${r.id}`, expense_date: r.expense_date, description: r.description ?? "", source_label: r.source ? t(`expenses.misc.source.${r.source}`) : "", petty_cash_owner: r.petty_cash_owner ?? "", supplier: r.supplier ?? "", quantity: r.quantity, unit: r.unit ?? "", unit_price_tzs: r.unit_price_tzs, amount_tzs: r.amount_tzs }))}
+          columns={[
+            { key: "expense_date", label: t("common.date"), kind: "date" },
+            { key: "description", label: t("expenses.misc.description_field") },
+            { key: "source_label", label: t("expenses.misc.source") },
+            { key: "petty_cash_owner", label: t("expenses.misc.petty_cash_owner") },
+            { key: "supplier", label: t("expenses.misc.supplier") },
+            { key: "quantity", label: t("expenses.misc.quantity"), kind: "number" },
+            { key: "unit", label: t("expenses.misc.unit") },
+            { key: "unit_price_tzs", label: t("expenses.misc.unit_price"), kind: "tzs" },
+            { key: "amount_tzs", label: t("expenses.misc.amount"), kind: "tzs" },
+          ]}
+        />
       );
     }
     case "incident_vehicle_history": {

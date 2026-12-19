@@ -39,7 +39,7 @@ export async function loadRecordWithChildren(moduleKey: string, id: string) {
 }
 
 /** Blocks that list a person's other records: left out when one of those records is opened from them. */
-const HISTORY_EXTRAS = new Set(["requester_requests", "outstation_driver", "driver_trainings", "wash_vehicle", "tyre_vehicle", "incident_vehicle_history"]);
+const HISTORY_EXTRAS = new Set(["requester_requests", "outstation_driver", "driver_trainings", "wash_vehicle", "tyre_vehicle", "misc_vehicle", "incident_vehicle_history"]);
 
 export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: { moduleKey: string; id?: string; preset?: Record<string, unknown>; /** An earlier record opened from a history list: read only, without its own history. */ peek?: boolean }) {
   const def = getModule(moduleKey);
@@ -120,6 +120,12 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
               />
             </div>
           ) : null}
+          {/* The history button (for example every wash of this vehicle in the chosen dates), at the top. */}
+          {record && def.sideExtra && !(peek && HISTORY_EXTRAS.has(def.sideExtra)) ? (
+            <div className="mb-4 flex flex-wrap gap-2">
+              <DetailExtra name={def.sideExtra} record={record} options={options} peek={peek} />
+            </div>
+          ) : null}
           <SchemaForm
             schemaKey={def.key}
             record={record ?? (preset || def.fixed || def.defaults ? { ...def.defaults, ...def.fixed, ...preset } : null)}
@@ -139,7 +145,6 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
               .filter((n) => !peek || !HISTORY_EXTRAS.has(n))
               .map((n) => <DetailExtra key={n} name={n} record={record} options={options} peek={peek} />)
           : null}
-        {showApproval && def.sideExtra && !(peek && HISTORY_EXTRAS.has(def.sideExtra)) ? <DetailExtra name={def.sideExtra} record={record} options={options} peek={peek} /> : null}
       </div>
     </>
   );

@@ -432,11 +432,6 @@ export const pettyCashTransactions: ModuleDef = {
 export const travelDepartures = travelModule("departure");
 export const travelArrivals = travelModule("arrival");
 
-const MISC_SOURCES: Option[] = [
-  { value: "direct", label: "expenses.misc.source.direct" },
-  { value: "petty_cash", label: "expenses.misc.source.petty_cash" },
-];
-
 /**
  * Vehicle operations: anything bought for the fleet that has no page of its own. Verified petty cash
  * transactions are here too (from petty cash, with whose petty cash it is); they are changed on the
@@ -457,6 +452,8 @@ export const miscExpenses: ModuleDef = {
   titleOf: (r) => `${r.description ?? ""} ${r.expense_date ?? ""}`.trim(),
   lockedWhen: (r) => r.source === "petty_cash",
   detailExtra: "misc_petty_cash",
+  sideExtra: "misc_vehicle",
+  listDocs: false,
   schema: {
     table: "misc_expenses",
     omitOnSave: ["source", "petty_cash_transaction_id", "petty_cash_request_id", "petty_cash_owner"],
@@ -484,21 +481,26 @@ export const miscExpenses: ModuleDef = {
       },
     ],
   },
+  // One row per vehicle in the chosen dates: the total and how many; the newest record opens, and its
+  // History button lists the others (date, description, source, quantity, price, receipt are there).
   list: {
-    select: "*, vehicle:vehicles(registration)",
+    select: "*, vehicle:vehicles(registration, make, model)",
     orderBy: { column: "expense_date", ascending: false },
-    searchKeys: ["vehicle.registration", "description", "supplier", "petty_cash_owner"],
+    searchKeys: ["vehicle.registration", "make_model", "description", "supplier", "petty_cash_owner"],
+    dateKey: "expense_date",
+    latestPer: "vehicle_id",
+    latestInRange: true,
+    latestSum: ["amount_tzs"],
+    totals: ["records_count", "amount_tzs_total"],
+    derive: (r) => {
+      const v = r.vehicle as { make?: string | null; model?: string | null } | null;
+      return { make_model: [v?.make, v?.model].filter(Boolean).join(" ") };
+    },
     columns: [
-      { key: "expense_date", header: "common.date", type: "date" },
-      { key: "vehicle.registration", header: "inspections.vehicle" },
-      { key: "description", header: "expenses.misc.description_field" },
-      // Recorded here, or a verified petty cash transaction (with whose petty cash it is).
-      { key: "source", header: "expenses.misc.source", type: "label", options: MISC_SOURCES },
-      { key: "petty_cash_owner", header: "expenses.misc.petty_cash_owner" },
-      { key: "quantity", header: "expenses.misc.quantity", type: "number", digits: 2 },
-      { key: "unit", header: "expenses.misc.unit" },
-      { key: "unit_price_tzs", header: "expenses.misc.unit_price", type: "tzs" },
-      { key: "amount_tzs", header: "expenses.misc.amount", type: "tzs" },
+      { key: "vehicle.registration", header: "fleet.reg" },
+      { key: "make_model", header: "fleet.make_model" },
+      { key: "records_count", header: "expenses.misc.records_count", type: "number", digits: 0 },
+      { key: "amount_tzs_total", header: "expenses.misc.amount", type: "tzs" },
     ],
   },
 };

@@ -103,6 +103,20 @@ export function rentalCharges(v: Record<string, unknown>): RentalCharges {
   };
 }
 
+/** The KM cost rate builder's cost items (sheet "Cost Rate Builder", rows 4 to 11). */
+export const KM_BUILDER_COSTS = ["km_cost_depreciation_tzs", "km_cost_insurance_tzs", "km_cost_maintenance_tzs", "km_cost_tyres_tzs", "km_cost_admin_tzs", "km_cost_fuel_tzs", "km_cost_driver_tzs", "km_cost_other_tzs"] as const;
+
+/**
+ * Cost Rate Builder: B12 = SUM(B4:B11), B17 = IFERROR(B12/B14, 0), B19 = B17*(1+B15).
+ * Nothing rounded on the way; the figures returned are rounded to the cent.
+ */
+export function kmCostRate(v: Record<string, unknown>): { monthlyCost: number; costPerKm: number; ratePerKm: number } {
+  const monthly = KM_BUILDER_COSTS.reduce((s, k) => s + z(v[k]), 0);
+  const expected = z(v.km_expected_km);
+  const perKm = expected > 0 ? monthly / expected : 0;
+  return { monthlyCost: r2(monthly), costPerKm: r2(perKm), ratePerKm: r2(perKm * (1 + z(v.km_markup_pct) / 100)) };
+}
+
 /** Rental days from the dates (both days counted). */
 export function daysBetween(from: unknown, to: unknown): number | undefined {
   if (typeof from !== "string" || typeof to !== "string" || !from || !to) return undefined;
