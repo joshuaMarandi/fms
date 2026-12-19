@@ -70,7 +70,7 @@ export function NotificationsBell({ initial, initialUnread }: { initial: Notific
         <Button variant="ghost" size="icon" className="relative size-10" aria-label={unread > 0 ? `${t("nav.notifications")}: ${unread} ${t("notifications.unread").toLowerCase()}` : t("nav.notifications")}>
           {unread > 0 ? <BellRing className="size-5" aria-hidden="true" /> : <Bell className="size-5" aria-hidden="true" />}
           {unread > 0 ? (
-            <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold text-white">{unread > 99 ? "99+" : unread}</span>
+            <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold text-on-danger">{unread > 99 ? "99+" : unread}</span>
           ) : null}
         </Button>
       </PopoverTrigger>

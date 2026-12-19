@@ -235,7 +235,7 @@ export function ApprovalPanel({
             <StatusChip status={request.status} label={verify && request.status === "approved" ? t("status.verified") : undefined} />
           </span>
         </CardTitle>
-        <CardDescription className={actionNeeded ? "text-primary-foreground/85" : undefined}>
+        <CardDescription className={actionNeeded ? "text-primary-foreground" : undefined}>
           {request.status === "draft"
             ? w("approval.not_submitted")
             : request.status === "submitted"
@@ -321,10 +321,10 @@ export function ApprovalPanel({
 
         {canApprove ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Button type="button" size="lg" className="h-12 bg-success text-base text-white hover:bg-success/90" onClick={() => { setErrors({}); setDecision("approved"); }} disabled={busy}>
+            <Button type="button" size="lg" className="h-12 bg-success text-base font-semibold text-on-success hover:bg-success/90" onClick={() => { setErrors({}); setDecision("approved"); }} disabled={busy}>
               <Check /> {w("approval.approve")}
             </Button>
-            <Button type="button" size="lg" variant="outline" className="h-12 border-danger text-base text-danger hover:bg-danger-bg hover:text-danger" onClick={() => { setErrors({}); setDecision("rejected"); }} disabled={busy}>
+            <Button type="button" size="lg" variant="outline" className="h-12 border-danger text-base font-semibold text-danger hover:bg-danger-bg hover:text-danger" onClick={() => { setErrors({}); setDecision("rejected"); }} disabled={busy}>
               <X /> {t("approval.reject")}
             </Button>
           </div>
@@ -353,7 +353,7 @@ export function ApprovalPanel({
               <Button type="button" variant="outline" onClick={() => setDecision("")} disabled={busy}>
                 {t("common.cancel")}
               </Button>
-              <Button type="button" onClick={decide} disabled={busy} className={decision === "rejected" ? "bg-danger text-white hover:bg-danger/90" : "bg-success text-white hover:bg-success/90"}>
+              <Button type="button" onClick={decide} disabled={busy} className={decision === "rejected" ? "bg-danger text-on-danger hover:bg-danger/90" : "bg-success text-on-success hover:bg-success/90"}>
                 {busy ? t("common.saving") : decision === "approved" ? w("approval.approve") : t("approval.reject")}
               </Button>
             </DialogFooter>

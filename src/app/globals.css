@@ -43,6 +43,8 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --color-success: var(--success);
+  --color-on-success: var(--on-success);
+  --color-on-danger: var(--on-danger);
   --color-success-bg: var(--success-bg);
   --color-warning: var(--warning);
   --color-warning-bg: var(--warning-bg);
@@ -75,7 +77,7 @@
   --secondary: #e8e7e1;
   --secondary-foreground: #17211e;
   --muted: #e8e7e1;
-  --muted-foreground: #55625e;
+  --muted-foreground: #4a5753;
   --accent: #e8e7e1;
   --accent-foreground: #17211e;
   --destructive: #8a1c12;
@@ -86,6 +88,9 @@
 
   --success: #0b4a3d;
   --success-bg: #ddefe7;
+  /* Text on a solid success or danger fill (buttons, counters): white here, near-black in dark mode. */
+  --on-success: #ffffff;
+  --on-danger: #ffffff;
   --warning: #6b4300;
   --warning-bg: #fbefd5;
   --danger: #8a1c12;
@@ -129,7 +134,7 @@
   --secondary: #222d29;
   --secondary-foreground: #e4ebe8;
   --muted: #1f2925;
-  --muted-foreground: #9aaaa4;
+  --muted-foreground: #a9b8b2;
   --accent: #24302c;
   --accent-foreground: #e4ebe8;
   --destructive: #e0675b;
@@ -140,6 +145,8 @@
 
   --success: #8fd8bf;
   --success-bg: #123b30;
+  --on-success: #06120f;
+  --on-danger: #1a0604;
   --warning: #f2c879;
   --warning-bg: #3d2d0c;
   --danger: #f3a097;
@@ -260,12 +267,12 @@
       --glass-edge: rgb(255 255 255 / 0.65);
       --glass-shine: rgb(255 255 255 / 0.7);
       --glass-shadow: 0 8px 32px rgb(15 61 52 / 0.1);
-      --card: rgb(255 255 255 / 0.6);
-      --popover: rgb(255 255 255 / 0.82);
+      --card: rgb(255 255 255 / 0.86);
+      --popover: rgb(255 255 255 / 0.96);
       --secondary: rgb(15 61 52 / 0.07);
       --muted: rgb(15 61 52 / 0.06);
       --accent: rgb(15 61 52 / 0.08);
-      --border: rgb(23 33 30 / 0.12);
+      --border: rgb(23 33 30 / 0.16);
       --input: rgb(23 33 30 / 0.2);
       --sidebar: rgb(15 61 52 / 0.8);
       --sidebar-accent: rgb(255 255 255 / 0.12);
@@ -282,12 +289,12 @@
       --glass-edge: rgb(255 255 255 / 0.09);
       --glass-shine: rgb(255 255 255 / 0.06);
       --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.35);
-      --card: rgb(22 30 27 / 0.55);
-      --popover: rgb(26 36 32 / 0.85);
+      --card: rgb(22 30 27 / 0.82);
+      --popover: rgb(26 36 32 / 0.96);
       --secondary: rgb(255 255 255 / 0.07);
       --muted: rgb(255 255 255 / 0.05);
       --accent: rgb(255 255 255 / 0.08);
-      --border: rgb(255 255 255 / 0.1);
+      --border: rgb(255 255 255 / 0.12);
       --input: rgb(255 255 255 / 0.14);
       --sidebar: rgb(11 23 20 / 0.72);
       --sidebar-accent: rgb(255 255 255 / 0.07);

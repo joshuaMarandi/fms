@@ -78,7 +78,7 @@ export function PostCrashResponse({ incidentId, injuries, fatalities, steps: all
             const state = row?.status === "closed" ? "closed" : row ? "open" : prevClosed ? "ready" : "locked";
             return (
               <li key={def.key} className={cn("flex flex-wrap items-center gap-3 rounded-xl border p-3", state === "closed" && "border-success/40 bg-success-bg/40", state === "open" && "border-warning/50", state === "locked" && "opacity-60")}>
-                <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold", state === "closed" ? "bg-success text-white" : state === "open" ? "bg-warning-bg text-warning" : "bg-muted text-muted-foreground")}>{def.numeral}</span>
+                <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold", state === "closed" ? "bg-success text-on-success" : state === "open" ? "bg-warning-bg text-warning" : "bg-muted text-muted-foreground")}>{def.numeral}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{t(def.title)}</span>
                   <span className="block text-xs text-muted-foreground">

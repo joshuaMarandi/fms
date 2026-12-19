@@ -50,7 +50,7 @@ export function ConfirmDialog({
           <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             disabled={busy}
-            className={destructive ? "bg-danger text-white hover:bg-danger/90" : undefined}
+            className={destructive ? "bg-danger text-on-danger hover:bg-danger/90" : undefined}
             onClick={async (e) => {
               e.preventDefault();
               setBusy(true);

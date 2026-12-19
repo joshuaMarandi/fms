@@ -102,24 +102,6 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
         {!record && def.newExtra && preset ? <DetailExtra name={def.newExtra} record={preset} options={options} /> : null}
         {def.detailTop && record ? <DetailExtra name={def.detailTop} record={record} options={options} peek={peek} /> : null}
         <div>
-          {/* Requests: the decision sits at the top of the record's details, as the next thing to do. */}
-          {showApproval ? (
-            <div className="mb-4">
-              <ApprovalPanel
-                table={def.table}
-                resource={def.resource}
-                request={record as unknown as RequestLike}
-                approverName={approverName}
-                extraFields={def.approvalExtra ? def.approvalExtra(options, record) : undefined}
-                revalidate={[def.path, `${def.path}/${record.id}`]}
-                signoffs={signoffs}
-                canSubmit={
-                  (canApproveOrEdit && (record.created_by === session.userId || session.can(def.resource, "edit"))) ||
-                  (!!def.schema.creatorEditsDraft && (def.schema.creatorEditsDraft === "anyone" || record.created_by === session.userId) && session.can(def.resource, "create"))
-                }
-              />
-            </div>
-          ) : null}
           {/* The history button (for example every wash of this vehicle in the chosen dates), at the top. */}
           {record && def.sideExtra && !(peek && HISTORY_EXTRAS.has(def.sideExtra)) ? (
             <div className="mb-4 flex flex-wrap gap-2">
@@ -136,6 +118,24 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
             afterSavePath={def.path}
             revalidate={[def.path]}
           />
+          {/* Requests: the decision comes right after the request's details (read first, then decide). */}
+          {showApproval ? (
+            <div className="mt-4">
+              <ApprovalPanel
+                table={def.table}
+                resource={def.resource}
+                request={record as unknown as RequestLike}
+                approverName={approverName}
+                extraFields={def.approvalExtra ? def.approvalExtra(options, record) : undefined}
+                revalidate={[def.path, `${def.path}/${record.id}`]}
+                signoffs={signoffs}
+                canSubmit={
+                  (canApproveOrEdit && (record.created_by === session.userId || session.can(def.resource, "edit"))) ||
+                  (!!def.schema.creatorEditsDraft && (def.schema.creatorEditsDraft === "anyone" || record.created_by === session.userId) && session.can(def.resource, "create"))
+                }
+              />
+            </div>
+          ) : null}
         </div>
         {/* One or more blocks under the form (names separated by commas). */}
         {def.detailExtra && record

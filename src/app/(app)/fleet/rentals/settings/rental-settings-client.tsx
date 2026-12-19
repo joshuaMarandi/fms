@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
 import { createClient } from "@/lib/supabase/client";
 import { kmCostRate, rentalCharges } from "@/lib/rentals";
-import { formatNumber, formatTzs } from "@/lib/utils";
+import { cn, formatNumber, formatTzs } from "@/lib/utils";
 import { t } from "@/i18n";
 
 export type RentalCompany = { id: string; name: string; contact_person: string | null; phone: string | null; email: string | null; inUse?: boolean };
@@ -503,7 +503,9 @@ function CardDialog({ card, companyId, companies, cards, onClose }: { card: Rate
     notes: c?.notes ?? "",
   }));
   // A booking to check the rates on (not saved): days for the daily rates, km for the KM rates.
-  const [check, setCheck] = React.useState({ rental_days: "15", standby_days: "0", other: "0", km_run: "1000" });
+  const [check, setCheck] = React.useState({ rental_days: "15", standby_days: "0", other: "0", opening_km: "45000", closing_km: "48500" });
+  // The KM option being set: KM only and Fixed + Excess each keep their own rates.
+  const [kmView, setKmView] = React.useState<"km_only" | "fixed_excess">(c?.km_method === "fixed_excess" ? "fixed_excess" : "km_only");
   const [busy, setBusy] = React.useState(false);
   if (!card) return null;
 
@@ -531,7 +533,8 @@ function CardDialog({ card, companyId, companies, cards, onClose }: { card: Rate
   const kmCosts = Object.fromEntries(KM_COSTS.map(([k]) => [k, num(k) ?? 0]));
   const builder = kmCostRate({ ...kmCosts, km_expected_km: num("km_expected_km"), km_markup_pct: num("km_markup_pct") });
   const kmRate = v.km_rate_from === "costs" ? builder.ratePerKm : num("rate_per_km_tzs");
-  const km = { opening_km: 0, closing_km: chk("km_run"), vat_pct: num("km_vat_pct"), other_charges_tzs: chk("other") };
+  const km = { opening_km: n(check.opening_km), closing_km: n(check.closing_km), vat_pct: num("km_vat_pct"), other_charges_tzs: 0 };
+  const kmRunBad = n(check.opening_km) !== null && n(check.closing_km) !== null && (n(check.closing_km) ?? 0) < (n(check.opening_km) ?? 0);
   const kmOnly = rentalCharges({ method: "km_only", ...km, rate_per_km_tzs: kmRate });
   const excess = rentalCharges({ method: "fixed_excess", ...km, fixed_fee_tzs: num("fixed_fee_tzs"), included_km: num("included_km"), excess_rate_tzs: num("excess_rate_tzs") });
   const types = [...new Set(cards.map((x) => x.vehicle_type))].sort();
@@ -570,7 +573,7 @@ function CardDialog({ card, companyId, companies, cards, onClose }: { card: Rate
       fuel_per_day_tzs: num("fuel_per_day_tzs") ?? 0,
       daily_vat_pct: num("daily_vat_pct") ?? 0,
       // KM only and Excess are separate: each keeps its own rates; the rental chooses which one applies.
-      km_method: c?.km_method ?? "km_only",
+      km_method: kmView,
       rate_per_km_tzs: kmRate,
       ...kmCosts,
       km_expected_km: num("km_expected_km") ?? 0,
@@ -621,7 +624,7 @@ function CardDialog({ card, companyId, companies, cards, onClose }: { card: Rate
   const checkField = (k: keyof typeof check, label: string, unit?: string) => (
     <Field>
       <FieldLabel htmlFor={`check-${k}`}>{t(label)}</FieldLabel>
-      {numberInput(`check-${k}`, check[k], (x) => setCheck((p) => ({ ...p, [k]: x })), { unit, step: k === "km_run" ? 1 : 0.5 })}
+      {numberInput(`check-${k}`, check[k], (x) => setCheck((p) => ({ ...p, [k]: x })), { unit, step: k === "opening_km" || k === "closing_km" ? 1 : 0.5 })}
     </Field>
   );
 
@@ -740,25 +743,37 @@ function CardDialog({ card, companyId, companies, cards, onClose }: { card: Rate
                 </Block>
               </TabsContent>
 
-              <TabsContent value="km" className="space-y-0">
-                <p className="pb-4 text-xs text-muted-foreground">{t("rentals.settings.km_section_hint")}</p>
-                <Block n={1} title="rentals.block.cost_builder" hint="rentals.block.cost_builder_hint">
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{KM_COSTS.map(([k, label, hint]) => numberField(k, label, { unit: "TZS", hint }))}</div>
-                  <TotalLine label="rentals.km_cost.total" value={formatTzs(builder.monthlyCost)} />
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    {numberField("km_expected_km", "rentals.km_cost.expected_km", { unit: "km", step: 1 })}
-                    {numberField("km_markup_pct", "rentals.markup_pct", { unit: "%", step: 0.1 })}
-                    <Figure label="rentals.km_cost.cost_per_km" value={formatTzs(builder.costPerKm)} />
-                    <Figure label="rentals.km_cost.rate_per_km" value={formatTzs(builder.ratePerKm)} strong />
+              <TabsContent value="km" className="space-y-5">
+                {/* As the KM workbook: a method (KM only or Fixed + Excess), its rates, then opening and closing km. */}
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground">{t("rentals.settings.km_choose")}</p>
+                  <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t("rentals.method")}>
+                    {(["km_only", "fixed_excess"] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        role="radio"
+                        aria-checked={kmView === m}
+                        onClick={() => setKmView(m)}
+                        className={cn(
+                          "rounded-lg border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                          kmView === m ? "border-primary bg-primary/10 ring-1 ring-primary" : "hover:border-primary/60",
+                        )}
+                      >
+                        <span className="flex items-center gap-2 text-sm font-semibold">
+                          <span className={cn("size-4 rounded-full border-2", kmView === m ? "border-primary bg-primary" : "border-muted-foreground/50")} aria-hidden="true" />
+                          {t(`rentals.method.${m}`)}
+                        </span>
+                        <span className="mt-1 block text-xs text-muted-foreground">{t(`rentals.method.${m}_hint`)}</span>
+                      </button>
+                    ))}
                   </div>
-                </Block>
-                <Block n={2} title="rentals.block.km_pricing" hint="rentals.block.km_pricing_hint">
-                  <div className="grid gap-4 lg:grid-cols-2">
-                    <div className="space-y-4 rounded-lg border p-4">
-                      <div>
-                        <p className="text-sm font-semibold">{t("rentals.method.km_only")}</p>
-                        <p className="text-xs text-muted-foreground">{t("rentals.method.km_only_hint")}</p>
-                      </div>
+                </div>
+
+                {kmView === "km_only" ? (
+                  <section className="space-y-4 border-t pt-5">
+                    <h3 className="text-sm font-semibold">{t("rentals.settings.km_rates")}</h3>
+                    <div className="grid gap-4 sm:grid-cols-2">
                       <Field>
                         <FieldLabel htmlFor="card-km-rate-from">{t("rentals.km_rate_from")}</FieldLabel>
                         <Select value={String(v.km_rate_from)} onValueChange={(x) => set("km_rate_from", String(x))}>
@@ -771,50 +786,70 @@ function CardDialog({ card, companyId, companies, cards, onClose }: { card: Rate
                           </SelectContent>
                         </Select>
                       </Field>
-                      {v.km_rate_from === "costs" ? <Figure label="rentals.rate_per_km" value={formatTzs(builder.ratePerKm)} strong /> : numberField("rate_per_km_tzs", "rentals.rate_per_km", { unit: "TZS" })}
+                      {v.km_rate_from === "costs" ? null : numberField("rate_per_km_tzs", "rentals.rate_per_km", { unit: "TZS" })}
                     </div>
-                    <div className="space-y-4 rounded-lg border p-4">
-                      <div>
-                        <p className="text-sm font-semibold">{t("rentals.method.fixed_excess")}</p>
-                        <p className="text-xs text-muted-foreground">{t("rentals.method.fixed_excess_hint")}</p>
+                    {v.km_rate_from === "costs" ? (
+                      <div className="space-y-4 rounded-lg border p-4">
+                        <div>
+                          <p className="text-sm font-semibold">{t("rentals.block.cost_builder")}</p>
+                          <p className="text-xs text-muted-foreground">{t("rentals.block.cost_builder_hint")}</p>
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{KM_COSTS.map(([k, label, hint]) => numberField(k, label, { unit: "TZS", hint }))}</div>
+                        <TotalLine label="rentals.km_cost.total" value={formatTzs(builder.monthlyCost)} />
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                          {numberField("km_expected_km", "rentals.km_cost.expected_km", { unit: "km", step: 1 })}
+                          {numberField("km_markup_pct", "rentals.markup_pct", { unit: "%", step: 0.1 })}
+                          <Figure label="rentals.km_cost.cost_per_km" value={formatTzs(builder.costPerKm)} />
+                          <Figure label="rentals.km_cost.rate_per_km" value={formatTzs(builder.ratePerKm)} strong />
+                        </div>
                       </div>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        {numberField("fixed_fee_tzs", "rentals.fixed_fee", { unit: "TZS" })}
-                        {numberField("included_km", "rentals.included_km", { unit: "km" })}
-                      </div>
+                    ) : null}
+                    <div className="grid gap-4 sm:grid-cols-2">{numberField("km_vat_pct", "rentals.vat_pct", { unit: "%", step: 0.1, max: 100 })}</div>
+                  </section>
+                ) : (
+                  <section className="space-y-4 border-t pt-5">
+                    <h3 className="text-sm font-semibold">{t("rentals.settings.km_rates")}</h3>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                      {numberField("fixed_fee_tzs", "rentals.fixed_fee", { unit: "TZS" })}
+                      {numberField("included_km", "rentals.included_km", { unit: "km" })}
                       {numberField("excess_rate_tzs", "rentals.excess_rate", { unit: "TZS" })}
+                      {numberField("km_vat_pct", "rentals.vat_pct", { unit: "%", step: 0.1, max: 100 })}
                     </div>
+                  </section>
+                )}
+
+                {/* A rental to check the rates on (not saved): opening and closing km, as the workbook. */}
+                <section className="space-y-4 border-t pt-5">
+                  <div>
+                    <h3 className="text-sm font-semibold">{t("rentals.settings.check_title")}</h3>
+                    <p className="text-xs text-muted-foreground">{t("rentals.settings.km_check_hint")}</p>
                   </div>
-                </Block>
-                <Block n={3} title="rentals.block.utilisation" hint="rentals.block.km_utilisation_hint">
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    {checkField("km_run", "rentals.settings.check_km", "km")}
-                    {checkField("other", "rentals.other_charges", "TZS")}
-                    {numberField("km_vat_pct", "rentals.vat_pct", { unit: "%", step: 0.1, max: 100 })}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {checkField("opening_km", "rentals.opening_km", "km")}
+                    {checkField("closing_km", "rentals.closing_km", "km")}
                   </div>
-                </Block>
-                <Block n={4} title="rentals.block.charges" hint="rentals.block.charges_hint" last>
-                  <div className="grid gap-4 lg:grid-cols-2">
-                    <div className="space-y-3 rounded-lg border p-4">
-                      <p className="text-sm font-semibold">{t("rentals.method.km_only")}</p>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <Figure label="rentals.billable_km" value={`${formatNumber(kmOnly.billableKm ?? 0)} km`} />
-                        <Figure label="rentals.rental_charge" value={formatTzs(kmOnly.rental)} />
-                        <Figure label="rentals.vat" value={formatTzs(kmOnly.vat)} />
-                        <Figure label="rentals.total" value={formatTzs(kmOnly.total)} strong />
-                      </div>
+                  {kmRunBad ? <p className="text-sm font-medium text-danger">{t("rentals.settings.check_odometer")}</p> : null}
+                  {kmView === "km_only" ? (
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                      <Figure label="rentals.km_run" value={`${formatNumber(kmOnly.kmRun ?? 0)} km`} />
+                      <Figure label="rentals.rate_per_km" value={money(kmRate)} />
+                      <Figure label="rentals.rental_charge" value={formatTzs(kmOnly.rental)} />
+                      <Figure label="rentals.vat" value={formatTzs(kmOnly.vat)} />
+                      <Figure label="rentals.total" value={formatTzs(kmOnly.total)} strong />
                     </div>
-                    <div className="space-y-3 rounded-lg border p-4">
-                      <p className="text-sm font-semibold">{t("rentals.method.fixed_excess")}</p>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <Figure label="rentals.settings.excess_km" value={`${formatNumber(excess.billableKm ?? 0)} km`} />
-                        <Figure label="rentals.rental_charge" value={formatTzs(excess.rental)} />
-                        <Figure label="rentals.vat" value={formatTzs(excess.vat)} />
-                        <Figure label="rentals.total" value={formatTzs(excess.total)} strong />
-                      </div>
+                  ) : (
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <Figure label="rentals.km_run" value={`${formatNumber(excess.kmRun ?? 0)} km`} />
+                      <Figure label="rentals.included_km" value={`${formatNumber(num("included_km") ?? 0)} km`} />
+                      <Figure label="rentals.settings.excess_km" value={`${formatNumber(excess.billableKm ?? 0)} km`} />
+                      <Figure label="rentals.fixed_fee" value={formatTzs(num("fixed_fee_tzs") ?? 0)} />
+                      <Figure label="rentals.settings.excess_charge" value={formatTzs((excess.billableKm ?? 0) * (num("excess_rate_tzs") ?? 0))} />
+                      <Figure label="rentals.rental_charge" value={formatTzs(excess.rental)} />
+                      <Figure label="rentals.vat" value={formatTzs(excess.vat)} />
+                      <Figure label="rentals.total" value={formatTzs(excess.total)} strong />
                     </div>
-                  </div>
-                </Block>
+                  )}
+                </section>
               </TabsContent>
             </Tabs>
 

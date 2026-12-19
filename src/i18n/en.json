@@ -3329,5 +3329,10 @@
   "rentals.km_rate_from": "Rate per km from",
   "rentals.km_rate_from.typed": "Typed in",
   "rentals.km_rate_from.costs": "The cost rate builder",
-  "rentals.settings.search_companies": "Search company, contact or phone"
+  "rentals.settings.search_companies": "Search company, contact or phone",
+  "rentals.settings.km_choose": "Choose the option to set. KM only and Fixed + Excess each keep their own rates; the rental chooses which one applies.",
+  "rentals.settings.km_rates": "Rates",
+  "rentals.settings.km_check_hint": "Type the opening and closing km of a rental (not saved): the km run and the charge are worked out as in the KM workbook.",
+  "rentals.settings.check_odometer": "Check the odometer: the closing km is below the opening km.",
+  "rentals.settings.excess_charge": "Excess charge"
 }
