@@ -55,7 +55,7 @@ export function PostCrashResponse({ incidentId, injuries, fatalities, steps: all
   const closedCount = steps.filter((s) => s.status === "closed").length;
 
   return (
-    <Card className="mt-6">
+    <Card>
       <CardHeader>
         <CardTitle className="text-base">{t("pcr.title")}</CardTitle>
         <CardDescription>{t("pcr.hint")}</CardDescription>

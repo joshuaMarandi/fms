@@ -38,6 +38,9 @@ async function handle(request: NextRequest) {
     if (error) return NextResponse.json({ error: `Reminder check failed: ${error.message}` }, { status: 500 });
   }
 
+  // Travel records older than each company's "keep travel records for N days" (Company settings).
+  await admin.rpc("purge_old_travel_records").then(({ error: e }) => e && console.error("[travel cleanup]", e.message));
+
   // In-app alerts for vehicles with no km log yesterday (once a day each).
   await admin.rpc("notify_missed_km_logs").then(({ error: e }) => e && console.error("[km-log alerts]", e.message));
 

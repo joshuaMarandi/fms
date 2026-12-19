@@ -1,0 +1,381 @@
+{
+  "daily": [
+    {
+      "input": {
+        "costs": [
+          600000,
+          150000,
+          50000,
+          300000,
+          200000,
+          700000,
+          100000,
+          100000
+        ],
+        "billable": 22,
+        "markup": 0.2,
+        "days": 15,
+        "standby": 0,
+        "factor": 0.5,
+        "fuel": 0,
+        "other": 0,
+        "vat": 0
+      },
+      "excel": {
+        "monthly": 2200000.0,
+        "dailyCost": 100000.0,
+        "dailyRate": 120000.0,
+        "standbyRate": 60000.0,
+        "rental": 1800000.0,
+        "standby": 0.0,
+        "fuel": 0.0,
+        "other": 0.0,
+        "subtotal": 1800000.0,
+        "vat": 0.0,
+        "total": 1800000.0,
+        "profit": 300000.0
+      }
+    },
+    {
+      "input": {
+        "costs": [
+          750000,
+          180000,
+          45000,
+          320000,
+          210000,
+          650000,
+          95000,
+          30000
+        ],
+        "billable": 22,
+        "markup": 0.2,
+        "days": 17,
+        "standby": 3,
+        "factor": 0.5,
+        "fuel": 45000,
+        "other": 120000,
+        "vat": 0.18
+      },
+      "excel": {
+        "monthly": 2280000.0,
+        "dailyCost": 103636.36363636363,
+        "dailyRate": 124363.63636363635,
+        "standbyRate": 62181.81818181818,
+        "rental": 2114181.818181818,
+        "standby": 186545.45454545453,
+        "fuel": 765000.0,
+        "other": 120000.0,
+        "subtotal": 3185727.2727272725,
+        "vat": 573430.9090909091,
+        "total": 3759158.1818181816,
+        "profit": 227999.99999999977
+      }
+    },
+    {
+      "input": {
+        "costs": [
+          1000000,
+          200000,
+          60000,
+          350000,
+          250000,
+          800000,
+          150000,
+          0
+        ],
+        "billable": 26,
+        "markup": 0.25,
+        "days": 9.5,
+        "standby": 2.5,
+        "factor": 0.4,
+        "fuel": 60000,
+        "other": 0,
+        "vat": 0.18
+      },
+      "excel": {
+        "monthly": 2810000.0,
+        "dailyCost": 108076.92307692308,
+        "dailyRate": 135096.15384615384,
+        "standbyRate": 54038.46153846154,
+        "rental": 1283413.4615384615,
+        "standby": 135096.15384615384,
+        "fuel": 570000.0,
+        "other": 0.0,
+        "subtotal": 1988509.6153846153,
+        "vat": 357931.73076923075,
+        "total": 2346441.346153846,
+        "profit": 121586.53846153826
+      }
+    },
+    {
+      "input": {
+        "costs": [
+          333333,
+          111111,
+          22222,
+          77777,
+          55555,
+          444444,
+          66666,
+          12345
+        ],
+        "billable": 21,
+        "markup": 0.175,
+        "days": 31,
+        "standby": 7,
+        "factor": 0.6,
+        "fuel": 38500,
+        "other": 250000,
+        "vat": 0.15
+      },
+      "excel": {
+        "monthly": 1123453.0,
+        "dailyCost": 53497.76190476191,
+        "dailyRate": 62859.870238095245,
+        "standbyRate": 37715.92214285715,
+        "rental": 1948655.9773809526,
+        "standby": 264011.455,
+        "fuel": 1193500.0,
+        "other": 250000.0,
+        "subtotal": 3656167.4323809524,
+        "vat": 548425.1148571428,
+        "total": 4204592.547238095,
+        "profit": 179752.47999999998
+      }
+    }
+  ],
+  "daily_excl_fuel": [
+    {
+      "input": {
+        "costs": [
+          600000,
+          150000,
+          50000,
+          300000,
+          200000,
+          700000,
+          100000,
+          100000
+        ],
+        "billable": 22,
+        "markup": 0.2,
+        "days": 15,
+        "standby": 0,
+        "factor": 0.5,
+        "fuel": 0,
+        "other": 0,
+        "vat": 0
+      },
+      "excel": {
+        "monthly": 2200000.0,
+        "dailyCost": 100000.0,
+        "dailyRate": 120000.0,
+        "standbyRate": 60000.0,
+        "rental": 1800000.0,
+        "standby": 0.0,
+        "fuel": 0.0,
+        "other": 0.0,
+        "subtotal": 1800000.0,
+        "vat": 0.0,
+        "total": 1800000.0,
+        "profit": 300000.0
+      }
+    },
+    {
+      "input": {
+        "costs": [
+          750000,
+          180000,
+          45000,
+          320000,
+          210000,
+          650000,
+          95000,
+          30000
+        ],
+        "billable": 22,
+        "markup": 0.2,
+        "days": 17,
+        "standby": 3,
+        "factor": 0.5,
+        "fuel": 45000,
+        "other": 120000,
+        "vat": 0.18
+      },
+      "excel": {
+        "monthly": 2280000.0,
+        "dailyCost": 103636.36363636363,
+        "dailyRate": 124363.63636363635,
+        "standbyRate": 62181.81818181818,
+        "rental": 2114181.818181818,
+        "standby": 186545.45454545453,
+        "fuel": 0.0,
+        "other": 120000.0,
+        "subtotal": 2420727.2727272725,
+        "vat": 435730.909090909,
+        "total": 2856458.1818181816,
+        "profit": 227999.99999999977
+      }
+    },
+    {
+      "input": {
+        "costs": [
+          1000000,
+          200000,
+          60000,
+          350000,
+          250000,
+          800000,
+          150000,
+          0
+        ],
+        "billable": 26,
+        "markup": 0.25,
+        "days": 9.5,
+        "standby": 2.5,
+        "factor": 0.4,
+        "fuel": 60000,
+        "other": 0,
+        "vat": 0.18
+      },
+      "excel": {
+        "monthly": 2810000.0,
+        "dailyCost": 108076.92307692308,
+        "dailyRate": 135096.15384615384,
+        "standbyRate": 54038.46153846154,
+        "rental": 1283413.4615384615,
+        "standby": 135096.15384615384,
+        "fuel": 0.0,
+        "other": 0.0,
+        "subtotal": 1418509.6153846153,
+        "vat": 255331.73076923075,
+        "total": 1673841.346153846,
+        "profit": 121586.53846153826
+      }
+    },
+    {
+      "input": {
+        "costs": [
+          333333,
+          111111,
+          22222,
+          77777,
+          55555,
+          444444,
+          66666,
+          12345
+        ],
+        "billable": 21,
+        "markup": 0.175,
+        "days": 31,
+        "standby": 7,
+        "factor": 0.6,
+        "fuel": 38500,
+        "other": 250000,
+        "vat": 0.15
+      },
+      "excel": {
+        "monthly": 1123453.0,
+        "dailyCost": 53497.76190476191,
+        "dailyRate": 62859.870238095245,
+        "standbyRate": 37715.92214285715,
+        "rental": 1948655.9773809526,
+        "standby": 264011.455,
+        "fuel": 0.0,
+        "other": 250000.0,
+        "subtotal": 2462667.4323809524,
+        "vat": 369400.11485714285,
+        "total": 2832067.547238095,
+        "profit": 179752.47999999998
+      }
+    }
+  ],
+  "km": [
+    {
+      "input": {
+        "method": "KM Only",
+        "open": 45000,
+        "close": 48500,
+        "rate": 1500,
+        "fixed": 3000000,
+        "included": 2000,
+        "excess": 800
+      },
+      "excel": {
+        "kmRun": 3500.0,
+        "billableKm": 3500.0,
+        "rental": 5250000.0,
+        "status": "OK"
+      }
+    },
+    {
+      "input": {
+        "method": "Fixed + Excess",
+        "open": 10000,
+        "close": 12800,
+        "rate": 1500,
+        "fixed": 3000000,
+        "included": 2000,
+        "excess": 800
+      },
+      "excel": {
+        "kmRun": 2800.0,
+        "billableKm": 800.0,
+        "rental": 3640000.0,
+        "status": "OK"
+      }
+    },
+    {
+      "input": {
+        "method": "Fixed + Excess",
+        "open": 10000,
+        "close": 11500,
+        "rate": 1500,
+        "fixed": 3000000,
+        "included": 2000,
+        "excess": 800
+      },
+      "excel": {
+        "kmRun": 1500.0,
+        "billableKm": 0.0,
+        "rental": 3000000.0,
+        "status": "OK"
+      }
+    },
+    {
+      "input": {
+        "method": "KM Only",
+        "open": 120345.5,
+        "close": 123999.5,
+        "rate": 1275.5,
+        "fixed": null,
+        "included": null,
+        "excess": null
+      },
+      "excel": {
+        "kmRun": 3654.0,
+        "billableKm": 3654.0,
+        "rental": 4660677.0,
+        "status": "OK"
+      }
+    },
+    {
+      "input": {
+        "method": "Fixed + Excess",
+        "open": 5000,
+        "close": 9333,
+        "rate": null,
+        "fixed": 2750000,
+        "included": 3000,
+        "excess": 950.75
+      },
+      "excel": {
+        "kmRun": 4333.0,
+        "billableKm": 1333.0,
+        "rental": 4017349.75,
+        "status": "OK"
+      }
+    }
+  ]
+}

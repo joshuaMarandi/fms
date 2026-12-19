@@ -66,6 +66,8 @@ const EMPTY: PickedLocation = {
   source: "typed",
 };
 const REVALIDATE = ["/daily-use/km-log"];
+/** One trip longer than this is probably a typo in the km end: the driver is asked to check it. */
+const LONG_TRIP_KM = 1000;
 const clock = (d: Date) =>
   d.toLocaleTimeString("en-GB", {
     hour: "2-digit",
@@ -229,12 +231,14 @@ export function DriverTripPanel({
   }
 
   async function cancel() {
-    if (!trip) return;
+    if (!trip || busy) return;
+    setBusy(true);
     const res = await callRpc(
       "driver_trip_cancel",
       { p_trip: trip.id },
       REVALIDATE,
     );
+    setBusy(false);
     if (!res.ok) {
       toast.error(res.error);
       return;
@@ -316,6 +320,11 @@ export function DriverTripPanel({
               })}
               className="h-12 text-lg tabular-nums"
             />
+            {run !== null && run > LONG_TRIP_KM ? (
+              <p className="text-xs text-warning" role="status">
+                {t("trip.km_run_check", { km: formatNumber(run, 0) })}
+              </p>
+            ) : null}
           </div>
           <LocationPicker
             key={`arrive-${trip.id}`}

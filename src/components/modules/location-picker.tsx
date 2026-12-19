@@ -33,6 +33,8 @@ const DEFAULT_CENTER: [number, number] = [-6.7924, 39.2083];
 // (a {z}/{x}/{y} address) and its credit with NEXT_PUBLIC_MAP_ATTRIBUTION.
 const TILES = process.env.NEXT_PUBLIC_MAP_TILES || "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
 const TILES_CREDIT = process.env.NEXT_PUBLIC_MAP_ATTRIBUTION || "Tiles &copy; Esri";
+// Place names come from OpenStreetMap (Nominatim): its data needs this credit.
+const NAMES_CREDIT = "Names &copy; OpenStreetMap contributors";
 
 /** A short name for a position (street, area, town), or null when it cannot be had. */
 async function placeName(lat: number, lng: number, signal?: AbortSignal): Promise<string | null> {
@@ -84,6 +86,9 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
     const ctrl = new AbortController();
     naming$.current = ctrl;
     setNaming(true);
+    // Moving the pin again within 0.8 s replaces this lookup (the free service allows one a second).
+    await new Promise((done) => window.setTimeout(done, 800));
+    if (ctrl.signal.aborted) return;
     const name = await placeName(lat, lng, ctrl.signal);
     if (ctrl.signal.aborted) return;
     setNaming(false);
@@ -147,7 +152,7 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
         if (cancelled || !mapEl.current) return;
         const start: [number, number] = latest.current.lat !== null && latest.current.lng !== null ? [latest.current.lat, latest.current.lng] : DEFAULT_CENTER;
         const m = L.map(mapEl.current, { zoomControl: true, attributionControl: true }).setView(start, latest.current.lat !== null ? 16 : 12);
-        const tiles = L.tileLayer(TILES, { maxZoom: 19, maxNativeZoom: 18, attribution: TILES_CREDIT }).addTo(m);
+        const tiles = L.tileLayer(TILES, { maxZoom: 19, maxNativeZoom: 18, attribution: `${TILES_CREDIT} | ${NAMES_CREDIT}` }).addTo(m);
         let tileErrors = 0;
         tiles.on("tileerror", () => {
           tileErrors++;

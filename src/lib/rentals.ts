@@ -7,7 +7,8 @@
  * - KM only: km run x rate per km.
  * - Fixed + excess: fixed fee + max(0, km run - included km) x excess rate.
  * - Cost-based: km run x (monthly costs / expected km a month x (1 + markup)).
- * VAT is on the subtotal (charges + other charges).
+ * VAT is on the subtotal (charges + other charges). As in the workbooks, nothing is rounded on the way:
+ * only the figures returned are rounded to the cent (tests/rentals-excel.test.ts checks them against Excel).
  */
 
 export const RENTAL_METHODS = ["daily", "km_only", "fixed_excess", "cost_based"] as const;
@@ -39,35 +40,67 @@ export type RentalCharges = {
 };
 
 export function rentalCharges(v: Record<string, unknown>): RentalCharges {
+  // The workbooks' arithmetic: nothing is rounded on the way, only the amounts shown (to the cent).
   const method = ((v.method as string) || "daily") as RentalMethod;
   const daily = method === "daily";
   const markup = 1 + z(v.markup_pct) / 100;
   const monthlyCost = RENTAL_COSTS.reduce((s, k) => s + (daily && k === "cost_fuel_tzs" ? 0 : z(v[k])), 0);
-  const out: RentalCharges = { monthlyCost, dailyCost: null, dailyRate: null, standbyRate: null, kmRun: null, billableKm: null, costPerKm: null, ratePerKm: null, rental: 0, standby: 0, fuel: 0, subtotal: 0, vat: 0, total: 0, profit: null };
+  let dailyCost: number | null = null;
+  let dailyRate: number | null = null;
+  let standbyRate: number | null = null;
+  let kmRun: number | null = null;
+  let billableKm: number | null = null;
+  let costPerKm: number | null = null;
+  let ratePerKm: number | null = null;
+  let rental = 0;
+  let standby = 0;
+  let fuel = 0;
+  let profit: number | null = null;
   if (daily) {
+    // Daily Rental Calculator: B28 = B15/B18, B29 = B28*(1+B19), B30 = B29*B22, B31 = B29*B20,
+    // B32 = B30*B21, B33 = B23*B20 (0 in the workbook without fuel), B38 = B31+B32-B28*(B20+B21).
     const days = z(v.billable_days);
-    out.dailyCost = days > 0 ? r2(monthlyCost / days) : null;
-    out.dailyRate = (v.rate_from ?? "costs") === "typed" ? num(v.daily_rate_tzs) : r2((out.dailyCost ?? 0) * markup);
-    out.standbyRate = r2((out.dailyRate ?? 0) * (num(v.standby_factor) ?? 0.5));
-    out.rental = r2((out.dailyRate ?? 0) * z(v.rental_days));
-    out.standby = r2(out.standbyRate * z(v.standby_days));
-    out.fuel = v.fuel_included ? r2(z(v.fuel_per_day_tzs) * z(v.rental_days)) : 0;
-    if (out.dailyCost !== null) out.profit = r2(out.rental + out.standby - out.dailyCost * (z(v.rental_days) + z(v.standby_days)));
+    dailyCost = days > 0 ? monthlyCost / days : null;
+    dailyRate = (v.rate_from ?? "costs") === "typed" ? num(v.daily_rate_tzs) : (dailyCost ?? 0) * markup;
+    standbyRate = (dailyRate ?? 0) * (num(v.standby_factor) ?? 0.5);
+    rental = (dailyRate ?? 0) * z(v.rental_days);
+    standby = standbyRate * z(v.standby_days);
+    fuel = v.fuel_included ? z(v.fuel_per_day_tzs) * z(v.rental_days) : 0;
+    if (dailyCost !== null) profit = rental + standby - dailyCost * (z(v.rental_days) + z(v.standby_days));
   } else {
+    // Rental Calculator: F = E-D (blank when E<D), L = MAX(0,F-I) for Fixed + Excess else F,
+    // M = F*G (KM only), H+L*J (Fixed + Excess), F*K (Cost-based, K = monthly costs / expected km x (1+markup)).
     const open = num(v.opening_km);
     const close = num(v.closing_km);
-    out.kmRun = open !== null && close !== null && close >= open ? close - open : null;
+    kmRun = open !== null && close !== null && close >= open ? close - open : null;
     const expected = z(v.expected_km);
-    out.costPerKm = expected > 0 && monthlyCost > 0 ? r2(monthlyCost / expected) : null;
-    out.ratePerKm = method === "cost_based" ? r2((out.costPerKm ?? 0) * markup) : num(v.rate_per_km_tzs);
-    out.billableKm = method === "fixed_excess" ? Math.max(0, (out.kmRun ?? 0) - z(v.included_km)) : (out.kmRun ?? 0);
-    out.rental = r2(method === "fixed_excess" ? z(v.fixed_fee_tzs) + out.billableKm * z(v.excess_rate_tzs) : out.billableKm * (out.ratePerKm ?? 0));
-    if (out.costPerKm !== null && out.kmRun !== null) out.profit = r2(out.rental - out.costPerKm * out.kmRun);
+    costPerKm = expected > 0 && monthlyCost > 0 ? monthlyCost / expected : null;
+    ratePerKm = method === "cost_based" ? (costPerKm ?? 0) * markup : num(v.rate_per_km_tzs);
+    billableKm = method === "fixed_excess" ? Math.max(0, (kmRun ?? 0) - z(v.included_km)) : (kmRun ?? 0);
+    rental = method === "fixed_excess" ? z(v.fixed_fee_tzs) + billableKm * z(v.excess_rate_tzs) : billableKm * (ratePerKm ?? 0);
+    if (costPerKm !== null && kmRun !== null) profit = rental - costPerKm * kmRun;
   }
-  out.subtotal = out.rental + out.standby + out.fuel + z(v.other_charges_tzs);
-  out.vat = r2((out.subtotal * z(v.vat_pct)) / 100);
-  out.total = out.subtotal + out.vat;
-  return out;
+  // B35 = SUM(B31:B34), B36 = B35*VAT, B37 = B35+B36.
+  const subtotal = rental + standby + fuel + z(v.other_charges_tzs);
+  const vat = (subtotal * z(v.vat_pct)) / 100;
+  const r = (x: number | null) => (x === null ? null : r2(x));
+  return {
+    monthlyCost: r2(monthlyCost),
+    dailyCost: r(dailyCost),
+    dailyRate: r(dailyRate),
+    standbyRate: r(standbyRate),
+    kmRun,
+    billableKm,
+    costPerKm: r(costPerKm),
+    ratePerKm: r(ratePerKm),
+    rental: r2(rental),
+    standby: r2(standby),
+    fuel: r2(fuel),
+    subtotal: r2(subtotal),
+    vat: r2(vat),
+    total: r2(subtotal + vat),
+    profit: r(profit),
+  };
 }
 
 /** Rental days from the dates (both days counted). */

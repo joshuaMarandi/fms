@@ -205,8 +205,10 @@ export function DateRangeFilter({
         </PopoverContent>
       </Popover>
       {clearable ? (
-        <Button type="button" variant="outline" size="icon" className="h-10 w-9 rounded-l-none border-l-0 border-primary text-primary" onClick={() => onChange(ANY_DATE)} aria-label={t("filter.clear_date")}>
+        // "View all": the dates are taken off and every record shows.
+        <Button type="button" variant="outline" className="h-10 gap-1.5 rounded-l-none border-l-0 border-primary px-2.5 text-primary" onClick={() => onChange(ANY_DATE)} aria-label={t("filter.clear_date")} title={t("filter.clear_date")}>
           <X className="size-4" />
+          <span className="hidden lg:inline">{t("filter.view_all")}</span>
         </Button>
       ) : null}
     </div>

@@ -97,10 +97,29 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
         }
       />
       {record ? <DriverConfirmationCard table={def.table} id={record.id as string} /> : null}
-      <div className={showApproval ? "grid gap-6 lg:grid-cols-3" : undefined}>
-        <div className={showApproval ? "lg:col-span-2" : undefined}>
-          {/* A new record opened with values (for example from the training matrix): what is there already. */}
-          {!record && def.newExtra && preset ? <DetailExtra name={def.newExtra} record={preset} options={options} /> : null}
+      <div className="space-y-6">
+        {/* A new record opened with values (for example from the training matrix): what is there already. */}
+        {!record && def.newExtra && preset ? <DetailExtra name={def.newExtra} record={preset} options={options} /> : null}
+        {def.detailTop && record ? <DetailExtra name={def.detailTop} record={record} options={options} peek={peek} /> : null}
+        <div>
+          {/* Requests: the decision sits at the top of the record's details, as the next thing to do. */}
+          {showApproval ? (
+            <div className="mb-4">
+              <ApprovalPanel
+                table={def.table}
+                resource={def.resource}
+                request={record as unknown as RequestLike}
+                approverName={approverName}
+                extraFields={def.approvalExtra ? def.approvalExtra(options, record) : undefined}
+                revalidate={[def.path, `${def.path}/${record.id}`]}
+                signoffs={signoffs}
+                canSubmit={
+                  (canApproveOrEdit && (record.created_by === session.userId || session.can(def.resource, "edit"))) ||
+                  (!!def.schema.creatorEditsDraft && (def.schema.creatorEditsDraft === "anyone" || record.created_by === session.userId) && session.can(def.resource, "create"))
+                }
+              />
+            </div>
+          ) : null}
           <SchemaForm
             schemaKey={def.key}
             record={record ?? (preset || def.fixed || def.defaults ? { ...def.defaults, ...def.fixed, ...preset } : null)}
@@ -111,33 +130,16 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
             afterSavePath={def.path}
             revalidate={[def.path]}
           />
-          {/* One or more blocks under the form (names separated by commas). */}
-          {def.detailExtra && record
-            ? def.detailExtra
-                .split(",")
-                .map((n) => n.trim())
-                .filter((n) => !peek || !HISTORY_EXTRAS.has(n))
-                .map((n) => <DetailExtra key={n} name={n} record={record} options={options} peek={peek} />)
-            : null}
         </div>
-        {showApproval ? (
-          <div className="space-y-6">
-            <ApprovalPanel
-              table={def.table}
-              resource={def.resource}
-              request={record as unknown as RequestLike}
-              approverName={approverName}
-              extraFields={def.approvalExtra ? def.approvalExtra(options, record) : undefined}
-              revalidate={[def.path, `${def.path}/${record.id}`]}
-              signoffs={signoffs}
-              canSubmit={
-                (canApproveOrEdit && (record.created_by === session.userId || session.can(def.resource, "edit"))) ||
-                (!!def.schema.creatorEditsDraft && (def.schema.creatorEditsDraft === "anyone" || record.created_by === session.userId) && session.can(def.resource, "create"))
-              }
-            />
-            {def.sideExtra && !(peek && HISTORY_EXTRAS.has(def.sideExtra)) ? <DetailExtra name={def.sideExtra} record={record} options={options} peek={peek} /> : null}
-          </div>
-        ) : null}
+        {/* One or more blocks under the form (names separated by commas). */}
+        {def.detailExtra && record
+          ? def.detailExtra
+              .split(",")
+              .map((n) => n.trim())
+              .filter((n) => !peek || !HISTORY_EXTRAS.has(n))
+              .map((n) => <DetailExtra key={n} name={n} record={record} options={options} peek={peek} />)
+          : null}
+        {showApproval && def.sideExtra && !(peek && HISTORY_EXTRAS.has(def.sideExtra)) ? <DetailExtra name={def.sideExtra} record={record} options={options} peek={peek} /> : null}
       </div>
     </>
   );

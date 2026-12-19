@@ -62,7 +62,10 @@ export async function DailyUseHub({ kind, searchParams }: { kind: "km_log" | "fu
   const rows = driverOnly
     ? allRows
         .filter((r) => myLast.has(r.id) || onTrip.has(r.id))
-        .map((r) => (kind === "km_log" && !r.a.last_km_log_date && myLast.has(r.id) ? { ...r, a: { ...r.a, last_km_log_date: myLast.get(r.id) } } : r))
+        .map((r) => {
+          const key = kind === "km_log" ? "last_km_log_date" : kind === "fuel_log" ? "last_fuel_date" : "last_issue_date";
+          return !r.a[key] && myLast.has(r.id) ? { ...r, a: { ...r.a, [key]: myLast.get(r.id) } } : r;
+        })
     : allRows;
   // The current schedule of each vehicle is its newest row.
   const nextService = new Map<string, number | null>();

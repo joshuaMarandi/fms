@@ -366,7 +366,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       type Past = { vehicle_id: string; vehicle: { registration: string } | null; incident: { id: string; occurred_at: string; status: string; closed_at: string | null; incident_type: string; crash_category: string | null; region: string | null; district: string | null; road_name: string | null; injuries_count: number | null; fatalities_count: number | null } };
       const rows = ((data ?? []) as unknown as Past[]).sort((a, b) => b.incident.occurred_at.localeCompare(a.incident.occurred_at));
       return (
-        <Card className="mt-6">
+        <Card>
           <CardHeader>
             <CardTitle className="text-base">{t("expenses.safety.vehicle_history")}</CardTitle>
             <CardDescription>{t("expenses.safety.vehicle_history_hint")}</CardDescription>
@@ -679,7 +679,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
         return own.length ? own : all;
       };
       return (
-        <Card className="mt-6">
+        <Card>
           <CardHeader>
             <CardTitle className="text-base">{t("training.driver_trainings", { count: list.length })}</CardTitle>
             <CardDescription>{t("training.driver_trainings_hint")}</CardDescription>
@@ -721,7 +721,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       // A misc expense from petty cash: whose petty cash it is, and where it is changed.
       if (record.source !== "petty_cash") return null;
       return (
-        <Card className="mt-6">
+        <Card>
           <CardHeader>
             <CardTitle className="text-base">{t("expenses.misc.from_petty_cash", { name: String(record.petty_cash_owner ?? "") })}</CardTitle>
             <CardDescription>{t("expenses.misc.from_petty_cash_hint")}</CardDescription>
@@ -831,7 +831,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       const c = toolboxCounts([{ topic_rows: topics.map((x) => ({ covered: x.covered, deleted_at: null, subtopics: x.subtopics.map((s) => ({ covered: s.covered, deleted_at: null })) })) }]);
       const canTick = session.can("expenses.trainings.toolbox", "create") || session.can("expenses.trainings.toolbox", "edit");
       return (
-        <div className="mt-6 space-y-4">
+        <div className="space-y-4">
           <HubSummary tiles={toolboxTiles(c)} />
           <ToolboxCoverage planId={id} topics={topics} docs={Object.fromEntries(docs)} canTick={canTick} canAttach={canTick} />
         </div>
@@ -854,7 +854,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
         { label: t("daily_use.fuel.total_cost"), value: cost != null ? formatTzs(cost) : "—" },
       ];
       return (
-        <div className="page-card mt-6 grid gap-4 p-4 sm:grid-cols-3 md:p-5">
+        <div className="page-card grid gap-4 p-4 sm:grid-cols-3 md:p-5">
           {items.map((x) => (
             <div key={x.label}>
               <p className="text-xs text-muted-foreground">{x.label}</p>
@@ -880,7 +880,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       const waiting = count(["submitted"]);
       const rejected = count(["rejected"]);
       return (
-        <Card className="mt-6">
+        <Card>
           <CardHeader>
             <CardTitle className="text-base">{t("trips.person_requests", { name, count: list.length })}</CardTitle>
             <CardDescription>{t("trips.person_requests_hint")}</CardDescription>
@@ -950,7 +950,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       const driver = a?.driver as { full_name: string; phone: string | null } | null;
       const vehicle = a?.vehicle as { registration: string; make: string; model: string } | null;
       return (
-        <div className="mt-6 space-y-6">
+        <div className="space-y-6">
           {a ? (
             <Card>
               <CardHeader>
@@ -1025,22 +1025,35 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
         />
       );
     }
-    case "leave_balance": {
+    case "leave_plan_summary": {
+      // 1. The person's leave plan for the year of this leave: entitled days, carried forward, used, waiting, left.
       const year = record.date_from ? new Date(record.date_from as string).getFullYear() : new Date().getFullYear();
-      const [{ data: usage }, { data: taken }] = await Promise.all([
+      const [{ data: usage }, { data: plan }] = await Promise.all([
         supabase.rpc("leave_usage"),
-        supabase.from("leave_requests").select("id, date_from, date_to, total_days, status, category:leave_categories(name)").eq("employee_id", record.employee_id as string).in("status", ["approved", "completed"]).is("deleted_at", null).order("date_from", { ascending: false }).limit(20),
+        supabase.from("leave_plans").select("id, entitled_days, carried_forward_days, planned_months").eq("employee_id", record.employee_id as string).eq("plan_year", year).maybeSingle(),
       ]);
-      // This leave type for the person and year (Leave settings): days a year, used, waiting, left.
       const u = ((usage ?? []) as Record<string, unknown>[]).find((x) => x.employee_id === record.employee_id && x.category_id === record.category_id && Number(x.year) === year);
       const total = Number(u?.total_days ?? 0);
       const used = Number(u?.used_days ?? 0);
       const pending = Number(u?.pending_days ?? 0);
       const typeName = (record.category as { name?: string } | null)?.name ?? "";
+      const p = plan as Record<string, unknown> | null;
+      const tiles: { label: string; value: string }[] = [
+        ...(p
+          ? [
+              { label: t("expenses.leave.plan.entitled"), value: formatNumber(Number(p.entitled_days ?? 0), 1) },
+              { label: t("expenses.leave.plan.carried_forward"), value: formatNumber(Number(p.carried_forward_days ?? 0), 1) },
+              { label: t("expenses.leave.plan.total_available"), value: formatNumber(Number(p.entitled_days ?? 0) + Number(p.carried_forward_days ?? 0), 1) },
+            ]
+          : []),
+        { label: t("expenses.leave.summary.used"), value: formatNumber(used, 1) },
+        { label: t("expenses.leave.summary.waiting"), value: formatNumber(pending, 1) },
+        { label: t("expenses.leave.summary.left"), value: formatNumber(Math.max(0, total - used - pending), 1) },
+      ];
       return (
-        <Card className="mt-6">
+        <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t("expenses.leave.taken_rows")}</CardTitle>
+            <CardTitle className="text-base">{t("expenses.leave.summary.title", { year })}</CardTitle>
             <CardDescription>
               {u
                 ? `${typeName ? `${typeName}: ` : ""}${t("expenses.leave.days_summary", { total: formatNumber(total, 1), used: formatNumber(used, 1), pending: formatNumber(pending, 1), left: formatNumber(Math.max(0, total - used - pending), 1), year })}`
@@ -1049,35 +1062,66 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="py-1">{t("expenses.leave.date_from")}</th>
-                  <th className="py-1">{t("expenses.leave.date_to")}</th>
-                  <th className="py-1">{t("expenses.leave.days")}</th>
-                  <th className="py-1">{t("expenses.leave.category")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {((taken ?? []) as Record<string, unknown>[]).map((r) => (
-                  <tr key={r.id as string} className={r.id === record.id ? "border-t bg-muted/40" : "border-t"}>
-                    <td className="py-1.5">
-                      {/* Another leave of the person: all its details in a dialog, then back here. */}
-                      {r.id === record.id ? (
-                        formatDate(r.date_from as string)
-                      ) : (
-                        <Link href={`/peek/expenses.leave.requests/${r.id as string}`} className="font-medium hover:underline">
-                          {formatDate(r.date_from as string)}
-                        </Link>
-                      )}
-                    </td>
-                    <td className="py-1.5">{formatDate(r.date_to as string)}</td>
-                    <td className="py-1.5 tabular-nums">{r.total_days as number}</td>
-                    <td className="py-1.5">{(r.category as { name?: string } | null)?.name ?? ""}</td>
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {tiles.map((x) => (
+                <div key={x.label} className="rounded-md border px-3 py-2">
+                  <dt className="text-xs text-muted-foreground">{x.label}</dt>
+                  <dd className="text-lg font-semibold tabular-nums">{x.value}</dd>
+                </div>
+              ))}
+            </dl>
+            {Array.isArray(p?.planned_months) && (p.planned_months as string[]).length ? (
+              <p className="mt-3 text-sm text-muted-foreground">
+                {t("expenses.leave.plan.planned_months")}: {(p.planned_months as string[]).map((m) => new Date(2000, Number(m) - 1, 1).toLocaleString("en-GB", { month: "long" })).join(", ")}
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+      );
+    }
+    case "leave_balance":
+    case "leave_history": {
+      // 3. Leave the person already took (approved or completed).
+      const { data: taken } = await supabase.from("leave_requests").select("id, date_from, date_to, total_days, status, category:leave_categories(name)").eq("employee_id", record.employee_id as string).in("status", ["approved", "completed"]).is("deleted_at", null).order("date_from", { ascending: false }).limit(20);
+      return (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("expenses.leave.taken_rows")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {(taken ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("common.na")}</p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="py-1">{t("expenses.leave.date_from")}</th>
+                    <th className="py-1">{t("expenses.leave.date_to")}</th>
+                    <th className="py-1">{t("expenses.leave.days")}</th>
+                    <th className="py-1">{t("expenses.leave.category")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {((taken ?? []) as Record<string, unknown>[]).map((r) => (
+                    <tr key={r.id as string} className={r.id === record.id ? "border-t bg-muted/40" : "border-t"}>
+                      <td className="py-1.5">
+                        {/* Another leave of the person: all its details in a dialog, then back here. */}
+                        {r.id === record.id ? (
+                          formatDate(r.date_from as string)
+                        ) : (
+                          <Link href={`/peek/expenses.leave.requests/${r.id as string}`} className="font-medium hover:underline">
+                            {formatDate(r.date_from as string)}
+                          </Link>
+                        )}
+                      </td>
+                      <td className="py-1.5">{formatDate(r.date_to as string)}</td>
+                      <td className="py-1.5 tabular-nums">{r.total_days as number}</td>
+                      <td className="py-1.5">{(r.category as { name?: string } | null)?.name ?? ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </CardContent>
         </Card>
       );

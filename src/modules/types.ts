@@ -21,6 +21,8 @@ export type ColumnSpec = {
   options?: Option[];
   digits?: number;
   hidden?: boolean;
+  /** Each value on one line, however long (for example traveller names). */
+  nowrap?: boolean;
   /** A header that depends on the rows shown (i18n key), for example Flight No or Train No. */
   headerBy?: (rows: Record<string, unknown>[]) => string;
   sortable?: boolean;
@@ -32,6 +34,8 @@ export type ListDef = {
   searchKeys?: string[];
   statusColumn?: string;
   orderBy?: { column: string; ascending?: boolean };
+  /** With landOn: the date the top bar's dates filter on, when it is not a column of the list. */
+  dateKey?: string;
   /** Adds the previous record's date per group (for example the vehicle's previous inspection) as `as`. */
   previous?: { group: string; date: string; as: string };
   /** Extra equality filters applied to the list query */
@@ -49,6 +53,8 @@ export type ListDef = {
   latestInRange?: boolean;
   /** With latestPer: list fields (arrays) joined over all the person's records, for example every course done. */
   latestMerge?: string[];
+  /** With latestPer: number fields added up over all the person's records, as <field>_total (for example the cost of every wash). */
+  latestSum?: string[];
   /** With latestPer: the person's newest row with one of these values (for example still waiting) is
    *  the one shown, before their newest row of any kind; those people come first. */
   latestPrefer?: { column: string; values: string[] };
@@ -106,6 +112,8 @@ export type ModuleDef = {
   approvalExtra?: (options: LoadedOptions, record: Record<string, unknown>) => ApprovalExtraField[];
   /** Name of a custom detail block rendered under the form (see modules/extras.tsx) */
   detailExtra?: string;
+  /** A custom block above a saved record's form (for example the leave plan summary). */
+  detailTop?: string;
   /** A custom block above a new record's form, given the values it opens with (for example the driver). */
   newExtra?: string;
   /** A custom block under the decision card (requests), for example a button opening related records. */

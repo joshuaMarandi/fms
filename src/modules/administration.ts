@@ -320,7 +320,7 @@ const travelFields = (direction: "departure" | "arrival"): Field[] => [
 
 const travelColumns = (direction: "departure" | "arrival"): ColumnSpec[] => [
   { key: "travel_date", header: "common.date", type: "date" },
-  { key: "travellers", header: "travel.travellers", type: "items" },
+  { key: "travellers", header: "travel.travellers", type: "items", nowrap: true },
   { key: "traveller_phone", header: "travel.phone", type: "items" },
   { key: "transport_mode", header: "travel.mode", type: "label", options: TRANSPORT_MODES },
   { key: "terminal", header: "travel.terminal" },
@@ -533,6 +533,7 @@ const QUESTIONS = ["accident", "incident", "defects", "complaints", "unresolved"
 export const shiftHandover: ModuleDef = {
   key: "expenses.admin.shift_handover",
   path: "/administration/shift-handover",
+  landOn: "month",
   resource: "expenses.admin.shift_handover",
   table: "shift_handovers",
   title: "handover.title",

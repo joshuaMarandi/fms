@@ -72,6 +72,8 @@ export const rentalsDaily: ModuleDef = {
   description: "rentals.daily.description",
   newLabel: "rentals.daily.new",
   exportName: "daily-rentals",
+  // Opens on the current month (dates in the top bar; "any date" shows all).
+  landOn: "month",
   optionSources: ["rental_companies", "rental_rate_cards"],
   fixed: { method: "daily" },
   defaults: { rate_from: "costs", fuel_included: false, billable_days: 22, markup_pct: 20, standby_days: 0, standby_factor: 0.5, fuel_per_day_tzs: 0, other_charges_tzs: 0, vat_pct: 0 },
@@ -142,6 +144,7 @@ export const rentalsDaily: ModuleDef = {
     select,
     orderBy: { column: "date_from", ascending: false },
     in: { method: ["daily"] },
+    dateKey: "date_from",
     searchKeys: ["registration", "customer", "vehicle_type", "booking_ref"],
     totals: ["other_charges_tzs", "subtotal_tzs"],
     // The columns of the Rental Log sheet; the rest is on the record.
@@ -191,6 +194,7 @@ export const rentalsKm: ModuleDef = {
   description: "rentals.km.description",
   newLabel: "rentals.km.new",
   exportName: "km-rentals",
+  landOn: "month",
   optionSources: ["rental_companies", "rental_rate_cards"],
   defaults: { method: "km_only", other_charges_tzs: 0, vat_pct: 0 },
   titleOf: (r) => `${r.registration ?? ""} ${r.customer ?? ""}`.trim(),
@@ -200,7 +204,8 @@ export const rentalsKm: ModuleDef = {
     sections: [
       {
         title: "rentals.section.booking",
-        fields: [...bookingFields, { name: "method", label: "rentals.method", control: "radio", options: KM_METHODS, required: true, prefill: fromCard("km_method") }],
+        // KM only or Excess: chosen on each rental (the rate card holds the rates of both).
+        fields: [...bookingFields, { name: "method", label: "rentals.method", control: "radio", inline: true, options: KM_METHODS, required: true }],
       },
       {
         title: "rentals.section.km",
@@ -235,6 +240,7 @@ export const rentalsKm: ModuleDef = {
     select,
     orderBy: { column: "date_from", ascending: false },
     in: { method: ["km_only", "fixed_excess", "cost_based"] },
+    dateKey: "date_from",
     searchKeys: ["registration", "customer", "vehicle_type", "booking_ref"],
     derive: (r) => ({ period: period(r.date_from, r.date_to), km_status: kmStatus(r) }),
     totals: ["rental_charge_tzs"],

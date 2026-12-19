@@ -14,7 +14,8 @@
     "db:types": "supabase gen types typescript --local > src/lib/database.types.ts",
     "db:test": "supabase db reset && psql \"$(supabase status -o env | grep DB_URL | cut -d= -f2- | tr -d '\\\"')\" -v ON_ERROR_STOP=1 -f supabase/tests/rls_tests.sql",
     "functions:serve": "supabase functions serve",
-    "check:style": "node scripts/check-style.mjs"
+    "check:style": "node scripts/check-style.mjs",
+    "test": "node --experimental-strip-types --no-warnings --test \"tests/**/*.test.ts\""
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.5",

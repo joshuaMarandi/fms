@@ -41,7 +41,7 @@ const section = pdfSection;
 
 /** Head rows: group band (dark) and the headings (green). */
 function head(cols: XCol[], groups: XGroup[]): RowInput[] {
-  return [groups.map((g) => ({ content: g.label, colSpan: g.to - g.from + 1 })), cols.map((c) => c.header)];
+  return [groups.map((g) => ({ content: g.label, colSpan: g.to - g.from + 1 })), cols.map((c) => c.header.toLowerCase())];
 }
 
 function table(doc: Pdf, autoTable: (d: Pdf, o: UserOptions) => void, startY: number, title: string, cols: XCol[], groups: XGroup[], body: string[][], foot: string[] | null, ctx: FleetCostInput["ctx"], fontSize = 6.6) {

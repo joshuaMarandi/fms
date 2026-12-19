@@ -609,20 +609,26 @@ export const washRequests: ModuleDef = {
     ],
   },
   list: {
-    select: "*, vehicle:vehicles(registration)",
+    select: "*, vehicle:vehicles(registration, make, model)",
     orderBy: { column: "request_date", ascending: false },
-    searchKeys: ["vehicle.registration", "service_provider", "status"],
+    searchKeys: ["vehicle.registration", "vehicle.make", "vehicle.model", "service_provider", "status"],
     statusColumn: "status",
-    // One row per vehicle: its latest wash; the others are in View all washes of the vehicle.
+    // One row per vehicle for the dates chosen: how many washes and what they cost; each wash is opened
+    // from inside the record (View all washes of the vehicle).
     latestPer: "vehicle_id",
+    latestInRange: true,
+    latestSum: ["cost_tzs"],
+    dateKey: "request_date",
+    totals: ["records_count", "cost_tzs_total"],
+    derive: (r) => {
+      const v = r.vehicle as { make?: string | null; model?: string | null } | null;
+      return { make_model: [v?.make, v?.model].filter(Boolean).join(" ") };
+    },
     columns: [
-      { key: "request_date", header: "common.date", type: "date" },
-      { key: "vehicle.registration", header: "inspections.vehicle" },
-      { key: "category_names", header: "expenses.washing.category", type: "tags" },
-      { key: "service_provider", header: "expenses.washing.provider" },
-      { key: "cost_tzs", header: "expenses.washing.cost", type: "tzs" },
+      { key: "vehicle.registration", header: "fleet.reg" },
+      { key: "make_model", header: "fleet.make_model" },
       { key: "records_count", header: "expenses.washing.washes_count", type: "number", digits: 0 },
-      { key: "status", header: "common.status", type: "status" },
+      { key: "cost_tzs_total", header: "expenses.washing.costs", type: "tzs" },
     ],
   },
 };
@@ -631,7 +637,7 @@ export const washRequests: ModuleDef = {
  * Fleet expenses > Tyres cost and Car wash cost: the approved tyre and wash requests of Vehicle
  * operations, read only (they are recorded and opened there).
  */
-const costView = (base: ModuleDef, key: string, path: string, title: string, description: string, exportName: string, listExtra: string): ModuleDef => ({
+const costView = (base: ModuleDef, key: string, path: string, title: string, description: string, exportName: string, listExtra: string, perVehicle = false): ModuleDef => ({
   ...base,
   listExtra,
   key,
@@ -641,11 +647,13 @@ const costView = (base: ModuleDef, key: string, path: string, title: string, des
   title,
   description,
   exportName,
-  // Every request (a cost list): not one row per vehicle.
-  list: { ...base.list, latestPer: undefined, columns: base.list.columns.filter((c) => c.key !== "records_count"), in: { status: ["approved", "completed"] } },
+  // Every request (a cost list), or (car wash) one row per vehicle with its washes and their cost.
+  list: perVehicle
+    ? { ...base.list, in: { status: ["approved", "completed"] } }
+    : { ...base.list, latestPer: undefined, columns: base.list.columns.filter((c) => c.key !== "records_count"), in: { status: ["approved", "completed"] } },
 });
 export const tyreCost = costView(tyreRequests, "expenses.tyres.cost", "/expenses/tyres-cost", "expenses.tyres_cost.title", "expenses.tyres_cost.description", "tyres-cost", "tyre_cost_summary");
-export const washCost = costView(washRequests, "expenses.washing.cost", "/expenses/wash-cost", "expenses.wash_cost.title", "expenses.wash_cost.description", "car-wash-cost", "wash_cost_summary");
+export const washCost = costView(washRequests, "expenses.washing.cost", "/expenses/wash-cost", "expenses.wash_cost.title", "expenses.wash_cost.description", "car-wash-cost", "wash_cost_summary", true);
 
 /** The company's trainings (Settings > Company > Training matrix), each with its own certificate. */
 type CourseOption = Option & { certificate?: string; validity_months?: number | null };
@@ -1130,7 +1138,8 @@ export const leaveRequests: ModuleDef = {
   optionSources: ["profiles", "leave_categories", "drivers", "leave_usage"],
   isRequest: true,
   editableStatuses: ["draft", "rejected"],
-  detailExtra: "leave_balance",
+  detailTop: "leave_plan_summary",
+  detailExtra: "leave_history",
   titleOf: (r) => `${(r.employee as { full_name?: string } | undefined)?.full_name ?? ""} ${r.date_from ?? ""}`.trim(),
   schema: {
     table: "leave_requests",

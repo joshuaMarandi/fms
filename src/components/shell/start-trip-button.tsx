@@ -1,13 +1,19 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useCan, useSession } from "@/components/permissions/provider";
-import { DriverTripPanel } from "@/components/modules/driver-trip-panel";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
+
+// Loaded only when a driver opens the dialog: other users never download it.
+const DriverTripPanel = dynamic(() => import("@/components/modules/driver-trip-panel").then((m) => m.DriverTripPanel), {
+  ssr: false,
+  loading: () => <div className="h-40 animate-pulse rounded-xl bg-muted/40" />,
+});
 
 /**
  * A button that opens the driver's trip: Depart (Naondoka) or, on the way, Arrive (Nimefika).

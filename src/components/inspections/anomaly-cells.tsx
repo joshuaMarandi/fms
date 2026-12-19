@@ -76,15 +76,15 @@ export function actionsText(value: unknown, which: "required" | "taken") {
  * A list shown one item per box (the Action taken style, in neutral colours): each line of the
  * text, or each item of a list. A leading "1. " is dropped (the boxes number nothing).
  */
-export function ItemsCell({ value }: { value: unknown }) {
+export function ItemsCell({ value, nowrap = false }: { value: unknown; /** Each item on one line, however long. */ nowrap?: boolean }) {
   const items = (Array.isArray(value) ? value.map((x) => String(x ?? "")) : String(value ?? "").split("\n"))
     .map((x) => x.replace(/^\s*\d+\.\s+/, "").trim())
     .filter(Boolean);
   if (items.length === 0) return <span className="text-muted-foreground">—</span>;
   return (
-    <ul className="max-w-80 space-y-1.5">
+    <ul className={nowrap ? "w-max space-y-1.5" : "max-w-80 space-y-1.5"}>
       {items.map((x, i) => (
-        <li key={i} className="rounded-md bg-muted/70 px-2 py-1.5 text-sm whitespace-normal">
+        <li key={i} className={`rounded-md bg-muted/70 px-2 py-1.5 text-sm ${nowrap ? "whitespace-nowrap" : "whitespace-normal"}`}>
           {x}
         </li>
       ))}

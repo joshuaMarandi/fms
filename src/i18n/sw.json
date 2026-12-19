@@ -32,6 +32,7 @@
   "trip.from_at": "Kutoka {place} saa {time}",
   "trip.on_the_way_for": "{time} safarini",
   "trip.km_run": "Km zilizotembea",
+  "trip.km_run_check": "Hiyo ni km {km} kwa safari moja. Hakikisha km za mwisho kabla ya kubonyeza Nimefika.",
   "trip.km_end_placeholder": "Kuanzia {km}",
   "trip.need_from": "Andika mahali unapoondoka.",
   "trip.need_to": "Andika mahali ulipofika.",
@@ -58,5 +59,16 @@
   "daily_use.km_log.km_start": "Km za kuanzia",
   "daily_use.km_log.km_end": "Km za mwisho",
   "daily_use.km_log.departure_time": "Saa ya kuondoka",
-  "inspections.vehicle": "Gari"
+  "inspections.vehicle": "Gari",
+  "filter.view_all": "Ona zote",
+  "expenses.leave.summary.title": "Muhtasari wa mpango wa likizo, {year}",
+  "expenses.leave.summary.used": "Zilizotumika",
+  "expenses.leave.summary.waiting": "Zinasubiri",
+  "expenses.leave.summary.left": "Zilizobaki",
+  "approval.stage": "Hatua: {step}",
+  "travel.retention.title": "Usafishaji wa kumbukumbu za safari",
+  "travel.retention.on": "Futa kumbukumbu za zamani za safari kiotomatiki",
+  "travel.retention.keep_days": "Hifadhi kumbukumbu za safari kwa (siku)",
+  "travel.retention.confirm_title": "Badilisha usafishaji wa kumbukumbu za safari?",
+  "travel.retention.confirm_on": "Kila siku, safari zenye tarehe ya zaidi ya siku {days} zilizopita zitafutwa pamoja na wasafiri na viambatisho. Ufutaji ni wa kudumu na hauwezi kurudishwa."
 }

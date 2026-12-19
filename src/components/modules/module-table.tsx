@@ -74,7 +74,7 @@ export function renderCell(spec: ColumnSpec, value: unknown): React.ReactNode {
     case "reminder_date":
       return value === "N/A" ? <span className="text-muted-foreground">{t("common.not_applicable")}</span> : <ReminderChip date={value as string} showDate />;
     case "items":
-      return <ItemsCell value={value} />;
+      return <ItemsCell value={value} nowrap={spec.nowrap} />;
     case "action_required":
       return <ActionRequiredCell value={value} />;
     case "action_taken":

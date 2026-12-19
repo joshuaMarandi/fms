@@ -33,7 +33,7 @@ export function ToolboxCoverage({ planId, topics, docs, canTick, canAttach }: { 
   }
 
   return (
-    <Card className="mt-6">
+    <Card>
       <CardHeader>
         <CardTitle className="text-base">{t("toolbox.coverage_title")}</CardTitle>
         <CardDescription>{t("toolbox.coverage_hint")}</CardDescription>

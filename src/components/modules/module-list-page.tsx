@@ -22,7 +22,7 @@ export async function ModuleListPage({ moduleKey, searchParams, embedded = false
   // filter: the first date column. Lists of one row per person keep every record (their counts).
   if (def.landOn && (!def.list.latestPer || def.list.latestInRange)) {
     const range = rangeFromParams(searchParams ?? {}, { defaultMonth: def.landOn === "month", defaultDay: def.landOn === "day" });
-    const col = def.list.columns.find((c) => c.type === "date" || c.type === "datetime" || c.type === "reminder_date");
+    const col = def.list.dateKey ? { key: def.list.dateKey, type: "date" } : def.list.columns.find((c) => c.type === "date" || c.type === "datetime" || c.type === "reminder_date");
     if (range && col && /^[a-z_][a-z0-9_]*$/.test(col.key)) {
       if (col.type === "datetime") {
         const next = new Date(`${range.to}T00:00:00Z`);
@@ -43,9 +43,15 @@ export async function ModuleListPage({ moduleKey, searchParams, embedded = false
     const key = def.list.latestPer;
     const counts = new Map<string, number>();
     const merged = new Map<string, Record<string, unknown[]>>();
+    const sums = new Map<string, Record<string, number>>();
     for (const r of rows) {
       const k = String(r[key] ?? "") || r.id;
       counts.set(k, (counts.get(k) ?? 0) + 1);
+      if (def.list.latestSum) {
+        const sum = sums.get(k) ?? {};
+        for (const f of def.list.latestSum) sum[`${f}_total`] = (sum[`${f}_total`] ?? 0) + (Number(r[f]) || 0);
+        sums.set(k, sum);
+      }
       for (const f of def.list.latestMerge ?? []) {
         const m = merged.get(k) ?? {};
         const list = m[f] ?? [];
@@ -68,7 +74,7 @@ export async function ModuleListPage({ moduleKey, searchParams, embedded = false
       })
       .map((r) => {
         const k = String(r[key] ?? "") || r.id;
-        return { ...r, ...(merged.get(k) ?? {}), records_count: counts.get(k) ?? 1 };
+        return { ...r, ...(merged.get(k) ?? {}), ...(sums.get(k) ?? {}), records_count: counts.get(k) ?? 1 };
       });
   }
   // A list shown as lines: without deleted items, one per value of uniqueBy, in order, with their documents.

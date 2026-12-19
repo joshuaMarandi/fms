@@ -45,7 +45,7 @@ export function TravelNotify({
   }
 
   return (
-    <Card className="mt-6">
+    <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <MessageSquare className="size-4" aria-hidden="true" /> {t("travel.notify_title")}

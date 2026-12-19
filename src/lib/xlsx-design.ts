@@ -167,7 +167,7 @@ export class XBook {
     let lines = 1;
     cols.forEach((col, i) => {
       const c = ws.getCell(r, i + 1);
-      c.value = col.header;
+      c.value = col.header.toLowerCase(); // table headings are lowercase everywhere
       c.font = font({ size: 9, bold: true, color: { argb: XC.white } });
       c.fill = fill(XC.primary);
       c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };

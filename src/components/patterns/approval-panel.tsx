@@ -3,10 +3,10 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CheckCircle2, CircleDashed, Send, XCircle } from "lucide-react";
+import { Check, CheckCircle2, CircleDashed, Send, X, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -16,7 +16,7 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { SearchSelect } from "./search-select";
 import { usePermissions } from "@/components/permissions/provider";
 import { callRpc } from "@/lib/data/records";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { LINK_TABLES, STAGED_STEPS, VERIFY_TABLES, currentStep } from "@/lib/approval-steps";
 import { t } from "@/i18n";
 
@@ -133,6 +133,7 @@ export function ApprovalPanel({
   }
 
   async function decide() {
+    if (!decision) return;
     const errs: Record<string, string> = {};
     if (decision === "rejected" && !reason.trim()) errs.reason = t("approval.reason_required");
     if (decision === "approved") {
@@ -149,6 +150,7 @@ export function ApprovalPanel({
     if (!res.ok) toast.error(res.error);
     else {
       toast.success(w("approval.decided"));
+      setDecision("");
       router.refresh();
     }
   }
@@ -202,14 +204,38 @@ export function ApprovalPanel({
   }
   if (request.status === "completed") timeline.push({ label: t("status.completed"), date: request.updated_at, state: "done" });
 
+  // The card asks for something from this user: it looks like the next thing to do.
+  const submitNeeded = !canSelfApprove && (request.status === "draft" || request.status === "rejected") && mayEdit;
+  const actionNeeded = canApprove || canSelfApprove || submitNeeded;
+  const decided = approvedNow || request.status === "rejected";
+  const who = approverName ?? request.approver_name ?? "";
+  const stage =
+    request.status === "submitted"
+      ? waiting
+        ? t(waiting.label)
+        : t("approval.awaiting")
+      : null;
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center justify-between gap-2 text-base">
-          {t("approval.title")}
-          <StatusChip status={request.status} label={verify && request.status === "approved" ? t("status.verified") : undefined} />
+    <Card
+      className={cn(
+        "overflow-hidden",
+        actionNeeded ? "border-2 border-primary shadow-md" : decided ? (request.status === "rejected" ? "border-l-4 border-l-danger" : "border-l-4 border-l-success") : undefined,
+      )}
+    >
+      <CardHeader className={cn(actionNeeded ? "bg-primary text-primary-foreground [.border-b]:pb-4" : undefined, "gap-1.5 py-4")}>
+        <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
+          <span>{actionNeeded && canApprove ? t("approval.needs_your_approval") : t("approval.title")}</span>
+          <span className="flex flex-wrap items-center gap-2">
+            {stage ? (
+              <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium", actionNeeded ? "border-primary-foreground/40 bg-primary-foreground/10" : "border-border bg-muted")}>
+                {t("approval.stage", { step: stage })}
+              </span>
+            ) : null}
+            <StatusChip status={request.status} label={verify && request.status === "approved" ? t("status.verified") : undefined} />
+          </span>
         </CardTitle>
-        <CardDescription>
+        <CardDescription className={actionNeeded ? "text-primary-foreground/85" : undefined}>
           {request.status === "draft"
             ? w("approval.not_submitted")
             : request.status === "submitted"
@@ -219,35 +245,45 @@ export function ApprovalPanel({
                   ? `${t("approval.awaiting")}. ${t("approval.sent_by_link")}`
                   : t("approval.awaiting")
               : request.status === "rejected"
-                ? t("approval.rejected_by", { name: approverName ?? request.approver_name ?? "" })
-                : w("approval.approved_by", { name: approverName ?? request.approver_name ?? "" })}
+                ? t("approval.rejected_by", { name: who })
+                : w("approval.approved_by", { name: who })}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-5 pt-5">
+        {/* The outcome, once decided: who and when. */}
+        {decided ? (
+          <div className={cn("flex items-start gap-3 rounded-lg p-3 text-sm", request.status === "rejected" ? "bg-danger-bg text-danger" : "bg-success-bg text-success")}>
+            {request.status === "rejected" ? <XCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" /> : <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />}
+            <div>
+              <p className="font-semibold">{request.status === "rejected" ? t("approval.rejected_by", { name: who }) : w("approval.approved_by", { name: who })}</p>
+              {request.approved_at ? <p className="text-xs opacity-90">{t(request.status === "rejected" ? "approval.rejected_on" : "approval.approved_on", { date: formatDate(request.approved_at, true) })}</p> : null}
+              {request.status === "rejected" && request.rejection_reason ? (
+                <p className="mt-2 text-foreground">
+                  <span className="font-medium">{t("approval.reason")}: </span>
+                  {request.rejection_reason}
+                </p>
+              ) : null}
+              {request.status === "rejected" && mayEdit && LINK_TABLES.has(table) ? <p className="mt-2 text-xs text-foreground/80">{t("approval.resume_hint")}</p> : null}
+            </div>
+          </div>
+        ) : null}
+
         {children}
 
-        <ol className="relative space-y-3 border-l pl-5" aria-label={t("approval.timeline")}>
+        <ol className="flex flex-wrap gap-x-6 gap-y-3" aria-label={t("approval.timeline")}>
           {timeline.map((step) => (
-            <li key={step.label} className="relative text-sm">
-              <span className="absolute -left-6.75 top-0.5 flex size-4 items-center justify-center rounded-full bg-card">
-                {step.state === "done" ? <CheckCircle2 className="size-4 text-success" aria-hidden="true" /> : step.state === "danger" ? <XCircle className="size-4 text-danger" aria-hidden="true" /> : <CircleDashed className="size-4 text-muted-foreground" aria-hidden="true" />}
+            <li key={step.label} className="flex min-w-36 items-start gap-2 text-sm">
+              {step.state === "done" ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" /> : step.state === "danger" ? <XCircle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" /> : <CircleDashed className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+              <span>
+                <span className={cn("block font-medium", step.state === "pending" ? "text-muted-foreground" : undefined)}>{step.label}</span>
+                {step.date ? <span className="block text-xs text-muted-foreground">{formatDate(step.date, true)}</span> : null}
+                {step.who ? <span className="block text-xs text-muted-foreground">{step.who}</span> : null}
               </span>
-              <span className="font-medium">{step.label}</span>
-              {step.date ? <span className="ml-2 text-xs text-muted-foreground">{formatDate(step.date, true)}</span> : null}
-              {step.who ? <span className="block text-xs text-muted-foreground">{step.who}</span> : null}
             </li>
           ))}
         </ol>
 
-        {request.status === "rejected" && request.rejection_reason ? (
-          <div className="rounded-lg bg-danger-bg p-3 text-sm text-danger">
-            <p className="font-medium">{t("approval.reason")}</p>
-            <p>{request.rejection_reason}</p>
-            {mayEdit && LINK_TABLES.has(table) ? <p className="mt-2 text-xs text-foreground/80">{t("approval.resume_hint")}</p> : null}
-          </div>
-        ) : null}
-
-        {(request.status === "approved" || request.status === "completed") && request.approver_signature ? (
+        {approvedNow && request.approver_signature ? (
           <div>
             <p className="mb-1 text-xs text-muted-foreground">{w("approval.signature")}</p>
             <SignatureSummary value={request.approver_signature} />
@@ -255,72 +291,74 @@ export function ApprovalPanel({
         ) : null}
 
         {canSelfApprove ? (
-          <div className="space-y-4 rounded-lg border border-success/40 bg-success-bg/40 p-4">
+          <div className="space-y-4 rounded-lg border border-primary/40 bg-muted/40 p-4">
             <div>
               <p className="text-sm font-semibold">{t("approval.self_title")}</p>
               <p className="text-xs text-muted-foreground">{t("approval.self_description")}</p>
             </div>
             <div className="space-y-3">{approveInputs}</div>
-            <Button type="button" size="lg" className="w-full" onClick={selfApprove} disabled={busy}>
-              {busy ? t("common.saving") : t("approval.self_approve")}
-            </Button>
+            <ConfirmDialog
+              trigger={
+                <Button type="button" size="lg" className="h-11 w-full" disabled={busy}>
+                  <Check /> {busy ? t("common.saving") : t("approval.self_approve")}
+                </Button>
+              }
+              title={w("approval.confirm_approve")}
+              confirmLabel={t("approval.self_approve")}
+              onConfirm={selfApprove}
+            />
             {mayEdit ? (
               <button type="button" className="w-full text-center text-xs text-muted-foreground underline-offset-4 hover:underline" onClick={submit} disabled={busy}>
                 {t("approval.self_other")}
               </button>
             ) : null}
           </div>
-        ) : (request.status === "draft" || request.status === "rejected") && mayEdit ? (
-          <Button type="button" size="lg" className="w-full" onClick={submit} disabled={busy}>
+        ) : submitNeeded ? (
+          <Button type="button" size="lg" className="h-11 w-full" onClick={submit} disabled={busy}>
             <Send /> {w("approval.submit_for_approval")}
           </Button>
         ) : null}
 
         {canApprove ? (
-          <div className="space-y-4 rounded-lg border p-4">
-            <RadioGroup value={decision} onValueChange={(v) => setDecision(v as "approved" | "rejected")} className="grid gap-2 sm:grid-cols-2">
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm has-data-[state=checked]:border-success has-data-[state=checked]:bg-success-bg">
-                <RadioGroupItem value="approved" id={`dec-approve-${request.id}`} />
-                <span className="font-medium">{w("approval.approve")}</span>
-              </label>
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm has-data-[state=checked]:border-danger has-data-[state=checked]:bg-danger-bg">
-                <RadioGroupItem value="rejected" id={`dec-reject-${request.id}`} />
-                <span className="font-medium">{t("approval.reject")}</span>
-              </label>
-            </RadioGroup>
-
-            {decision === "approved" ? (
-              <div className="space-y-3">
-                {approveInputs}
-              </div>
-            ) : null}
-
-            {decision === "rejected" ? (
-              <Field data-invalid={!!errors.reason}>
-                <FieldLabel htmlFor={`reason-${request.id}`}>
-                  {t("approval.reason")} <span className="text-danger">*</span>
-                </FieldLabel>
-                <Textarea id={`reason-${request.id}`} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("approval.reason_placeholder")} aria-invalid={!!errors.reason} />
-                {errors.reason ? <FieldError>{errors.reason}</FieldError> : null}
-              </Field>
-            ) : null}
-
-            {decision ? (
-              <ConfirmDialog
-                trigger={
-                  <Button type="button" size="lg" className="w-full" variant={decision === "rejected" ? "destructive" : "default"} disabled={busy}>
-                    {t("approval.decide")}
-                  </Button>
-                }
-                title={decision === "approved" ? w("approval.confirm_approve") : t("approval.confirm_reject")}
-                description={decision === "rejected" ? reason || t("approval.reason_required") : undefined}
-                destructive={decision === "rejected"}
-                confirmLabel={decision === "approved" ? w("approval.approve") : t("approval.reject")}
-                onConfirm={decide}
-              />
-            ) : null}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Button type="button" size="lg" className="h-12 bg-success text-base text-white hover:bg-success/90" onClick={() => { setErrors({}); setDecision("approved"); }} disabled={busy}>
+              <Check /> {w("approval.approve")}
+            </Button>
+            <Button type="button" size="lg" variant="outline" className="h-12 border-danger text-base text-danger hover:bg-danger-bg hover:text-danger" onClick={() => { setErrors({}); setDecision("rejected"); }} disabled={busy}>
+              <X /> {t("approval.reject")}
+            </Button>
           </div>
         ) : null}
+
+        {/* Approve or Reject: confirmed in a dialog, with what each needs (details and signature, or the reason). */}
+        <Dialog open={canApprove && !!decision} onOpenChange={(o) => (!o && !busy ? setDecision("") : undefined)}>
+          <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>{decision === "approved" ? w("approval.confirm_approve") : t("approval.confirm_reject")}</DialogTitle>
+              {stage ? <DialogDescription>{t("approval.stage", { step: stage })}</DialogDescription> : null}
+            </DialogHeader>
+            <div className="-mx-1 min-h-0 flex-1 space-y-3 overflow-y-auto px-1">
+              {decision === "approved" ? approveInputs : null}
+              {decision === "rejected" ? (
+                <Field data-invalid={!!errors.reason}>
+                  <FieldLabel htmlFor={`reason-${request.id}`}>
+                    {t("approval.reason")} <span className="text-danger">*</span>
+                  </FieldLabel>
+                  <Textarea id={`reason-${request.id}`} rows={4} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("approval.reason_placeholder")} aria-invalid={!!errors.reason} />
+                  {errors.reason ? <FieldError>{errors.reason}</FieldError> : null}
+                </Field>
+              ) : null}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDecision("")} disabled={busy}>
+                {t("common.cancel")}
+              </Button>
+              <Button type="button" onClick={decide} disabled={busy} className={decision === "rejected" ? "bg-danger text-white hover:bg-danger/90" : "bg-success text-white hover:bg-success/90"}>
+                {busy ? t("common.saving") : decision === "approved" ? w("approval.approve") : t("approval.reject")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </CardContent>
     </Card>
   );
