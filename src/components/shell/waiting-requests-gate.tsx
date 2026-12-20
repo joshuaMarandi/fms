@@ -86,6 +86,12 @@ export function WaitingRequestsGate() {
   const shown = items.filter((w) => !skipped.includes(`${w.record_id}:${w.step}`));
   const open = shown.length > 0 && now >= snoozeUntil && !shown.some((w) => onRequestPage(w.record_id));
 
+  // Tell the sign-in pop-up (attention digest) to wait while this one is open.
+  React.useEffect(() => {
+    document.documentElement.toggleAttribute("data-waiting-gate", open);
+    window.dispatchEvent(new Event("fms:waiting-gate"));
+  }, [open]);
+
   function snooze() {
     const until = Date.now() + SNOOZE_MS;
     try {

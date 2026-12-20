@@ -123,7 +123,7 @@ export function Breadcrumbs() {
 
   return (
     <Breadcrumb>
-      <BreadcrumbList className="flex-nowrap gap-1 text-[11px] leading-4 sm:gap-1 [&_svg]:size-3">
+      <BreadcrumbList className="flex-nowrap gap-1 text-[12.5px] leading-4 sm:gap-1 [&_svg]:size-3">
         <BreadcrumbItem className="hidden md:block">
           <BreadcrumbLink asChild>
             <Link href="/dashboard">{t("nav.home")}</Link>

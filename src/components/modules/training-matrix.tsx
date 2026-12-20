@@ -83,7 +83,7 @@ export function TrainingMatrix({ courses, drivers, canAdd, canPlan = false, canE
                 <th key={c.code} scope="col" className="border-b px-1.5 py-2 text-center font-medium" title={c.name}>
                   {c.short}
                   {/* How often it is done (Frequency/Validity of the document). */}
-                  <span className="block text-[10px] font-normal text-muted-foreground/80">{c.frequency}</span>
+                  <span className="block text-[11.5px] font-normal text-muted-foreground/80">{c.frequency}</span>
                 </th>
               ))}
               <th scope="col" className="border-b px-2 py-2 font-medium">
@@ -272,12 +272,12 @@ function Cell({ cell }: { cell: MatrixCell }) {
   const required = isRequired(cell.need);
   const needText = cell.need ? t(`training.need.${cell.need}`) : "";
   if (cell.need === "N" && cell.state === "missing" && !cell.plan) return <span className="block rounded-md px-1.5 py-1 text-center text-muted-foreground/60">—</span>;
-  const planLine = cell.plan ? <span className="block text-[10px] font-medium text-info">{t("training.plan.on", { date: formatDate(cell.plan.date) })}</span> : null;
+  const planLine = cell.plan ? <span className="block text-[11.5px] font-medium text-info">{t("training.plan.on", { date: formatDate(cell.plan.date) })}</span> : null;
   if (cell.state === "missing" && cell.plan) {
     return (
       <span className="block rounded-md bg-info-bg px-1.5 py-1 text-center leading-tight text-info" title={`${cell.name} · ${needText}`}>
         {t("training.plan.on", { date: formatDate(cell.plan.date) })}
-        {cell.need ? <span className="block text-[10px] opacity-75">{needText}</span> : null}
+        {cell.need ? <span className="block text-[11.5px] opacity-75">{needText}</span> : null}
       </span>
     );
   }
@@ -305,7 +305,7 @@ function Cell({ cell }: { cell: MatrixCell }) {
     <span className={cn("block rounded-md px-1.5 py-1 text-center leading-tight", tone)} title={`${cell.name} · ${needText}`}>
       {cell.state !== "missing" ? <Check className="mx-auto mb-0.5 size-3.5" aria-label={t("training.done")} /> : null}
       {text}
-      {cell.need && cell.state !== "missing" ? <span className="block text-[10px] opacity-75">{needText}</span> : null}
+      {cell.need && cell.state !== "missing" ? <span className="block text-[11.5px] opacity-75">{needText}</span> : null}
       {planLine}
     </span>
   );

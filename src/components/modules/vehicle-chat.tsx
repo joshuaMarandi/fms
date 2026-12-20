@@ -192,7 +192,7 @@ export function VehicleChat({
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="truncate text-sm font-medium">{tripTitle(x) || t("chat.trip")}</span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{formatDate(x.last_at ?? x.requested_at)}</span>
+                    <span className="shrink-0 text-[12.5px] text-muted-foreground tabular-nums">{formatDate(x.last_at ?? x.requested_at)}</span>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span className="min-w-0 truncate">
@@ -390,7 +390,7 @@ function TripThread({ tripId, userId, compact, onBack, onSent }: { tripId: strin
                   {statusText(m.meta, m.body)}
                   {m.author_name ? ` · ${m.author_name}` : ""}
                 </p>
-                <span className="text-[11px] text-muted-foreground tabular-nums">{formatDate(m.created_at, true)}</span>
+                <span className="text-[12.5px] text-muted-foreground tabular-nums">{formatDate(m.created_at, true)}</span>
               </div>
             );
           }
@@ -403,7 +403,7 @@ function TripThread({ tripId, userId, compact, onBack, onSent }: { tripId: strin
               <div className={cn("max-w-[85%] rounded-2xl px-3 py-2 text-sm break-words whitespace-pre-wrap", mine ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm border bg-muted/60")}>
                 {m.body}
               </div>
-              <span className="mt-0.5 px-1 text-[11px] text-muted-foreground tabular-nums">{formatDate(m.created_at, true)}</span>
+              <span className="mt-0.5 px-1 text-[12.5px] text-muted-foreground tabular-nums">{formatDate(m.created_at, true)}</span>
             </div>
           );
         })}

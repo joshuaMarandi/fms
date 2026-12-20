@@ -34,7 +34,6 @@ const dash = <span className="text-muted-foreground">—</span>;
 
 /** Timesheet: every employee with their number, position and latest record. */
 export function EmployeesTable({ rows }: { rows: EmployeeRow[] }) {
-  const can = useCan();
   const columns = React.useMemo<ColumnDef<EmployeeRow, unknown>[]>(
     () => [
       {
@@ -62,9 +61,8 @@ export function EmployeesTable({ rows }: { rows: EmployeeRow[] }) {
       searchKeys={["employee", "employment_number", "position"]}
       rowHref={(r) => r.href ?? undefined}
       dateFilter={false}
-      canExport={can("expenses.timesheet", "export")}
-      exportName="timesheet-employees"
-      exportTitle={t("expenses.timesheet.title")}
+      // Exported as the timesheet workbook (Export to Excel above the table).
+      canExport={false}
       emptyTitle={t("timesheet.no_employees")}
     />
   );
@@ -245,9 +243,8 @@ export function DaysTable({ rows, employeeId, month, editable, signature, shifts
         getRowId={(r) => r.id}
         dateFilter={false}
         pageSize={31}
-        canExport={can("expenses.timesheet", "export")}
-        exportName="timesheet-days"
-        exportTitle={t("expenses.timesheet.title")}
+        // Exported as the timesheet workbook (Export to Excel at the top of the month).
+        canExport={false}
         emptyTitle={t("timesheet.no_days")}
       />
       {mayAdd || mayEdit ? <DayDialog key={formKey} open={open} onOpenChange={setOpen} employeeId={employeeId} month={month} day={editing} nextDate={nextDate} lastShift={lastShift} shifts={shifts} mealAllowance={mealAllowance} /> : null}

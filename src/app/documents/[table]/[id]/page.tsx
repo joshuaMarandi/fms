@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { brandLines, SYSTEM_NAME } from "@/lib/branding";
 import { formatDate, formatNumber } from "@/lib/utils";
 import { hasKey, t } from "@/i18n";
-import { StatusSeal, sealFor } from "./status-seal";
+import { StatusSeal, sealFor } from "@/components/patterns/status-seal";
 import { DocumentToolbar } from "./document-toolbar";
 
 export const metadata: Metadata = { title: "Request document", robots: { index: false, follow: false } };

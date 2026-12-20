@@ -22,7 +22,7 @@ import { SignatureField, type SignatureValue } from "./signature-field";
 import { AttachmentsBox, StagedFilesContext, uploadAttachments, type StagedFiles } from "./attachments-box";
 import { SearchSelect, toSearchOptions } from "./search-select";
 import { FormActions } from "./form-actions";
-import { RecordView, display as displayValue, shortLabel } from "./record-view";
+import { RecordView, alignOf, display as displayValue, isMoney, shortLabel } from "./record-view";
 import { FileFallbackContext, useFileFallback } from "./file-fallback";
 import type { DocRef } from "./doc-button";
 import { usePermissions } from "@/components/permissions/provider";
@@ -844,7 +844,7 @@ function DialogRows({ f, form, ctx, disabled, name, schema, recordId, rows, appe
               <tr>
                 <th scope="col" className="w-8 px-3 py-2 font-medium">#</th>
                 {cols.map((c) => (
-                  <th key={c.name} scope="col" className="px-3 py-2 font-medium">
+                  <th key={c.name} scope="col" className={cn("px-3 py-2 font-medium", alignOf(c))}>
                     {shortLabel(c.label)}
                   </th>
                 ))}
@@ -862,7 +862,7 @@ function DialogRows({ f, form, ctx, disabled, name, schema, recordId, rows, appe
                   <tr key={row.id} className="align-top">
                     <td className="px-3 py-2 text-muted-foreground tabular-nums">{idx + 1}</td>
                     {cols.map((c) => (
-                      <td key={c.name} className={cn("px-3 py-2", c.control === "textarea" ? "min-w-50 whitespace-pre-line" : "whitespace-nowrap")}>
+                      <td key={c.name} className={cn("px-3 py-2", c.control === "textarea" ? "min-w-50 whitespace-pre-line" : "whitespace-nowrap", alignOf(c), alignOf(c) && "tabular-nums")}>
                         {displayValue(c, r[c.name], r, ctx) ?? <span className="text-muted-foreground">—</span>}
                       </td>
                     ))}
@@ -882,6 +882,24 @@ function DialogRows({ f, form, ctx, disabled, name, schema, recordId, rows, appe
                 );
               })}
             </tbody>
+            {f.totals && f.totals.length > 0 ? (
+              // Totals in the amount column (the last money column), the final one in bold.
+              <tfoot className="border-t bg-muted/30">
+                {f.totals.map((tt) => {
+                  const at = Math.max(0, cols.map(isMoney).lastIndexOf(true) >= 0 ? cols.map(isMoney).lastIndexOf(true) : cols.length - 1);
+                  const after = cols.length - 1 - at + (disabled ? 0 : 1);
+                  return (
+                    <tr key={tt.label} className={cn(tt.strong && "border-t")}>
+                      <th scope="row" colSpan={at + 2} className={cn("px-3 py-1.5 text-right", tt.strong ? "font-bold" : "font-normal text-muted-foreground")}>
+                        {tl(tt.label)}
+                      </th>
+                      <td className={cn("px-3 py-1.5 text-right whitespace-nowrap tabular-nums", tt.strong ? "font-bold" : "font-medium")}>{formatAuto(tt.compute(rowValues, values), tt.format)}</td>
+                      {after > 0 ? <td colSpan={after} /> : null}
+                    </tr>
+                  );
+                })}
+              </tfoot>
+            ) : null}
           </table>
         </div>
       )}

@@ -127,6 +127,8 @@ export const outstationAllowances: ModuleDef = {
             childTable: "outstation_expense_items",
             fk: "outstation_request_id",
             addLabel: "admin.outstation.add_item",
+            // A table (each line added in a dialog), so the totals sit under the Amount column.
+            dialog: true,
             fields: [
               { name: "description", label: "admin.outstation.item_description", control: "text", required: true },
               { name: "quantity", label: "expenses.misc.quantity", control: "number", min: 0, step: 0.01, required: true },

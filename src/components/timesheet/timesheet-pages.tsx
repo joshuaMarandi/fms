@@ -6,6 +6,7 @@ import { ApprovalPanel, type RequestLike, type StepSignoff } from "@/components/
 import { MonthPicker, YearPicker } from "./period-pickers";
 import { DaysTable, EmployeesTable, type DayRow, type EmployeeRow } from "./timesheet-tables";
 import { EmployeeSignControls } from "./employee-sign";
+import { TimesheetExportButton } from "./timesheet-export-button";
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { splitHours } from "@/lib/timesheet-hours";
@@ -47,7 +48,7 @@ export async function TimesheetEmployees({ searchParams }: { searchParams: SP })
   const year = Number.isInteger(yearParam) && yearParam >= 2000 && yearParam <= 2100 ? yearParam : thisYear;
   const supabase = await createClient();
 
-  const [{ data: sheets }, { data: plans }, { data: users }, { data: hiddenRoles }, { data: onLeave }] = await Promise.all([
+  const [{ data: sheets }, { data: plans }, { data: users }, { data: hiddenRoles }, { data: onLeave }, { shifts }] = await Promise.all([
     supabase
       .from("timesheets")
       .select("id, employee_id, employee_name, employment_number, job_title, period_month, days:timesheet_days(work_date, day_type, deleted_at)")
@@ -62,6 +63,8 @@ export async function TimesheetEmployees({ searchParams }: { searchParams: SP })
     companyId ? supabase.from("timesheet_hidden_roles").select("role_id").eq("company_id", companyId) : Promise.resolve({ data: [] }),
     // Who is on approved leave today.
     supabase.from("leave_requests").select("employee_id, date_to").in("status", ["approved", "completed"]).is("deleted_at", null).lte("date_from", today).gte("date_to", today),
+    // The company's shifts (shift names and night time in the Excel export).
+    loadCompanyShifts(companyId),
   ]);
   const leaveUntil = new Map<string, string>();
   for (const l of (onLeave ?? []) as { employee_id: string | null; date_to: string }[]) {
@@ -133,6 +136,9 @@ export async function TimesheetEmployees({ searchParams }: { searchParams: SP })
       <PageHeader title={t("expenses.timesheet.title")} description={t("timesheet.home_description", { year })} />
       <ViewAllMenu items={[{ href: "/expenses/timesheet?employee=all", label: t("expenses.timesheet.title") }]} />
       <YearPicker year={year} years={years} />
+      <div className="flex justify-end">
+        <TimesheetExportButton shifts={shifts} people={rows.map((r) => ({ id: r.id, name: r.employee, position: r.position, employmentNumber: r.employment_number }))} />
+      </div>
       <EmployeesTable rows={rows} />
     </>
   );
@@ -367,6 +373,11 @@ export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { emp
       <PageHeader title={name} description={monthLabel} />
       <ViewAllMenu items={[{ href: "/expenses/timesheet?employee=all", label: t("expenses.timesheet.title") }]} />
       <MonthPicker month={month} />
+      {valid ? (
+        <div className="flex justify-end">
+          <TimesheetExportButton month={month} employeeId={employeeId} shifts={shifts} people={[{ id: employeeId, name, position: sheet?.job_title ?? p?.job_title ?? "", employmentNumber: sheet?.employment_number ?? p?.employment_number ?? "" }]} />
+        </div>
+      ) : null}
       <Tiles tiles={tiles} />
       <section className="page-card p-4 md:p-5" aria-label={t("timesheet.employee_details")}>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-5">

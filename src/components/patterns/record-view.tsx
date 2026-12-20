@@ -8,7 +8,7 @@ import { RowDocs, type RowDocsUpload } from "./row-docs";
 import type { DocRef } from "./doc-button";
 import { useFileFallback } from "./file-fallback";
 import type { SignatureValue } from "./signature-field";
-import { RequestStatusBadge } from "./request-status-badge";
+import { StatusSeal, sealFor } from "./status-seal";
 import { conditionMet, fileLabels, type Field, type FormComputeContext, type FormSchema, type FormSection, type ItemsField } from "@/lib/forms/schema";
 import { cn, formatDate, formatNumber, formatTzs } from "@/lib/utils";
 import { hasKey, t } from "@/i18n";
@@ -159,8 +159,8 @@ function FieldItem({ f, values, ctx, recordId, schema }: { f: Field; values: Val
 }
 
 /** Column alignment: money to the right, short numbers centred, text to the left. */
-const isMoney = (s: Field) => ("format" in s && s.format === "tzs") || ("unit" in s && s.unit === "TZS");
-const alignOf = (s: Field) => (isMoney(s) ? "text-right" : s.control === "number" || (s.control === "auto" && "format" in s && s.format === "number") ? "text-center" : "");
+export const isMoney = (s: Field) => ("format" in s && s.format === "tzs") || ("unit" in s && s.unit === "TZS");
+export const alignOf = (s: Field) => (isMoney(s) ? "text-right" : s.control === "number" || (s.control === "auto" && "format" in s && s.format === "number") ? "text-center" : "");
 
 const itemsOf = (r: Values, f: ItemsField) => (Array.isArray(r[f.name]) ? (r[f.name] as Values[]) : []);
 const totalText = (v: unknown, format?: string) => (format === "tzs" ? formatTzs(v as number) : typeof v === "number" ? formatNumber(v, format === "number" ? 0 : 1) : String(v ?? ""));
@@ -350,15 +350,15 @@ export function RecordView({
         if (g.fields.length > 0 && g.fields.every((f) => f.showWhen && !conditionMet(f.showWhen, values))) return null;
         const items = g.fields.map((f) => <FieldItem key={f.name} f={f} values={values} ctx={ctx} recordId={recordId} schema={schema} />);
         const showEdit = !!onEdit && i === 0;
-        // Requests: the current status (Submitted, Approved...) at the top right of the details card.
-        const badge = i === 0 && schema.isRequest && typeof values.status === "string" ? (values.status as string) : null;
+        // Requests: the status seal (as on the printed document) on the right of the details card.
+        const seal = i === 0 && schema.isRequest && typeof values.status === "string" ? sealFor(values.status as string) : null;
+        const sealOn = (seal === "submitted" ? values.submitted_at : (values.approved_at ?? values.updated_at)) as string | null | undefined;
         return (
           <section key={i} className="page-card p-4 md:p-5">
-            {g.title || showEdit || badge ? (
+            {g.title || showEdit ? (
               <div className="mb-3 flex items-center justify-between gap-3">
                 {g.title ? <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">{tl(g.title)}</h2> : <span />}
                 <span className="flex items-center gap-2">
-                  {badge ? <RequestStatusBadge status={badge} /> : null}
                   {showEdit ? (
                     <Button type="button" variant="outline" size="sm" className="h-9" onClick={onEdit}>
                       <Pencil /> {t("common.edit")}
@@ -367,7 +367,17 @@ export function RecordView({
                 </span>
               </div>
             ) : null}
-            <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{items}</dl>
+            {seal ? (
+              <div className="flex items-start gap-4">
+                <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{items}</dl>
+                {/* Dark mode: a light disc behind the stamp so its ink stays readable. */}
+                <div className="w-22 shrink-0 self-center sm:w-30 dark:rounded-full dark:bg-white/95 dark:p-1">
+                  <StatusSeal status={seal} date={sealOn ? formatDate(sealOn) : null} className="pointer-events-none w-full -rotate-[10deg] opacity-90" />
+                </div>
+              </div>
+            ) : (
+              <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{items}</dl>
+            )}
             <EmptyHint fields={g.fields} values={values} ctx={ctx} />
           </section>
         );

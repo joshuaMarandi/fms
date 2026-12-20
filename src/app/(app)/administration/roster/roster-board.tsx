@@ -223,7 +223,7 @@ export function RosterBoard({
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-[#b4c0d6] bg-white text-[#17211e]">
-          <table className="w-max min-w-full border-collapse text-[11.5px]" style={{ fontFamily: "Calibri, Arial, Helvetica, sans-serif" }}>
+          <table className="w-max min-w-full border-collapse text-[13px]" style={{ fontFamily: "Calibri, Arial, Helvetica, sans-serif" }}>
             <thead>
               {/* Title band and shift line, as on the sheet */}
               <tr>
@@ -234,16 +234,16 @@ export function RosterBoard({
               </tr>
               <tr>
                 <th colSpan={3} className="sticky left-0 z-20 border border-[#b4c0d6] bg-white" />
-                <th colSpan={days.length} className="border border-[#b4c0d6] bg-white px-3 py-1 text-center text-[11px] font-normal text-[#1f3864] italic">
+                <th colSpan={days.length} className="border border-[#b4c0d6] bg-white px-3 py-1 text-center text-[12.5px] font-normal text-[#1f3864] italic">
                   {subtitle}
                 </th>
               </tr>
               <tr>
-                <th colSpan={3} className="sticky left-0 z-20 border border-[#1f3864] bg-[#2f5496] px-3 py-1.5 text-center text-[11px] font-bold tracking-wide text-white uppercase">
+                <th colSpan={3} className="sticky left-0 z-20 border border-[#1f3864] bg-[#2f5496] px-3 py-1.5 text-center text-[12.5px] font-bold tracking-wide text-white uppercase">
                   {t("roster.people_heading")}
                 </th>
                 {weeks.map((w) => (
-                  <th key={w.key} colSpan={w.days.length} className="border border-[#8ea2c8] bg-[#dbe2ef] px-2 py-1.5 text-center text-[11px] font-bold tracking-wide text-[#1f3864] uppercase">
+                  <th key={w.key} colSpan={w.days.length} className="border border-[#8ea2c8] bg-[#dbe2ef] px-2 py-1.5 text-center text-[12.5px] font-bold tracking-wide text-[#1f3864] uppercase">
                     {t("roster.week", { n: w.week, from: w.from, to: w.to })}
                   </th>
                 ))}

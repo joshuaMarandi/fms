@@ -67,7 +67,7 @@ export function RolesClient({ roles, grants, resources, isOwner, canEdit, canCre
                     {timesheet?.hidden.includes(r.id) ? ` · ${t("settings.roles.not_on_timesheet")}` : ""}
                   </span>
                 </span>
-                {r.is_owner ? <Lock className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-label={t("settings.roles.system")} /> : r.is_system ? <Badge variant="secondary" className="text-[10px]">{t("settings.roles.system")}</Badge> : null}
+                {r.is_owner ? <Lock className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-label={t("settings.roles.system")} /> : r.is_system ? <Badge variant="secondary" className="text-[11.5px]">{t("settings.roles.system")}</Badge> : null}
               </button>
             </li>
           ))}
@@ -251,7 +251,7 @@ function RoleEditor({ role, grants, resources, tree, editable, isOwner, canDelet
                 {inh ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <span className="ml-1 text-[10px] text-muted-foreground">{t("settings.roles.inherits", { from: label(resources.find((r) => r.key === inh.from)!) })}</span>
+                      <span className="ml-1 text-[11.5px] text-muted-foreground">{t("settings.roles.inherits", { from: label(resources.find((r) => r.key === inh.from)!) })}</span>
                     </TooltipTrigger>
                     <TooltipContent>{Array.from(inh.cell.actions).join(", ")}</TooltipContent>
                   </Tooltip>

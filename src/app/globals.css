@@ -4,6 +4,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Text a step larger than Tailwind's defaults across the app, so everything reads easily
+   (xs 13 px, sm 15 px, base 17 px, lg 19 px). */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.15rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.6rem;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.7rem;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -196,7 +209,7 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-size: 0.875rem; /* 14 px minimum body text */
+    font-size: 0.9375rem; /* 15 px minimum body text */
     line-height: 1.5;
   }
   button:not(:disabled),

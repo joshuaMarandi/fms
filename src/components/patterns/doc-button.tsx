@@ -121,7 +121,7 @@ export function DocButton({ docs, upload, compact, label }: { docs: DocRef[]; up
           title={docs.length === 1 ? docs[0]!.label : t("docs.view_count", { count: docs.length })}
         >
           <Eye className="size-4.5" />
-          {docs.length > 1 ? <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">{docs.length}</span> : null}
+          {docs.length > 1 ? <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[11.5px] font-bold text-primary-foreground">{docs.length}</span> : null}
         </Button>
       ) : (
         <Button type="button" variant="outline" size="sm" className="h-8" onClick={openViewer} aria-label={t("docs.view_count", { count: docs.length })}>
