@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { RequestStatusBadge } from "@/components/patterns/request-status-badge";
+import { StatusSeal, sealFor } from "@/components/patterns/status-seal";
 import { requireSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/utils";
@@ -46,7 +47,14 @@ export default async function MyRequestsPage() {
                 <li key={r.id as string}>
                   <Link href={`${k.path}/${r.id}`} className="flex min-h-11 items-center justify-between gap-2 py-2">
                     <span>{formatDate(r[k.dateCol] as string)}</span>
-                    <RequestStatusBadge status={r.status as string} />
+                    {/* The stamp (as on the printed request) once it is sent; drafts keep the word badge. */}
+                    {sealFor(r.status as string) ? (
+                      <span className="w-16 shrink-0 dark:rounded-full dark:bg-white/95 dark:p-0.5">
+                        <StatusSeal status={sealFor(r.status as string)!} className="w-full -rotate-[10deg] opacity-90" />
+                      </span>
+                    ) : (
+                      <RequestStatusBadge status={r.status as string} />
+                    )}
                   </Link>
                 </li>
               ))}

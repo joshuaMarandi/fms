@@ -274,7 +274,7 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
   if (saved && !editing) {
     return (
       <div className="space-y-6">
-        <RecordView schema={schema} sections={sections} values={defaults} ctx={ctx} recordId={record!.id as string} onEdit={canEdit ? () => setEditing(true) : undefined} />
+        <RecordView schema={schema} sections={sections} values={defaults} record={record} ctx={ctx} recordId={record!.id as string} onEdit={canEdit ? () => setEditing(true) : undefined} />
         {children}
       </div>
     );

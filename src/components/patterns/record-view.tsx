@@ -334,6 +334,7 @@ export function RecordView({
   ctx,
   recordId,
   onEdit,
+  record,
 }: {
   schema: FormSchema;
   sections: FormSection[];
@@ -341,8 +342,11 @@ export function RecordView({
   ctx: FormComputeContext;
   recordId: string | null;
   onEdit?: () => void;
+  /** The saved row (status and decision dates are not form fields). */
+  record?: Values | null;
 }) {
   const groups = groupsOf(schema, sections);
+  const row = { ...values, ...(record ?? {}) };
   return (
     <div className="space-y-4">
       {groups.map((g, i) => {
@@ -351,8 +355,8 @@ export function RecordView({
         const items = g.fields.map((f) => <FieldItem key={f.name} f={f} values={values} ctx={ctx} recordId={recordId} schema={schema} />);
         const showEdit = !!onEdit && i === 0;
         // Requests: the status seal (as on the printed document) on the right of the details card.
-        const seal = i === 0 && schema.isRequest && typeof values.status === "string" ? sealFor(values.status as string) : null;
-        const sealOn = (seal === "submitted" ? values.submitted_at : (values.approved_at ?? values.updated_at)) as string | null | undefined;
+        const seal = i === 0 && schema.isRequest && typeof row.status === "string" ? sealFor(row.status as string) : null;
+        const sealOn = (seal === "submitted" ? row.submitted_at : (row.approved_at ?? row.updated_at)) as string | null | undefined;
         return (
           <section key={i} className="page-card p-4 md:p-5">
             {g.title || showEdit ? (
@@ -371,7 +375,7 @@ export function RecordView({
               <div className="flex items-start gap-4">
                 <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{items}</dl>
                 {/* Dark mode: a light disc behind the stamp so its ink stays readable. */}
-                <div className="w-22 shrink-0 self-center sm:w-30 dark:rounded-full dark:bg-white/95 dark:p-1">
+                <div className="w-24 shrink-0 self-center sm:w-36 dark:rounded-full dark:bg-white/95 dark:p-1">
                   <StatusSeal status={seal} date={sealOn ? formatDate(sealOn) : null} className="pointer-events-none w-full -rotate-[10deg] opacity-90" />
                 </div>
               </div>
