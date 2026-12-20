@@ -329,7 +329,7 @@ function TripThread({ tripId, userId, compact, onBack, onSent }: { tripId: strin
   const facts: [string, string][] = trip
     ? [
         [t("daily_use.trips.type"), trip.trip_type ? t(`daily_use.trips.type.${trip.trip_type}`) : ""],
-        [t("chat.when"), [tripDates(trip), [hhmm(trip.time_from), hhmm(trip.time_to)].filter(Boolean).join(" - ")].filter(Boolean).join(", ")],
+        [t("chat.when"), [tripDates(trip), (trip.trip_type === "long" ? [] : [hhmm(trip.time_from), hhmm(trip.time_to)]).filter(Boolean).join(" - ")].filter(Boolean).join(", ")],
         [t("daily_use.trips.occupants"), trip.occupants ? String(trip.occupants) : ""],
         [t("chat.vehicle_driver"), [assignment?.vehicle?.registration, driver].filter(Boolean).join(", ")],
         [t("daily_use.trips.purpose"), trip.purpose ?? ""],

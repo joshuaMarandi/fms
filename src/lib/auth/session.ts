@@ -69,7 +69,10 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
   const claims = claimsData?.claims;
   if (!claims?.sub) return null;
 
-  const { data: ctx } = await supabase.rpc("session_context");
+  // Asked once more after a passing failure (a busy database), so one slow moment does not count as
+  // being signed out.
+  let { data: ctx, error: ctxError } = await supabase.rpc("session_context");
+  if (!ctx && ctxError) ({ data: ctx, error: ctxError } = await supabase.rpc("session_context"));
   if (!ctx) return null;
   const c = ctx as {
     profile: Profile;

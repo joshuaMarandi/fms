@@ -19,6 +19,7 @@ import { callRpc } from "@/lib/data/records";
 import { cn, formatDate } from "@/lib/utils";
 import { LINK_TABLES, STAGED_STEPS, VERIFY_TABLES, currentStep } from "@/lib/approval-steps";
 import { t } from "@/i18n";
+import { workflowMessage } from "@/lib/workflow-messages";
 
 export type ApprovalExtraField =
   | { name: string; label: string; control: "select"; options: { value: string; label: string }[]; required?: boolean }
@@ -101,7 +102,7 @@ export function ApprovalPanel({
     setBusy(false);
     if (!res.ok) toast.error(res.error);
     else {
-      toast.success(t("common.submitted"));
+      toast.success(workflowMessage(table, { action: "submitted" }));
       router.refresh();
     }
   }
@@ -128,7 +129,7 @@ export function ApprovalPanel({
     const res = await callRpc("approve_request", { p_table: table, p_id: request.id, p_signature: signature, p_extra: Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== "")) }, revalidate);
     setBusy(false);
     if (!res.ok) toast.error(res.error);
-    else toast.success(t("approval.self_done"));
+    else toast.success(workflowMessage(table, { action: "self_approved" }));
     router.refresh();
   }
 
@@ -149,7 +150,8 @@ export function ApprovalPanel({
     setBusy(false);
     if (!res.ok) toast.error(res.error);
     else {
-      toast.success(w("approval.decided"));
+      // The words follow what was done (verified or approved, or rejected) and say the next step.
+      toast.success(decision === "rejected" ? workflowMessage(table, { action: "rejected" }) : workflowMessage(table, { action: "decided", step: waiting }));
       setDecision("");
       router.refresh();
     }

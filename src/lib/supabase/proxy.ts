@@ -26,19 +26,40 @@ export async function updateSession(request: NextRequest) {
 
   // Refreshes the session cookie when needed. Do not add logic between the client creation and this call.
   // Verifies the JWT locally with the cached signing keys and refreshes the cookie when needed.
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
   const user = data?.claims?.sub ? data.claims : null;
 
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || (p !== "/" && pathname.startsWith(p + "/")));
 
+  // A redirect keeps any refreshed session cookies (otherwise the new tokens are lost and the next
+  // request signs the user out).
+  const redirectTo = (path: string) => {
+    const res = NextResponse.redirect(publicUrl(request, path));
+    for (const c of supabaseResponse.cookies.getAll()) res.cookies.set(c);
+    return res;
+  };
+
   if (!user && !isPublic) {
-    return NextResponse.redirect(publicUrl(request, `/login?next=${encodeURIComponent(pathname)}`));
+    // Only a session that is really gone (no cookie, or the Auth server refused the token) goes to
+    // the sign in page. A passing failure (the Auth server or network briefly unreachable while
+    // refreshing) lets the request through instead of signing an active user out; the page itself
+    // asks again.
+    const hasAuthCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+    const passing = !!error && hasAuthCookie && !isAuthRefusal(error);
+    if (!passing) return redirectTo(`/login?next=${encodeURIComponent(pathname + search)}`);
   }
 
   if (user && pathname === "/login") {
-    return NextResponse.redirect(publicUrl(request, "/dashboard"));
+    return redirectTo("/dashboard");
   }
 
   return supabaseResponse;
+}
+
+/** The Auth server said no (expired or revoked session), as opposed to a network or server failure. */
+function isAuthRefusal(error: { name?: string; status?: number; code?: string; message?: string }): boolean {
+  if (error.name === "AuthSessionMissingError") return true;
+  if (error.status && error.status >= 400 && error.status < 500) return true;
+  return /refresh[_ ]token|session[_ ]not[_ ]found|invalid jwt|jwt expired/i.test(`${error.code ?? ""} ${error.message ?? ""}`);
 }

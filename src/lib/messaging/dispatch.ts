@@ -4,6 +4,7 @@ import { emailConfigured, sendMail } from "@/lib/email/mailer";
 import { sendSms, smsConfigured } from "@/lib/sms/kilakona";
 import { templateEmail } from "@/lib/email/templates";
 import { loadTemplateContent } from "./load";
+import { outcomeWord } from "@/lib/workflow-messages";
 import { renderSmsTemplate, templateDef, type SmsTemplateDef } from "./registry";
 
 type OutboxRow = { id: string; company_id: string | null; channel: "email" | "sms"; recipient: string; template: string; data: Record<string, unknown>; attempts: number };
@@ -50,7 +51,9 @@ async function run(base: string, limit: number): Promise<DispatchResult> {
 
     const path = typeof row.data.path === "string" ? row.data.path : null;
     const url = path ? `${origin}${path}` : "";
-    const vars = { ...row.data, url, link: url };
+    // "approved" or "verified": the action really done, from the same wording as the toasts.
+    const table = typeof row.data.record_table === "string" ? row.data.record_table : "";
+    const vars = { ...row.data, url, link: url, action: outcomeWord(table) };
     const done = (patch: Record<string, unknown>) => admin.from("message_outbox").update(patch).eq("id", row.id);
 
     try {

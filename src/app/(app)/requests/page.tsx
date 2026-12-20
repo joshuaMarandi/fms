@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
-import { StatusChip } from "@/components/patterns/status-chip";
+import { RequestStatusBadge } from "@/components/patterns/request-status-badge";
 import { requireSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/utils";
@@ -46,7 +46,7 @@ export default async function MyRequestsPage() {
                 <li key={r.id as string}>
                   <Link href={`${k.path}/${r.id}`} className="flex min-h-11 items-center justify-between gap-2 py-2">
                     <span>{formatDate(r[k.dateCol] as string)}</span>
-                    <StatusChip status={r.status as string} />
+                    <RequestStatusBadge status={r.status as string} />
                   </Link>
                 </li>
               ))}

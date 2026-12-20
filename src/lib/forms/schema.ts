@@ -10,7 +10,7 @@ export type Option = { value: string; label: string; /** i18n key: a line under 
 /** Dynamic option sources loaded server-side and passed to the form as `options`. */
 export type OptionSource = "vehicles" | "drivers" | "sites" | "profiles" | "leave_categories" | "roles" | "companies" | "fuel_requests" | "petty_cash_requests" | "wash_categories" | "wash_providers" | "training_courses" | "company_shifts" | "leave_usage" | "rental_companies" | "rental_rate_cards";
 
-export type Condition = { field: string; equals?: string | boolean | number; in?: (string | number)[]; truthy?: boolean; includes?: string };
+export type Condition = { field: string; equals?: string | boolean | number; /** Shown unless the field has this value. */ not?: string | boolean | number; in?: (string | number)[]; truthy?: boolean; includes?: string };
 
 type Base = {
   name: string;
@@ -167,6 +167,7 @@ export function conditionMet(cond: Condition | undefined, values: Record<string,
   const v = values[cond.field];
   if (cond.truthy !== undefined) return cond.truthy ? !!v : !v;
   if (cond.equals !== undefined) return v === cond.equals;
+  if (cond.not !== undefined) return v !== cond.not;
   if (cond.in) return cond.in.includes(v as string | number);
   if (cond.includes) return Array.isArray(v) && v.includes(cond.includes);
   return true;

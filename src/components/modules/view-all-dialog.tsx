@@ -14,7 +14,7 @@ export function ViewAllDialog({ label, title, description, children }: { label: 
   const [open, setOpen] = React.useState(false);
   return (
     <>
-      <Button type="button" variant="outline" className="h-10 w-full" onClick={() => setOpen(true)}>
+      <Button type="button" variant="view" className="h-10 w-full" onClick={() => setOpen(true)}>
         <ListChecks /> {label}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

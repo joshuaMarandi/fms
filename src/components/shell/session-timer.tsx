@@ -19,7 +19,8 @@ import { t } from "@/i18n";
 
 /** Activity is written at most this often (moving the mouse fires many events). */
 const WRITE_EVERY_MS = 5_000;
-const ACTIVITY_EVENTS = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"] as const;
+// Typing, picking a date or an option (input, change), moving between fields (focusin) and clicks all count.
+const ACTIVITY_EVENTS = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll", "input", "change", "focusin", "click"] as const;
 
 function goToLogin() {
   const here = `${window.location.pathname}${window.location.search}`;

@@ -79,5 +79,20 @@
   "table.filters": "Vichujio",
   "table.all_values": "Zote",
   "list_filter.year": "Mwaka",
-  "list_filter.all_years": "Miaka yote"
+  "list_filter.all_years": "Miaka yote",
+  "expenses.leave.entitled_summary": "Muhtasari wa likizo unazostahili",
+  "expenses.leave.entitled_summary_hint": "Siku kutoka mipangilio ya likizo; zilizochukuliwa ni likizo iliyoidhinishwa {year}.",
+  "expenses.leave.col.category": "Aina ya likizo",
+  "expenses.leave.col.entitled": "Unazostahili",
+  "expenses.leave.col.taken": "Zilizochukuliwa",
+  "expenses.leave.col.balance": "Salio",
+  "expenses.washing.latest_request": "Ombi la mwisho",
+  "workflow.submitted_for_verification": "Imetumwa kwa uhakiki.",
+  "workflow.submitted_for_approval": "Imetumwa kwa idhini.",
+  "workflow.verified": "Imehakikiwa.",
+  "workflow.approved": "Imeidhinishwa.",
+  "workflow.next_step": "Hatua inayofuata: {step}.",
+  "workflow.rejected": "Imekataliwa. Mwombaji anaweza kuibadilisha na kuituma tena.",
+  "form.draft_restored": "Ulichoandika bila kuhifadhi kimerudishwa.",
+  "form.draft_discard": "Futa"
 }

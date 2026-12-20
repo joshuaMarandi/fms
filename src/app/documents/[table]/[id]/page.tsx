@@ -76,9 +76,10 @@ export default async function RequestDocumentPage({ params }: PageProps<"/docume
         { label: "Date and time of request", value: formatDate(r.requested_at as string, true) },
         { label: "Trip", value: r.trip_type === "long" ? "Long trip" : "Short or town trip" },
         { label: "Date vehicle needed", value: `${formatDate(r.date_needed as string)}${r.date_to ? ` to ${formatDate(r.date_to as string)}` : ""}` },
-        { label: "Time", value: `${time(r.time_from)} to ${time(r.time_to)}` },
+        // A long trip has no times and no duration.
+        ...(r.trip_type === "long" ? [] : [{ label: "Time", value: `${time(r.time_from)} to ${time(r.time_to)}` }]),
         { label: "Departure time", value: time(r.departure_time) },
-        { label: "Duration", value: r.duration_hours ? `${formatNumber(Number(r.duration_hours), 1)} hours` : "—" },
+        ...(r.trip_type === "long" ? [] : [{ label: "Duration", value: r.duration_hours ? `${formatNumber(Number(r.duration_hours), 1)} hours` : "—" }]),
         { label: "Destination", value: dash(r.destination) },
         { label: "Occupants", value: dash(r.occupants) },
         { label: "Purpose", value: `${r.purpose_type === "personal" ? "Personal" : "Official"}: ${dash(r.purpose)}`, wide: true },

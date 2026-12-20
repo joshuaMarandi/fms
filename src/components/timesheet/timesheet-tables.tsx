@@ -32,7 +32,7 @@ export type EmployeeRow = {
 
 const dash = <span className="text-muted-foreground">—</span>;
 
-/** Timesheet: every employee with their latest record, absences and leave from the leave plan. */
+/** Timesheet: every employee with their number, position and latest record. */
 export function EmployeesTable({ rows }: { rows: EmployeeRow[] }) {
   const can = useCan();
   const columns = React.useMemo<ColumnDef<EmployeeRow, unknown>[]>(
@@ -51,30 +51,6 @@ export function EmployeesTable({ rows }: { rows: EmployeeRow[] }) {
       { id: "employment_number", header: t("timesheet.col.emp_no"), accessorKey: "employment_number", cell: ({ row }) => row.original.employment_number || dash },
       { id: "position", header: t("expenses.timesheet.position"), accessorKey: "position", cell: ({ row }) => row.original.position || dash },
       { id: "latest", header: t("timesheet.col.latest"), accessorKey: "latest", cell: ({ row }) => (row.original.latest ? formatDate(row.original.latest) : dash) },
-      {
-        id: "absent",
-        header: t("timesheet.col.absenteeism"),
-        accessorKey: "absent",
-        cell: ({ row }) => (row.original.absent ? <StatusChip status="absent" tone="danger" label={t("timesheet.days_count", { count: row.original.absent })} /> : <span className="tabular-nums">0</span>),
-      },
-      { id: "planned", header: t("timesheet.col.planned_leave"), accessorKey: "planned", cell: ({ row }) => row.original.planned || dash },
-      {
-        id: "taken",
-        header: t("timesheet.col.leave_taken"),
-        accessorFn: (r) => r.taken.join("; "),
-        cell: ({ row }) =>
-          row.original.taken.length ? (
-            <span className="block space-y-0.5">
-              {row.original.taken.map((d) => (
-                <span key={d} className="block whitespace-nowrap">
-                  {d}
-                </span>
-              ))}
-            </span>
-          ) : (
-            dash
-          ),
-      },
     ],
     [],
   );

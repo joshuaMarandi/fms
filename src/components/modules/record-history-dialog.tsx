@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { StatusChip } from "@/components/patterns/status-chip";
+import { ExportMenu } from "@/components/patterns/export-menu";
 import { DateRangeFilter, dateValueLabel, dateValueRange, type DateValue } from "@/components/patterns/date-range-filter";
 import { isPeriod, monthRange } from "@/components/hub/periods";
 import { cn, formatDate, formatNumber, formatTzs, todayISO } from "@/lib/utils";
@@ -54,6 +55,7 @@ export function RecordHistoryDialog({
   searchKeys,
   inline = false,
   statusTiles = false,
+  exportName,
 }: {
   label: string;
   title: string;
@@ -73,6 +75,8 @@ export function RecordHistoryDialog({
   inline?: boolean;
   /** Counts by status (waiting, approved, rejected) in the cards. */
   statusTiles?: boolean;
+  /** Offers Export (Excel, PDF, CSV) of the records shown, in the dates chosen. */
+  exportName?: string;
 }) {
   const sp = useSearchParams();
   const [open, setOpen] = React.useState(false);
@@ -117,7 +121,25 @@ export function RecordHistoryDialog({
         return Array.isArray(v) ? v.join(", ") : String(v);
     }
   };
-  const right = (c: HistoryColumn) => c.kind === "tzs" || c.kind === "km" || c.kind === "number";
+  // Money to the right, short numbers centred, text to the left.
+  const right = (c: HistoryColumn) => c.kind === "tzs";
+  const center = (c: HistoryColumn) => c.kind === "km" || c.kind === "number";
+
+  // Export: what is shown, as text (dates, status names) and numbers (money).
+  const exportCols = columns.map((c) => ({ key: c.key, header: c.label }));
+  const exportRows = shown.map((r) =>
+    Object.fromEntries(
+      columns.map((c) => {
+        const v = r[c.key];
+        if (v == null || v === "") return [c.key, ""];
+        if (c.kind === "tzs" || c.kind === "km" || c.kind === "number") return [c.key, Number(v)];
+        if (c.kind === "date") return [c.key, formatDate(String(v))];
+        if (c.kind === "datetime") return [c.key, formatDate(String(v), true)];
+        if (c.kind === "status") return [c.key, t(`status.${String(v)}`)];
+        return [c.key, Array.isArray(v) ? v.join(", ") : String(v)];
+      }),
+    ),
+  );
 
   const filterBar = (
     <>
@@ -143,6 +165,7 @@ export function RecordHistoryDialog({
                 </SelectContent>
               </Select>
             ) : null}
+            {exportName ? <ExportMenu columns={exportCols} rows={exportRows} filename={exportName} title={title} subtitle={dateValueLabel(dates)} /> : null}
           </div>
     </>
   );
@@ -185,7 +208,7 @@ export function RecordHistoryDialog({
                 <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                   <tr>
                     {columns.map((c) => (
-                      <th key={c.key} className={cn("px-3 py-2 font-medium whitespace-nowrap", right(c) && "text-right")}>
+                      <th key={c.key} className={cn("px-3 py-2 font-medium whitespace-nowrap", right(c) && "text-right", center(c) && "text-center")}>
                         {c.label}
                       </th>
                     ))}
@@ -202,7 +225,7 @@ export function RecordHistoryDialog({
                     shown.map((r) => (
                       <tr key={r.id} className={cn("border-t", r.id === currentId && "bg-primary/5")}>
                         {columns.map((c, i) => (
-                          <td key={c.key} className={cn("px-3 py-2", right(c) && "text-right tabular-nums", c.kind === "tzs" && "font-medium")}>
+                          <td key={c.key} className={cn("px-3 py-2", right(c) && "text-right tabular-nums", center(c) && "text-center tabular-nums", c.kind === "tzs" && "font-medium")}>
                             {i === 0 ? (
                               <Link href={r.href} scroll={false} className="font-medium text-primary underline-offset-4 hover:underline">
                                 {cell(c, r) || t("common.view")}
@@ -247,7 +270,7 @@ export function RecordHistoryDialog({
 
   return (
     <>
-      <Button type="button" variant="outline" className="h-10" onClick={() => setOpen(true)}>
+      <Button type="button" variant="view" className="h-10" onClick={() => setOpen(true)}>
         <History /> {label}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

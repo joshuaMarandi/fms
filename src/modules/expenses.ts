@@ -628,6 +628,9 @@ export const washRequests: ModuleDef = {
       { key: "vehicle.registration", header: "fleet.reg" },
       { key: "make_model", header: "fleet.make_model" },
       { key: "records_count", header: "expenses.washing.washes_count", type: "number", digits: 0 },
+      // The row is the vehicle's latest wash request in the dates: its date and status.
+      { key: "request_date", header: "expenses.washing.latest_request", type: "date" },
+      { key: "status", header: "common.status", type: "status" },
       { key: "cost_tzs_total", header: "expenses.washing.costs", type: "tzs" },
     ],
   },

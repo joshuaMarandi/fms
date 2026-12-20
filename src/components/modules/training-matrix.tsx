@@ -177,7 +177,7 @@ function PlanDialog({ driver, cell, canPlan, onClose }: { driver: MatrixDriver; 
               </div>
             </dl>
             {cell.trainingId ? (
-              <Button asChild variant="outline" size="sm">
+              <Button asChild variant="view" size="sm">
                 <Link href={`/expenses/trainings/mandatory/${cell.trainingId}`}>{t("training.open_record")}</Link>
               </Button>
             ) : null}

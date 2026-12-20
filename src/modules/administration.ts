@@ -135,18 +135,16 @@ export const outstationAllowances: ModuleDef = {
               { name: "amount_tzs", label: "expenses.misc.amount", control: "auto", format: "tzs", compute: (v) => (v.quantity === "" || v.unit_price_tzs === "" ? null : Number(v.quantity) * Number(v.unit_price_tzs)) },
             ],
             defaultRow: () => ({ description: "", quantity: 1, unit: "", unit_price_tzs: "" }),
-            totals: [{ label: "admin.outstation.total_2", format: "tzs", compute: (rows) => rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unit_price_tzs) || 0), 0) }],
-          },
-          {
-            name: "total_cost",
-            label: "admin.outstation.total_cost",
-            control: "auto",
-            format: "tzs",
-            compute: (v) => {
-              const allowance = (Number(v.total_days) || 0) * (Number(v.dsa_tzs) || 0);
-              const other = (Array.isArray(v.items) ? (v.items as Record<string, unknown>[]) : []).reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unit_price_tzs) || 0), 0);
-              return allowance + other;
-            },
+            // The other expenses, then the total outstation cost (allowance + other expenses) in bold, in the amount column.
+            totals: [
+              { label: "admin.outstation.total_2", format: "tzs", compute: (rows) => rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unit_price_tzs) || 0), 0) },
+              {
+                label: "admin.outstation.total_cost",
+                format: "tzs",
+                strong: true,
+                compute: (rows, v) => (Number(v.total_days) || 0) * (Number(v.dsa_tzs) || 0) + rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unit_price_tzs) || 0), 0),
+              },
+            ],
           },
           // Recorded by finance from the payment email link, with the proof of payment.
           { name: "amount_paid_tzs", label: "admin.outstation.amount_paid", control: "auto", format: "tzs", compute: (v) => (v.amount_paid_tzs === "" || v.amount_paid_tzs == null ? null : Number(v.amount_paid_tzs)) },

@@ -2,7 +2,9 @@
  * Signing out after a while without activity. Shared by every open tab through localStorage: activity
  * in one tab keeps them all signed in, and signing out in one signs out all of them.
  */
-export const IDLE_MINUTES = 5;
+// 30 minutes: long forms (a leave request, a timesheet) are read and checked without touching the
+// screen for a while; 5 minutes signed active users out.
+export const IDLE_MINUTES = 30;
 export const IDLE_MS = IDLE_MINUTES * 60_000;
 /** The warning (with a countdown) shows this long before the sign out. */
 export const IDLE_WARNING_MS = 60_000;

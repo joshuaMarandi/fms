@@ -1,5 +1,7 @@
 "use client";
 
+import { STAGED_STEPS } from "@/lib/approval-steps";
+import { stepKind } from "@/lib/workflow-messages";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, XCircle } from "lucide-react";
@@ -34,8 +36,8 @@ export function DecisionForm({
   vehicles: Option[];
   expiresAt: string | null;
 }) {
-  // Petty cash transactions are verified, not approved (the petty cash itself is approved).
-  const verify = table === "petty_cash_transactions";
+  // Verified or approved: the step decides (petty cash spends are verified), from the shared wording.
+  const verify = stepKind(table, STAGED_STEPS[table]?.find((s) => s.step === step)) === "verify";
   const yes = verify ? "Verify" : "Approve";
   const router = useRouter();
   const [decision, setDecision] = React.useState<"approved" | "rejected" | "">("");

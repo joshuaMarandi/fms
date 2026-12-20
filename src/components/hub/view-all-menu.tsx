@@ -12,7 +12,7 @@ type Item = { href: string; label: string };
 /** A button that opens a short list of links (one link: a plain button). */
 function LinkMenu({ items, label, icon, primary, compact }: { items: Item[]; label: string; icon: React.ReactNode; primary?: boolean; compact?: boolean }) {
   if (items.length === 0) return null;
-  const variant = primary ? "default" : "outline";
+  const variant = primary ? "default" : "view";
   if (items.length === 1) {
     return (
       <Button asChild variant={variant} className={compact ? "h-10 px-2.5 xl:px-3" : "h-10"} title={label}>

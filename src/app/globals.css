@@ -229,6 +229,13 @@
   }
 }
 
+/* Table headings are bold everywhere. Outside the layers on purpose, so it wins over a heading's
+   own "font-medium". */
+thead th,
+thead th button {
+  font-weight: 600;
+}
+
 @layer components {
   .page-card {
     @apply bg-card rounded-xl border border-border;

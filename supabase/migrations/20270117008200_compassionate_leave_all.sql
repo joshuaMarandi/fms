@@ -23,3 +23,5 @@ returns void language sql security definer set search_path = public as $$
     where x.company_id = p_company and lower(trim(x.name)) = lower(d.name) and x.deleted_at is null);
 $$;
 revoke execute on function public.leave_type_defaults(uuid) from public, anon, authenticated;
+
+

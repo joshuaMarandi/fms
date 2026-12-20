@@ -8,6 +8,7 @@ import { RowDocs, type RowDocsUpload } from "./row-docs";
 import type { DocRef } from "./doc-button";
 import { useFileFallback } from "./file-fallback";
 import type { SignatureValue } from "./signature-field";
+import { RequestStatusBadge } from "./request-status-badge";
 import { conditionMet, fileLabels, type Field, type FormComputeContext, type FormSchema, type FormSection, type ItemsField } from "@/lib/forms/schema";
 import { cn, formatDate, formatNumber, formatTzs } from "@/lib/utils";
 import { hasKey, t } from "@/i18n";
@@ -157,6 +158,10 @@ function FieldItem({ f, values, ctx, recordId, schema }: { f: Field; values: Val
   );
 }
 
+/** Column alignment: money to the right, short numbers centred, text to the left. */
+const isMoney = (s: Field) => ("format" in s && s.format === "tzs") || ("unit" in s && s.unit === "TZS");
+const alignOf = (s: Field) => (isMoney(s) ? "text-right" : s.control === "number" || (s.control === "auto" && "format" in s && s.format === "number") ? "text-center" : "");
+
 const itemsOf = (r: Values, f: ItemsField) => (Array.isArray(r[f.name]) ? (r[f.name] as Values[]) : []);
 const totalText = (v: unknown, format?: string) => (format === "tzs" ? formatTzs(v as number) : typeof v === "number" ? formatNumber(v, format === "number" ? 0 : 1) : String(v ?? ""));
 
@@ -213,11 +218,11 @@ function RowsWithItems({ f, items, rows, values, ctx }: { f: Extract<Field, { co
           {f.totals?.length ? (
             <tfoot className="border-t bg-muted/30">
               {f.totals.map((tt) => (
-                <tr key={tt.label} className={cn(tt.strong && "border-t text-base font-semibold text-primary")}>
-                  <th scope="row" colSpan={cols.length + items.fields.length} className={cn("px-3 py-1.5 text-right", tt.strong ? "font-semibold" : "font-normal text-muted-foreground")}>
+                <tr key={tt.label} className={cn(tt.strong && "border-t font-bold")}>
+                  <th scope="row" colSpan={cols.length + items.fields.length} className={cn("px-3 py-1.5 text-right", tt.strong ? "font-bold" : "font-normal text-muted-foreground")}>
                     {tl(tt.label)}
                   </th>
-                  <td className="px-3 py-1.5 text-right font-medium whitespace-nowrap tabular-nums">{totalText(tt.compute(rows, values), tt.format)}</td>
+                  <td className={cn("px-3 py-1.5 text-right whitespace-nowrap tabular-nums", tt.strong ? "font-bold" : "font-medium")}>{totalText(tt.compute(rows, values), tt.format)}</td>
                 </tr>
               ))}
             </tfoot>
@@ -236,6 +241,7 @@ function RowsView({ f, values, ctx }: { f: Extract<Field, { control: "rows" }>; 
   if (items && rows.some((r) => itemsOf(r, items).length)) return <RowsWithItems f={f} items={items} rows={rows} values={values} ctx={ctx} />;
   // Only the columns that have a value in at least one row.
   const cols = f.fields.filter((s) => s.control !== "hidden" && s.control !== "file" && s.control !== "items" && !s.viewHidden && rows.some((r) => display(s, r[s.name], r, ctx) !== null));
+  const moneyAt = cols.map(isMoney).lastIndexOf(true);
   return (
     <div className="min-w-0 sm:col-span-2 lg:col-span-3">
       <dt className="mb-1.5 text-xs font-medium text-muted-foreground">
@@ -247,7 +253,7 @@ function RowsView({ f, values, ctx }: { f: Extract<Field, { control: "rows" }>; 
             <tr>
               <th scope="col" className="w-8 px-3 py-2 font-medium">#</th>
               {cols.map((c) => (
-                <th key={c.name} scope="col" className="px-3 py-2 font-medium">
+                <th key={c.name} scope="col" className={cn("px-3 py-2 font-medium", alignOf(c))}>
                   {shortLabel(c.label)}
                 </th>
               ))}
@@ -263,7 +269,7 @@ function RowsView({ f, values, ctx }: { f: Extract<Field, { control: "rows" }>; 
               <tr key={(r.id as string) ?? i} className="align-top">
                 <td className="px-3 py-2 text-muted-foreground tabular-nums">{i + 1}</td>
                 {cols.map((c) => (
-                  <td key={c.name} className={cn("px-3 py-2", c.control === "textarea" ? "min-w-45 whitespace-pre-line" : "whitespace-nowrap")}>
+                  <td key={c.name} className={cn("px-3 py-2", c.control === "textarea" ? "min-w-45 whitespace-pre-line" : "whitespace-nowrap", alignOf(c), alignOf(c) && "tabular-nums")}>
                     {display(c, r[c.name], r, ctx) ?? <span className="text-muted-foreground">—</span>}
                   </td>
                 ))}
@@ -275,20 +281,26 @@ function RowsView({ f, values, ctx }: { f: Extract<Field, { control: "rows" }>; 
               </tr>
             ))}
           </tbody>
+          {f.totals && f.totals.length > 0 ? (
+            // Totals sit in the money column (the last amount column), the final one in bold.
+            <tfoot className="border-t bg-muted/30">
+              {f.totals.map((tt) => {
+                const v = tt.compute(rows, values);
+                const at = moneyAt >= 0 ? moneyAt : cols.length - 1;
+                const after = cols.length - 1 - at + (f.docsColumn ? 1 : 0);
+                return (
+                  <tr key={tt.label} className={cn(tt.strong && "border-t")}>
+                    <th scope="row" colSpan={at + 2} className={cn("px-3 py-1.5 text-right", tt.strong ? "font-bold" : "font-normal text-muted-foreground")}>
+                      {tl(tt.label)}
+                    </th>
+                    <td className={cn("px-3 py-1.5 text-right whitespace-nowrap tabular-nums", tt.strong ? "font-bold" : "font-medium")}>{totalText(v, tt.format)}</td>
+                    {after > 0 ? <td colSpan={after} /> : null}
+                  </tr>
+                );
+              })}
+            </tfoot>
+          ) : null}
         </table>
-        {f.totals && f.totals.length > 0 ? (
-          <dl className="flex flex-wrap gap-x-6 gap-y-1 border-t bg-muted/30 px-3 py-2 text-sm">
-            {f.totals.map((tt) => {
-              const v = tt.compute(rows, values);
-              return (
-                <div key={tt.label} className="flex gap-2">
-                  <dt className="text-muted-foreground">{tl(tt.label)}</dt>
-                  <dd className={cn("font-medium tabular-nums", tt.strong && "font-semibold text-primary")}>{totalText(v, tt.format)}</dd>
-                </div>
-              );
-            })}
-          </dl>
-        ) : null}
       </dd>
     </div>
   );
@@ -338,16 +350,21 @@ export function RecordView({
         if (g.fields.length > 0 && g.fields.every((f) => f.showWhen && !conditionMet(f.showWhen, values))) return null;
         const items = g.fields.map((f) => <FieldItem key={f.name} f={f} values={values} ctx={ctx} recordId={recordId} schema={schema} />);
         const showEdit = !!onEdit && i === 0;
+        // Requests: the current status (Submitted, Approved...) at the top right of the details card.
+        const badge = i === 0 && schema.isRequest && typeof values.status === "string" ? (values.status as string) : null;
         return (
           <section key={i} className="page-card p-4 md:p-5">
-            {g.title || showEdit ? (
+            {g.title || showEdit || badge ? (
               <div className="mb-3 flex items-center justify-between gap-3">
                 {g.title ? <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">{tl(g.title)}</h2> : <span />}
-                {showEdit ? (
-                  <Button type="button" variant="outline" size="sm" className="h-9" onClick={onEdit}>
-                    <Pencil /> {t("common.edit")}
-                  </Button>
-                ) : null}
+                <span className="flex items-center gap-2">
+                  {badge ? <RequestStatusBadge status={badge} /> : null}
+                  {showEdit ? (
+                    <Button type="button" variant="outline" size="sm" className="h-9" onClick={onEdit}>
+                      <Pencil /> {t("common.edit")}
+                    </Button>
+                  ) : null}
+                </span>
               </div>
             ) : null}
             <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{items}</dl>

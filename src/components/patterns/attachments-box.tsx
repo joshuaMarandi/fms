@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { fileKind, fileMime } from "@/lib/file-kind";
 import { Download, Eye, FileText, Plus, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -234,7 +235,9 @@ export function AttachmentsBox({
       toast.error(error?.message ?? t("attachments.open_failed"));
       return;
     }
-    const blob = row.mime_type && data.type !== row.mime_type ? new Blob([data], { type: row.mime_type }) : data;
+    // The right type for the browser (a PDF stored without its type still opens as a PDF).
+    const type = fileMime(row.mime_type, row.file_name);
+    const blob = type && data.type !== type ? new Blob([data], { type }) : data;
     setPreview({ row, url: URL.createObjectURL(blob), loading: false });
   }
 
@@ -267,8 +270,6 @@ export function AttachmentsBox({
     await load();
   }
 
-  const isImage = (m: string | null) => !!m && m.startsWith("image/");
-  const isPdf = (m: string | null) => m === "application/pdf";
 
   return (
     <div className={cn("space-y-3", className)}>
@@ -497,15 +498,14 @@ export function AttachmentsBox({
           {preview?.loading ? (
             <Skeleton className="min-h-0 w-full flex-1" />
           ) : preview?.url ? (
-            isImage(preview.row.mime_type) ? (
+            fileKind(preview.row.mime_type, preview.row.file_name) === "image" ? (
               <div className="min-h-0 flex-1 overflow-auto rounded border bg-muted/30">
                 {/* eslint-disable-next-line @next/next/no-img-element -- in-memory blob, not optimisable */}
                 <img src={preview.url} alt={preview.row.label} className="block h-auto w-full" />
               </div>
-            ) : isPdf(preview.row.mime_type) ? (
-              <object data={preview.url} type="application/pdf" className="min-h-0 w-full flex-1 rounded border">
-                <p className="p-6 text-center text-sm text-muted-foreground">{t("attachments.no_inline_preview")}</p>
-              </object>
+            ) : fileKind(preview.row.mime_type, preview.row.file_name) === "pdf" ? (
+              // A frame, not <object>: the site's security rules block <object> (object-src 'none').
+              <iframe src={preview.url} title={preview.row.label} className="min-h-0 w-full flex-1 rounded border bg-white" />
             ) : (
               <p className="rounded-lg bg-muted/50 p-6 text-center text-sm text-muted-foreground">{t("attachments.no_inline_preview")}</p>
             )

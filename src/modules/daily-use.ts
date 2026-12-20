@@ -206,8 +206,8 @@ export const fuelLog: ModuleDef = {
 export const tripRequests: ModuleDef = {
   key: "daily_use.trip_requests",
   path: "/daily-use/trip-requests",
-  // Opens on the current month (dates in the top bar; "View all" shows every request).
-  landOn: "month",
+  // Opens on today; the dates in the top bar (or View all) show other days.
+  landOn: "day",
   resource: "daily_use.trip_requests",
   table: "vehicle_requests",
   title: "daily_use.trips.title",
@@ -246,10 +246,11 @@ export const tripRequests: ModuleDef = {
           { name: "requester_name", label: "daily_use.trips.requester", control: "auto", compute: (v, ctx) => (v.requester_name as string) || ctx.session.fullName },
           { name: "requester_phone", label: "daily_use.trips.requester_phone", control: "tel", description: "Auto: your profile phone when left empty" },
           { name: "requested_at", label: "daily_use.trips.requested_at", control: "auto", format: "date", compute: (v) => (v.requested_at as string) ?? new Date().toISOString() },
+          // A long trip has its dates only: no times and no duration.
           { name: "date_needed", label: "daily_use.trips.date_needed", control: "date", required: true, description: "For a long trip this is the date from" },
           { name: "date_to", label: "daily_use.trips.date_to", control: "date", required: true, showWhen: { field: "trip_type", equals: "long" } },
-          { name: "time_from", label: "daily_use.trips.time_from", control: "time", required: true },
-          { name: "time_to", label: "daily_use.trips.time_to", control: "time", required: true },
+          { name: "time_from", label: "daily_use.trips.time_from", control: "time", required: true, showWhen: { field: "trip_type", not: "long" } },
+          { name: "time_to", label: "daily_use.trips.time_to", control: "time", required: true, showWhen: { field: "trip_type", not: "long" } },
           {
             name: "purpose_type",
             label: "daily_use.trips.purpose_type",
@@ -263,7 +264,7 @@ export const tripRequests: ModuleDef = {
           },
           { name: "purpose", label: "daily_use.trips.purpose", control: "textarea", required: true },
           { name: "departure_time", label: "daily_use.trips.departure_time", control: "time", required: true },
-          { name: "duration_hours", label: "daily_use.trips.duration", control: "number", min: 0, step: 0.5, unit: "h", required: true },
+          { name: "duration_hours", label: "daily_use.trips.duration", control: "number", min: 0, step: 0.5, unit: "h", required: true, showWhen: { field: "trip_type", not: "long" } },
           { name: "occupants", label: "daily_use.trips.occupants", control: "number", min: 1, integer: true, required: true },
           { name: "destination", label: "daily_use.trips.destination", control: "text", required: true },
           { name: "confirmation", label: "daily_use.trips.confirmation", control: "signature", required: true },
@@ -281,6 +282,7 @@ export const tripRequests: ModuleDef = {
     // One row per person: their latest request still waiting (or their latest one); the others,
     // approved included, are inside the request.
     latestPer: "requester_name",
+    latestInRange: true,
     latestPrefer: { column: "status", values: ["submitted", "draft"] },
     columns: [
       { key: "requester_name", header: "daily_use.trips.requester" },

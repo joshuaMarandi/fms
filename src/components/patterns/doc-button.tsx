@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { fileKind, fileMime } from "@/lib/file-kind";
 import { useRouter } from "next/navigation";
 import { Download, Eye, FileText, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -18,8 +19,6 @@ export type DocRef = { id: string; label: string; file_name: string; mime_type: 
 /** Where a new document for this row is uploaded, when the viewer may add one. */
 export type DocUpload = { table: string; rowId: string; resource: string; bucket: string; label: string; sensitive?: boolean; /** File types to offer (defaults to the label). */ labels?: string[] };
 
-const isImage = (m: string | null) => !!m && m.startsWith("image/");
-const isPdf = (m: string | null) => m === "application/pdf";
 
 /**
  * A small button for the documents attached to a row or record. One document opens straight in a
@@ -47,7 +46,9 @@ export function DocButton({ docs, upload, compact, label }: { docs: DocRef[]; up
       toast.error(error?.message ?? t("attachments.open_failed"));
       return;
     }
-    const blob = doc.mime_type && data.type !== doc.mime_type ? new Blob([data], { type: doc.mime_type }) : data;
+    // The right type for the browser (a PDF stored without its type still opens as a PDF).
+    const type = fileMime(doc.mime_type, doc.file_name);
+    const blob = type && data.type !== type ? new Blob([data], { type }) : data;
     setCurrent({ doc, url: URL.createObjectURL(blob), loading: false });
   }
 
@@ -160,15 +161,14 @@ export function DocButton({ docs, upload, compact, label }: { docs: DocRef[]; up
           ) : current.loading ? (
             <Skeleton className="min-h-0 w-full flex-1" />
           ) : current.url ? (
-            isImage(current.doc.mime_type) ? (
+            fileKind(current.doc.mime_type, current.doc.file_name) === "image" ? (
               <div className="min-h-0 flex-1 overflow-auto rounded border bg-muted/30">
                 {/* eslint-disable-next-line @next/next/no-img-element -- in-memory blob, not optimisable */}
                 <img src={current.url} alt={current.doc.label} className="block h-auto w-full" />
               </div>
-            ) : isPdf(current.doc.mime_type) ? (
-              <object data={current.url} type="application/pdf" className="min-h-0 w-full flex-1 rounded border">
-                <p className="p-6 text-center text-sm text-muted-foreground">{t("attachments.no_inline_preview")}</p>
-              </object>
+            ) : fileKind(current.doc.mime_type, current.doc.file_name) === "pdf" ? (
+              // A frame, not <object>: the site's security rules block <object> (object-src 'none').
+              <iframe src={current.url} title={current.doc.label} className="min-h-0 w-full flex-1 rounded border bg-white" />
             ) : (
               <p className="rounded-lg bg-muted/50 p-6 text-center text-sm text-muted-foreground">{t("attachments.no_inline_preview")}</p>
             )

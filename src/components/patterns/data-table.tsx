@@ -153,6 +153,39 @@ export function DataTable<T extends Record<string, unknown>>({
     }
     return null;
   }, [columns, data]);
+  // Column alignment: meta.align when the column says; otherwise a column whose values are all
+  // numbers is centred (counts, km, days). Text stays on the left.
+  const alignOf = React.useMemo(() => {
+    const map = new Map<string, "center" | "right" | undefined>();
+    for (const c of columns) {
+      const id = (c.id ?? (c as { accessorKey?: string }).accessorKey) as string | undefined;
+      if (!id) continue;
+      const given = (c.meta as { align?: "center" | "right" | "left" } | undefined)?.align;
+      if (given) {
+        map.set(id, given === "left" ? undefined : given);
+        continue;
+      }
+      const key = (c as { accessorKey?: string }).accessorKey;
+      const fn = (c as { accessorFn?: (r: T, i: number) => unknown }).accessorFn;
+      if (!key && !fn) continue;
+      let seen = 0;
+      let numeric = true;
+      for (let i = 0; i < data.length && i < 200; i++) {
+        const v = key ? data[i]![key] : fn!(data[i]!, i);
+        if (v === null || v === undefined || v === "") continue;
+        seen++;
+        if (typeof v !== "number") {
+          numeric = false;
+          break;
+        }
+      }
+      // Money columns (amounts in TZS) line up on the right; other numbers are centred.
+      if (seen > 0 && numeric) map.set(id, /tzs|cost|amount|price|money|spent|paid/i.test(id) ? "right" : "center");
+    }
+    return map;
+  }, [columns, data]);
+  const alignClass = (id: string) => (alignOf.get(id) === "center" ? "text-center" : alignOf.get(id) === "right" ? "text-right" : undefined);
+
   // The page's date picker is in the top bar; this table follows it.
   const inHeader = useHeaderDates(dateFilter && !!dateOf);
   const headerOptions = useHeaderDateOptions();
@@ -444,9 +477,9 @@ export function DataTable<T extends Record<string, unknown>>({
                   const canSort = h.column.getCanSort();
                   const sorted = h.column.getIsSorted();
                   return (
-                    <TableHead key={h.id} className="whitespace-nowrap">
+                    <TableHead key={h.id} className={cn("whitespace-nowrap", alignClass(h.column.id))}>
                       {h.isPlaceholder ? null : canSort ? (
-                        <button type="button" className="inline-flex items-center gap-1 font-medium hover:text-foreground" onClick={h.column.getToggleSortingHandler()} aria-label={sorted === "asc" ? t("table.sort_desc") : t("table.sort_asc")}>
+                        <button type="button" className="inline-flex items-center gap-1 font-semibold hover:text-foreground" onClick={h.column.getToggleSortingHandler()} aria-label={sorted === "asc" ? t("table.sort_desc") : t("table.sort_asc")}>
                           <span className="th-text">{flexRender(h.column.columnDef.header, h.getContext())}</span>
                           {sorted === "asc" ? <ArrowUp className="size-3.5" /> : sorted === "desc" ? <ArrowDown className="size-3.5" /> : <ArrowUpDown className="size-3.5 opacity-40" />}
                         </button>
@@ -492,7 +525,7 @@ export function DataTable<T extends Record<string, unknown>>({
                     tabIndex={activate ? 0 : undefined}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className={cn("whitespace-nowrap", dense && "py-1.5")}>
+                      <TableCell key={cell.id} className={cn("whitespace-nowrap", dense && "py-1.5", alignClass(cell.column.id), alignOf.get(cell.column.id) && "tabular-nums")}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
                     ))}
@@ -505,7 +538,7 @@ export function DataTable<T extends Record<string, unknown>>({
             <TableFooter>
               <TableRow>
                 {table.getVisibleLeafColumns().map((c) => (
-                  <TableCell key={c.id} className="font-semibold whitespace-nowrap tabular-nums">
+                  <TableCell key={c.id} className={cn("font-semibold whitespace-nowrap tabular-nums", alignClass(c.id))}>
                     {c.id in total ? (totals?.[c.id]?.(total[c.id] as number) ?? String(total[c.id])) : null}
                   </TableCell>
                 ))}

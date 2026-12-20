@@ -65,6 +65,7 @@ const SAMPLE_REQUEST: Vars = {
   requester: "Peter Mollel",
   summary: "Long trip to Arusha on 02 Dec 2026",
   approver: "Amani Mushi",
+  action: "approved",
   reason: "The route plan has no rest stops. Add them and send it again.",
   expires: "26 Nov 2026",
   url: "https://fms.example.com/a/3f9c2b7e1d4a4c8e9b0f6a2d5e7c1b3a",
@@ -96,6 +97,9 @@ const SAMPLE_PACKAGE: Vars = {
   url: "https://fms.example.com/platform/companies/sample",
   link: "https://fms.example.com/platform/companies/sample",
 };
+
+/** "approved" or "verified": the action really done (filled in when the message is sent). */
+const ACTION = { key: "action", label: "Approved or verified (the action done)" } satisfies Placeholder;
 
 const DIGEST_KIND: Record<string, { label: string; tone: Tone }> = {
   reminder: { label: "Reminder", tone: "warning" },
@@ -339,16 +343,16 @@ export const TEMPLATES: TemplateDef[] = [
     channel: "email",
     scope: "company",
     name: "Request approved",
-    description: "Sent to the person who made the request when the last step approves it.",
+    description: "Sent to the person who made the request when the last step approves it (or verifies it: petty cash spends).",
     audience: "The person who made the request",
-    placeholders: [P.name, P.company, P.request, P.summary, P.approver],
+    placeholders: [P.name, P.company, P.request, P.summary, P.approver, ACTION],
     required: [],
     sample: { ...SAMPLE_REQUEST, name: "Peter", step: "Emergency response commander sign-off" },
     defaults: {
-      subject: "Your {request} was approved",
-      heading: "Your {request} was approved",
+      subject: "Your {request} was {action}",
+      heading: "Your {request} was {action}",
       greeting: "Hello {name},",
-      paragraphs: "Good news: your {request} ({summary}) was approved by {approver}.",
+      paragraphs: "Good news: your {request} ({summary}) was {action} by {approver}.",
       button: "Open the request",
       note: "",
     },
@@ -491,12 +495,12 @@ export const TEMPLATES: TemplateDef[] = [
     channel: "sms",
     scope: "company",
     name: "Request approved (SMS)",
-    description: "Text message to the person who made the request when it is approved.",
+    description: "Text message to the person who made the request when it is approved (or verified: petty cash spends).",
     audience: "The person who made the request",
-    placeholders: [P.company, P.request, P.summary, P.approver, P.link],
+    placeholders: [P.company, P.request, P.summary, P.approver, ACTION, P.link],
     required: [],
     sample: SAMPLE_REQUEST,
-    defaults: { text: "{company}: your {request} ({summary}) was approved by {approver}. {link}" },
+    defaults: { text: "{company}: your {request} ({summary}) was {action} by {approver}. {link}" },
   },
   {
     key: "sms.request_rejected",

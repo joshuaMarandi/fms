@@ -147,6 +147,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       return (
         <RecordHistoryDialog
           label={t("admin.outstation.view_all_driver")}
+          exportName={session.can("expenses.admin.outstation", "export") ? "outstation-allowances" : undefined}
           title={driverName ? t("admin.outstation.driver_allowances_of", { name: driverName }) : t("admin.outstation.driver_allowances")}
           description={t("history.hint")}
           currentId={record.id as string}
@@ -185,6 +186,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       return (
         <RecordHistoryDialog
           label={t("expenses.washing.view_all_vehicle")}
+          exportName={session.can("expenses.washing", "export") ? "wash-history" : undefined}
           title={reg ? t("expenses.washing.vehicle_washes_of", { registration: reg }) : t("expenses.washing.vehicle_washes")}
           description={t("history.hint")}
           currentId={record.id as string}
@@ -222,6 +224,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       return (
         <RecordHistoryDialog
           label={t("expenses.tyres.view_all_vehicle")}
+          exportName={session.can("expenses.tyres", "export") ? "tyre-history" : undefined}
           title={reg ? t("expenses.tyres.vehicle_requests_of", { registration: reg }) : t("expenses.tyres.vehicle_requests")}
           description={t("history.hint")}
           currentId={record.id as string}
@@ -260,6 +263,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       return (
         <RecordHistoryDialog
           label={t("expenses.misc.view_all_vehicle")}
+          exportName={session.can("expenses.misc", "export") ? "misc-history" : undefined}
           title={reg ? t("expenses.misc.vehicle_expenses_of", { registration: reg }) : t("expenses.misc.vehicle_expenses")}
           description={t("history.hint")}
           currentId={record.id as string}
@@ -515,40 +519,39 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
           </Card>
         </div>
         </ViewAllDialog>
-        {peek ? null : <ViewAllDialog label={t("admin.petty_cash.view_all_requests")} title={t("admin.petty_cash.requests_of", { name: String(record.requester_name ?? "") })} description={t("admin.petty_cash.requests_hint", { count: requests.length })}>
-          <table className="w-full min-w-160 text-sm">
-            <thead className="text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="py-1 pr-3">{t("common.date")}</th>
-                <th className="py-1 pr-3">{t("admin.petty_cash.purpose")}</th>
-                <th className="py-1 pr-3 text-right">{t("admin.petty_cash.amount_requested")}</th>
-                <th className="py-1 pr-3 text-right">{t("admin.petty_cash.amount_received")}</th>
-                <th className="py-1 pr-3 text-right">{t("admin.petty_cash.amount_spent")}</th>
-                <th className="py-1 pr-3 text-right">{t("admin.petty_cash.balance")}</th>
-                <th className="py-1">{t("common.status")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map((r) => (
-                <tr key={r.id} className={r.id === record.id ? "border-t bg-muted/40" : "border-t"}>
-                  <td className="py-1.5 pr-3">
-                    <Link href={r.id === record.id ? `/administration/petty-cash/${r.id}` : `/peek/expenses.admin.petty_cash/${r.id}`} scroll={false} className="font-medium hover:underline">
-                      {formatDate(r.request_date)}
-                    </Link>
-                  </td>
-                  <td className="py-1.5 pr-3">{r.purpose ?? ""}</td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">{formatTzs(Number(r.amount_requested_tzs ?? 0))}</td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">{formatTzs(Number(r.amount_received_tzs ?? 0))}</td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">{formatTzs(Number(r.amount_spent_tzs ?? 0))}</td>
-                  <td className="py-1.5 pr-3 text-right font-medium tabular-nums">{formatTzs(Number(r.amount_received_tzs ?? 0) - Number(r.amount_spent_tzs ?? 0))}</td>
-                  <td className="py-1.5">
-                    <StatusChip status={r.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ViewAllDialog>}
+        {/* Every petty cash of this person: From and To dates (the list's, else this month), search,
+            status and export of what is shown. */}
+        {peek ? null : (
+          <RecordHistoryDialog
+            label={t("admin.petty_cash.view_all_requests")}
+            title={t("admin.petty_cash.requests_of", { name: String(record.requester_name ?? "") })}
+            description={t("admin.petty_cash.requests_hint", { count: requests.length })}
+            currentId={id}
+            dateKey="request_date"
+            searchKeys={["purpose", "status"]}
+            exportName={canExport ? `petty-cash-${String(record.requester_name ?? "").trim() || id.slice(0, 8)}` : undefined}
+            rows={requests.map((r) => ({
+              id: r.id,
+              href: r.id === record.id ? `/administration/petty-cash/${r.id}` : `/peek/expenses.admin.petty_cash/${r.id}`,
+              request_date: r.request_date,
+              purpose: r.purpose ?? "",
+              requested: Number(r.amount_requested_tzs ?? 0),
+              received: Number(r.amount_received_tzs ?? 0),
+              spent: Number(r.amount_spent_tzs ?? 0),
+              balance: Number(r.amount_received_tzs ?? 0) - Number(r.amount_spent_tzs ?? 0),
+              status: r.status,
+            }))}
+            columns={[
+              { key: "request_date", label: t("common.date"), kind: "date" },
+              { key: "purpose", label: t("admin.petty_cash.purpose") },
+              { key: "requested", label: t("admin.petty_cash.amount_requested"), kind: "tzs" },
+              { key: "received", label: t("admin.petty_cash.amount_received"), kind: "tzs" },
+              { key: "spent", label: t("admin.petty_cash.amount_spent"), kind: "tzs" },
+              { key: "balance", label: t("admin.petty_cash.balance"), kind: "tzs" },
+              { key: "status", label: t("common.status"), kind: "status" },
+            ]}
+          />
+        )}
         </div>
       );
     }
@@ -661,12 +664,12 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             {record.petty_cash_transaction_id ? (
-              <Button asChild variant="outline" className="h-10">
+              <Button asChild variant="view" className="h-10">
                 <Link href={`/administration/petty-cash/transactions/${record.petty_cash_transaction_id as string}`}>{t("expenses.misc.open_transaction")}</Link>
               </Button>
             ) : null}
             {record.petty_cash_request_id ? (
-              <Button asChild variant="outline" className="h-10">
+              <Button asChild variant="view" className="h-10">
                 <Link href={`/administration/petty-cash/${record.petty_cash_request_id as string}`}>{t("expenses.misc.open_petty_cash")}</Link>
               </Button>
             ) : null}
@@ -815,6 +818,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
           inline
           statusTiles
           label={t("trips.person_requests_title", { name })}
+          exportName={session.can("daily_use.trip_requests", "export") ? "vehicle-requests" : undefined}
           title={t("trips.person_requests_title", { name })}
           description={t("history.hint")}
           currentId={record.id as string}
@@ -939,55 +943,61 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       );
     }
     case "leave_plan_summary": {
-      // 1. The person's leave plan for the year of this leave: entitled days, carried forward, used, waiting, left.
-      const year = record.date_from ? new Date(record.date_from as string).getFullYear() : new Date().getFullYear();
-      const [{ data: usage }, { data: plan }] = await Promise.all([
+      // 1. Entitled leave summary: each leave type with its days from Leave settings, the days taken
+      // (approved) in the current leave year and the balance. "-" for types the person cannot take.
+      const year = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Dar_es_Salaam" })).getFullYear();
+      const [{ data: usage }, { data: cats }, { data: person }] = await Promise.all([
         supabase.rpc("leave_usage"),
-        supabase.from("leave_plans").select("id, entitled_days, carried_forward_days, planned_months").eq("employee_id", record.employee_id as string).eq("plan_year", year).maybeSingle(),
+        supabase.from("leave_categories").select("id, name, days_entitled, applies_to, is_active, sort_order").is("deleted_at", null),
+        supabase.from("profiles").select("sex, driver:drivers(sex)").eq("id", record.employee_id as string).maybeSingle(),
       ]);
-      const u = ((usage ?? []) as Record<string, unknown>[]).find((x) => x.employee_id === record.employee_id && x.category_id === record.category_id && Number(x.year) === year);
-      const total = Number(u?.total_days ?? 0);
-      const used = Number(u?.used_days ?? 0);
-      const pending = Number(u?.pending_days ?? 0);
-      const typeName = (record.category as { name?: string } | null)?.name ?? "";
-      const p = plan as Record<string, unknown> | null;
-      const tiles: { label: string; value: string }[] = [
-        ...(p
-          ? [
-              { label: t("expenses.leave.plan.entitled"), value: formatNumber(Number(p.entitled_days ?? 0), 1) },
-              { label: t("expenses.leave.plan.carried_forward"), value: formatNumber(Number(p.carried_forward_days ?? 0), 1) },
-              { label: t("expenses.leave.plan.total_available"), value: formatNumber(Number(p.entitled_days ?? 0) + Number(p.carried_forward_days ?? 0), 1) },
-            ]
-          : []),
-        { label: t("expenses.leave.summary.used"), value: formatNumber(used, 1) },
-        { label: t("expenses.leave.summary.waiting"), value: formatNumber(pending, 1) },
-        { label: t("expenses.leave.summary.left"), value: formatNumber(Math.max(0, total - used - pending), 1) },
-      ];
+      const pr = person as { sex?: string | null; driver?: { sex?: string | null } | { sex?: string | null }[] | null } | null;
+      const drv = Array.isArray(pr?.driver) ? pr?.driver[0] : pr?.driver;
+      const sex = pr?.sex ?? drv?.sex ?? null;
+      // The order asked for: Annual, Maternity, Paternity, Sick, Compassionate, then any other type.
+      const ORDER = ["annual", "maternity", "paternity", "sick", "compassionate"];
+      const rank = (n: string) => {
+        const i = ORDER.findIndex((k) => n.toLowerCase().startsWith(k));
+        return i < 0 ? ORDER.length : i;
+      };
+      const list = ((cats ?? []) as Record<string, unknown>[])
+        .filter((c) => c.is_active !== false || c.id === record.category_id)
+        .sort((x, y) => rank(String(x.name)) - rank(String(y.name)) || Number(x.sort_order ?? 0) - Number(y.sort_order ?? 0));
+      const rows = list.map((c) => {
+        const eligible = !!sex && (c.applies_to === "all" || c.applies_to === sex);
+        const u = ((usage ?? []) as Record<string, unknown>[]).find((x) => x.employee_id === record.employee_id && x.category_id === c.id && Number(x.year) === year);
+        const entitled = Number(c.days_entitled ?? 0);
+        const taken = Number(u?.used_days ?? 0);
+        return { id: c.id as string, name: String(c.name), eligible, entitled, taken, balance: entitled - taken, current: c.id === record.category_id };
+      });
+      const dash = "-";
       return (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t("expenses.leave.summary.title", { year })}</CardTitle>
-            <CardDescription>
-              {u
-                ? `${typeName ? `${typeName}: ` : ""}${t("expenses.leave.days_summary", { total: formatNumber(total, 1), used: formatNumber(used, 1), pending: formatNumber(pending, 1), left: formatNumber(Math.max(0, total - used - pending), 1), year })}`
-                : t("common.na")}
-              {record.entitled_days != null && Number(record.entitled_days) !== total ? ` · ${t("expenses.leave.entitled_when_requested", { days: formatNumber(Number(record.entitled_days), 1) })}` : null}
-            </CardDescription>
+            <CardTitle className="text-base">{t("expenses.leave.entitled_summary")}</CardTitle>
+            <CardDescription>{sex ? t("expenses.leave.entitled_summary_hint", { year }) : t("expenses.leave.gender_missing")}</CardDescription>
           </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {tiles.map((x) => (
-                <div key={x.label} className="rounded-md border px-3 py-2">
-                  <dt className="text-xs text-muted-foreground">{x.label}</dt>
-                  <dd className="text-lg font-semibold tabular-nums">{x.value}</dd>
-                </div>
-              ))}
-            </dl>
-            {Array.isArray(p?.planned_months) && (p.planned_months as string[]).length ? (
-              <p className="mt-3 text-sm text-muted-foreground">
-                {t("expenses.leave.plan.planned_months")}: {(p.planned_months as string[]).map((m) => new Date(2000, Number(m) - 1, 1).toLocaleString("en-GB", { month: "long" })).join(", ")}
-              </p>
-            ) : null}
+          <CardContent className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-xs text-muted-foreground">
+                <tr>
+                  <th className="py-1.5 pr-3 text-left">{t("expenses.leave.col.category")}</th>
+                  <th className="py-1.5 px-3 text-center">{t("expenses.leave.col.entitled")}</th>
+                  <th className="py-1.5 px-3 text-center">{t("expenses.leave.col.taken")}</th>
+                  <th className="py-1.5 pl-3 text-center">{t("expenses.leave.col.balance")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className={r.current ? "border-t bg-primary/5 font-medium" : "border-t"}>
+                    <td className="py-2 pr-3">{r.name}</td>
+                    <td className="py-2 px-3 text-center tabular-nums">{r.eligible ? formatNumber(r.entitled, 0) : dash}</td>
+                    <td className="py-2 px-3 text-center tabular-nums">{r.eligible ? formatNumber(r.taken, 0) : dash}</td>
+                    <td className={`py-2 pl-3 text-center font-semibold tabular-nums ${r.eligible && r.balance < 0 ? "text-danger" : ""}`}>{r.eligible ? formatNumber(r.balance, 0) : dash}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </CardContent>
         </Card>
       );

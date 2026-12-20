@@ -183,6 +183,7 @@ function expandLines(list: ListDef, row: Row, exported: Record<string, unknown>)
 }
 
 /** Columns not offered in Filters (dates have the date filter; amounts and documents are not choices). */
+const ALIGN: Record<string, "center" | "right" | undefined> = { number: "center", km: "center", litres: "center", hours: "center", tzs: "right", bool: "center" };
 const NO_FILTER = new Set(["number", "tzs", "km", "hours", "date", "datetime", "time", "reminder", "reminder_date", "docs", "actions", "action_required", "action_taken", "lines", "discrepancy"]);
 
 export function ModuleTable({ moduleKey, rows, pathPrefix, hiddenColumns, variant = "list", dateFilter = true }: { moduleKey: string; rows: Row[]; pathPrefix?: string; hiddenColumns?: string[]; variant?: "list" | "details"; dateFilter?: boolean }) {
@@ -231,7 +232,8 @@ export function ModuleTable({ moduleKey, rows, pathPrefix, hiddenColumns, varian
         ...(spec.key === def.list.statusColumn ? { filterFn: (row: { original: Row }, _id: string, value: unknown) => value === undefined || String(getPath(row.original, spec.key) ?? "") === value } : {}),
         enableHiding: true,
         // Date columns feed the table's From and To filter.
-        meta: { hidden: spec.hidden, ...(NO_FILTER.has(spec.type ?? "text") ? { filter: false } : {}), ...(spec.type === "date" || spec.type === "datetime" || spec.type === "reminder_date" ? { dateOf: (row: Row) => getPath(row, spec.key) } : {}) },
+        // Short numbers centred, money to the right, text to the left.
+        meta: { hidden: spec.hidden, align: ALIGN[spec.type ?? "text"], ...(NO_FILTER.has(spec.type ?? "text") ? { filter: false } : {}), ...(spec.type === "date" || spec.type === "datetime" || spec.type === "reminder_date" ? { dateOf: (row: Row) => getPath(row, spec.key) } : {}) },
       })),
     [def, hiddenKey, variant, fileField, mayAttach, rows, canCloseAnomaly, setClosingAnomaly],
   );

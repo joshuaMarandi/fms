@@ -1,5 +1,6 @@
 "use client";
 
+import { clearDraft, draftKey, readDraft, saveDraft } from "@/lib/form-drafts";
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, useFieldArray, useWatch, Controller, type FieldValues, type UseFormReturn } from "react-hook-form";
@@ -172,6 +173,41 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
       },
     });
   }, [isNew, schema, form, ctx]);
+  // Unsaved entries are kept in this tab while typing; after a sign out and signing in again on the
+  // same page they come back (see lib/form-drafts).
+  const draft = draftKey(session.userId, schemaKey, (record?.id as string) ?? null);
+  const typing = canEdit && (!saved || editing);
+  React.useEffect(() => {
+    if (!typing) return;
+    const kept = readDraft(draft, (record?.updated_at as string | undefined) ?? null);
+    if (kept) {
+      form.reset({ ...form.getValues(), ...kept }, { keepDefaultValues: true });
+      toast.info(t("form.draft_restored"), {
+        action: {
+          label: t("form.draft_discard"),
+          onClick: () => {
+            clearDraft(draft);
+            form.reset(defaults);
+          },
+        },
+      });
+    }
+    let timer: number | undefined;
+    const unsubscribe = form.subscribe({
+      formState: { values: true, isDirty: true },
+      callback: ({ values, isDirty }) => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => (isDirty ? saveDraft(draft, values) : clearDraft(draft)), 600);
+      },
+    });
+    return () => {
+      window.clearTimeout(timer);
+      unsubscribe();
+    };
+    // Once per form opened for typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typing, draft]);
+
   const [busy, setBusy] = React.useState(false);
   const formId = React.useId();
   // Fresh data from the server (after a save or another person's change): the form starts from it next time.
@@ -220,6 +256,7 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
       return;
     }
     toast.success(t("common.saved"));
+    clearDraft(draft);
     onSaved?.(res.data.id);
     setEditing(false);
     if (afterSavePath && !saved) {
@@ -249,13 +286,18 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
 
   const cancel = saved
     ? () => {
+        clearDraft(draft);
         form.reset(defaults);
         setEditing(false);
       }
     : dialog
-      ? dialog.close
+      ? () => {
+          clearDraft(draft);
+          dialog.close();
+        }
       : cancelHref
       ? () => {
+          clearDraft(draft);
           // Back to where the form was opened from (a vehicle, a month...), else the module's page.
           const prev = previousAppPage();
           const ok = prev && prev.startsWith("/") && !prev.startsWith("//") && !/\/new(\?|$)/.test(prev) && prev.split("?")[0] !== window.location.pathname;

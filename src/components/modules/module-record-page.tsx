@@ -62,8 +62,13 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
 
   let approverName: string | null = null;
   if (record?.approved_by) {
-    const { data } = await supabase.from("profiles").select("full_name").eq("id", record.approved_by as string).maybeSingle();
-    approverName = (data?.full_name as string) ?? null;
+    // "Full name (Role)", for example "Verified by Amani Mushi (Fleet manager)".
+    const [{ data }, { data: role }] = await Promise.all([
+      supabase.from("profiles").select("full_name").eq("id", record.approved_by as string).maybeSingle(),
+      supabase.rpc("person_role_label", { p_user: record.approved_by as string }),
+    ]);
+    const name = (data?.full_name as string) ?? null;
+    approverName = name && typeof role === "string" && role ? `${name} (${role})` : name;
   }
 
   // Requests with several steps: who signed the earlier ones.
@@ -85,7 +90,7 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
         actions={
           record ? (
             isRequestDoc ? (
-              <Button asChild variant="outline" className="h-10">
+              <Button asChild variant="view" className="h-10">
                 <Link href={`/documents/${def.table}/${record.id}`} target="_blank">
                   <FileText /> {t("doc.open_document")}
                 </Link>
