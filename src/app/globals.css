@@ -182,9 +182,17 @@
     @apply font-sans;
     font-size: 16px;
   }
-  /* Table headings are lowercase across the system (for example "reg no", "current odometer"). */
+  /* Table headings in sentence case across the system: first letter capital, the rest lowercase
+     (for example "Reg no", "Current odometer"). Sortable headings wrap their text in .th-text. */
   thead th {
     text-transform: lowercase;
+  }
+  thead th::first-letter,
+  thead th .th-text::first-letter {
+    text-transform: uppercase;
+  }
+  thead th .th-text {
+    display: inline-block;
   }
   body {
     @apply bg-background text-foreground;

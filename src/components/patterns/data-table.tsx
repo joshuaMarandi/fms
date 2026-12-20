@@ -447,11 +447,11 @@ export function DataTable<T extends Record<string, unknown>>({
                     <TableHead key={h.id} className="whitespace-nowrap">
                       {h.isPlaceholder ? null : canSort ? (
                         <button type="button" className="inline-flex items-center gap-1 font-medium hover:text-foreground" onClick={h.column.getToggleSortingHandler()} aria-label={sorted === "asc" ? t("table.sort_desc") : t("table.sort_asc")}>
-                          {flexRender(h.column.columnDef.header, h.getContext())}
+                          <span className="th-text">{flexRender(h.column.columnDef.header, h.getContext())}</span>
                           {sorted === "asc" ? <ArrowUp className="size-3.5" /> : sorted === "desc" ? <ArrowDown className="size-3.5" /> : <ArrowUpDown className="size-3.5 opacity-40" />}
                         </button>
                       ) : (
-                        flexRender(h.column.columnDef.header, h.getContext())
+                        <span className="th-text">{flexRender(h.column.columnDef.header, h.getContext())}</span>
                       )}
                     </TableHead>
                   );

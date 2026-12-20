@@ -3,7 +3,10 @@
 import { brandLines, SYSTEM_NAME, type CompanyBrand } from "@/lib/branding";
 
 /** A column of an export; columns side by side with the same group share a band above their headings. */
+import { sentenceCase } from "@/lib/sentence-case";
+
 export type ExportColumn = { key: string; header: string; group?: string };
+
 export type ExportRow = Record<string, unknown>;
 
 /**
@@ -166,7 +169,7 @@ export function buildSummary(columns: ExportColumn[], rows: ExportRow[], kinds: 
 // ---------------------------------------------------------------------------------------------
 export function exportCsv(columns: ExportColumn[], rows: ExportRow[], filename: string, end?: ExportEnd) {
   const esc = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-  const lines = [columns.map((c) => esc(c.header.toLowerCase())).join(",")];
+  const lines = [columns.map((c) => esc(sentenceCase(c.header))).join(",")];
   for (const r of end?.total ? [...rows, end.total] : rows) lines.push(columns.map((c) => esc(cellText(r[c.key]))).join(","));
   download(new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" }), `${safeName(filename)}.csv`);
 }
@@ -417,7 +420,7 @@ export async function exportPdf(columns: ExportColumn[], rows: ExportRow[], file
 
   autoTable(doc, {
     startY: y,
-    head: groups.length ? [groups.map((g) => ({ content: g.label, colSpan: g.to - g.from + 1, styles: { fillColor: BRAND.dark } })), columns.map((c) => c.header.toLowerCase())] : [columns.map((c) => c.header.toLowerCase())],
+    head: groups.length ? [groups.map((g) => ({ content: g.label, colSpan: g.to - g.from + 1, styles: { fillColor: BRAND.dark } })), columns.map((c) => sentenceCase(c.header))] : [columns.map((c) => sentenceCase(c.header))],
     body: rows.length ? rows.map((r) => columns.map((c, i) => fmt(r[c.key], kinds[i]!))) : [[{ content: "No records", colSpan: Math.max(1, columns.length), styles: { halign: "center", textColor: BRAND.muted, fontStyle: "italic" } }]],
     ...(end?.total && rows.length ? { foot: [columns.map((c, i) => ({ content: fmt(end.total![c.key], kinds[i]!), styles: { halign: kinds[i] === "text" ? ("left" as const) : ("right" as const) } }))], showFoot: "lastPage" as const } : {}),
     ...tableStyles,

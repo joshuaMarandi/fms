@@ -7,6 +7,7 @@ import { annuals, availability, div, fleetCostCharts, midYears, periodOf, sumAll
 import { ANNUAL_COLS, ANNUAL_GROUPS, annualNote, MID_GROUPS, midCols, MONTH_COLS, MONTH_GROUPS, periodValues, type FleetCostInput } from "@/lib/fleet-cost-workbook";
 import { renderChart } from "@/lib/xlsx-charts";
 import { NF, type XCol, type XGroup } from "@/lib/xlsx-design";
+import { sentenceCase } from "@/lib/sentence-case";
 
 /**
  * The fleet cost report as a PDF with the same columns as the Excel workbook, in this order: the
@@ -41,7 +42,7 @@ const section = pdfSection;
 
 /** Head rows: group band (dark) and the headings (green). */
 function head(cols: XCol[], groups: XGroup[]): RowInput[] {
-  return [groups.map((g) => ({ content: g.label, colSpan: g.to - g.from + 1 })), cols.map((c) => c.header.toLowerCase())];
+  return [groups.map((g) => ({ content: g.label, colSpan: g.to - g.from + 1 })), cols.map((c) => sentenceCase(c.header))];
 }
 
 function table(doc: Pdf, autoTable: (d: Pdf, o: UserOptions) => void, startY: number, title: string, cols: XCol[], groups: XGroup[], body: string[][], foot: string[] | null, ctx: FleetCostInput["ctx"], fontSize = 6.6) {

@@ -1,6 +1,7 @@
 "use client";
 
 import type { Alignment, Borders, Cell, CellValue, Fill, Font, Workbook, Worksheet } from "exceljs";
+import { sentenceCase } from "@/lib/sentence-case";
 import { brandLines, SYSTEM_NAME } from "@/lib/branding";
 import { download, loadLogo, safeName, stamp, type DocContext } from "@/lib/export";
 
@@ -167,7 +168,7 @@ export class XBook {
     let lines = 1;
     cols.forEach((col, i) => {
       const c = ws.getCell(r, i + 1);
-      c.value = col.header.toLowerCase(); // table headings are lowercase everywhere
+      c.value = sentenceCase(col.header); // table headings in sentence case everywhere
       c.font = font({ size: 9, bold: true, color: { argb: XC.white } });
       c.fill = fill(XC.primary);
       c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
