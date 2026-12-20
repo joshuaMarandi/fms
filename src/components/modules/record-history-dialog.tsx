@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { History, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -17,7 +18,7 @@ import { t } from "@/i18n";
 export type HistoryColumn = {
   key: string;
   label: string;
-  kind?: "date" | "text" | "tzs" | "km" | "number" | "status";
+  kind?: "date" | "datetime" | "text" | "tzs" | "km" | "number" | "status";
 };
 
 export type HistoryRow = Record<string, unknown> & { id: string; href: string };
@@ -51,6 +52,8 @@ export function RecordHistoryDialog({
   countedStatuses,
   currentId,
   searchKeys,
+  inline = false,
+  statusTiles = false,
 }: {
   label: string;
   title: string;
@@ -66,6 +69,10 @@ export function RecordHistoryDialog({
   countedStatuses?: string[];
   currentId?: string;
   searchKeys: string[];
+  /** Shown in the page (a card) instead of behind a button. */
+  inline?: boolean;
+  /** Counts by status (waiting, approved, rejected) in the cards. */
+  statusTiles?: boolean;
 }) {
   const sp = useSearchParams();
   const [open, setOpen] = React.useState(false);
@@ -96,6 +103,8 @@ export function RecordHistoryDialog({
     switch (c.kind) {
       case "date":
         return formatDate(String(v));
+      case "datetime":
+        return formatDate(String(v), true);
       case "tzs":
         return formatTzs(Number(v));
       case "km":
@@ -110,18 +119,9 @@ export function RecordHistoryDialog({
   };
   const right = (c: HistoryColumn) => c.kind === "tzs" || c.kind === "km" || c.kind === "number";
 
-  return (
+  const filterBar = (
     <>
-      <Button type="button" variant="outline" className="h-10" onClick={() => setOpen(true)}>
-        <History /> {label}
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex max-h-[94svh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(96vw,80rem)]">
-          <DialogHeader className="border-b p-4 pr-12 md:px-6">
-            <DialogTitle>{title}</DialogTitle>
-            {description ? <DialogDescription>{description}</DialogDescription> : null}
-          </DialogHeader>
-          {/* Filters: dates (starting from the list's), search and status. */}
+      {/* Filters: dates (starting from the list's), search and status. */}
           <div className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-4 py-3 md:px-6">
             <DateRangeFilter value={dates} onChange={setDates} first="month" />
             <div className="relative min-w-48 flex-1">
@@ -144,12 +144,10 @@ export function RecordHistoryDialog({
               </Select>
             ) : null}
           </div>
-          <div
-            className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 md:p-6"
-            onClickCapture={(e) => {
-              if ((e.target as HTMLElement).closest("a[href]")) setOpen(false);
-            }}
-          >
+    </>
+  );
+  const content = (
+    <>
             <dl className="grid gap-3 sm:grid-cols-3">
               <div className="rounded-lg border bg-card px-4 py-3">
                 <dt className="text-xs text-muted-foreground">{t("history.period")}</dt>
@@ -159,6 +157,22 @@ export function RecordHistoryDialog({
                 <dt className="text-xs text-muted-foreground">{t("history.records")}</dt>
                 <dd className="mt-1 text-lg font-semibold tabular-nums">{shown.length}</dd>
               </div>
+              {statusTiles ? (
+                <div className="rounded-lg border bg-card px-4 py-3">
+                  <dt className="text-xs text-muted-foreground">{t("history.by_status")}</dt>
+                  <dd className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                    <span>
+                      {t("trips.summary.waiting")}: <b className="tabular-nums">{shown.filter((r) => r.status === "submitted").length}</b>
+                    </span>
+                    <span>
+                      {t("trips.summary.approved")}: <b className="tabular-nums">{shown.filter((r) => r.status === "approved" || r.status === "completed").length}</b>
+                    </span>
+                    <span>
+                      {t("trips.summary.rejected")}: <b className="tabular-nums">{shown.filter((r) => r.status === "rejected").length}</b>
+                    </span>
+                  </dd>
+                </div>
+              ) : null}
               {sumKey ? (
                 <div className="rounded-lg border bg-card px-4 py-3">
                   <dt className="text-xs text-muted-foreground">{sumLabel ?? t("history.total")}</dt>
@@ -215,6 +229,41 @@ export function RecordHistoryDialog({
                 ) : null}
               </table>
             </div>
+    </>
+  );
+
+  if (inline) {
+    return (
+      <Card className="overflow-hidden">
+        <CardHeader>
+          <CardTitle className="text-base">{title}</CardTitle>
+          {description ? <CardDescription>{description}</CardDescription> : null}
+        </CardHeader>
+        {filterBar}
+        <CardContent className="space-y-4 pt-4">{content}</CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      <Button type="button" variant="outline" className="h-10" onClick={() => setOpen(true)}>
+        <History /> {label}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="flex max-h-[94svh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(96vw,80rem)]">
+          <DialogHeader className="border-b p-4 pr-12 md:px-6">
+            <DialogTitle>{title}</DialogTitle>
+            {description ? <DialogDescription>{description}</DialogDescription> : null}
+          </DialogHeader>
+          {filterBar}
+          <div
+            className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 md:p-6"
+            onClickCapture={(e) => {
+              if ((e.target as HTMLElement).closest("a[href]")) setOpen(false);
+            }}
+          >
+            {content}
           </div>
         </DialogContent>
       </Dialog>

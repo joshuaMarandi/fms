@@ -3338,5 +3338,7 @@
   "table.all_values": "All",
   "table.remove_filter": "Remove the {name} filter",
   "list_filter.year": "Year",
-  "list_filter.all_years": "All years"
+  "list_filter.all_years": "All years",
+  "trips.person_requests_title": "Vehicle requests of {name}",
+  "history.by_status": "By status"
 }

@@ -798,7 +798,8 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       );
     }
     case "requester_requests": {
-      // Every request of this person, newest first, with their totals; each opens the same page.
+      // This person's requests in the dates chosen on the list (the current month by default),
+      // changeable here, with search, status and the counts; each opens the same page.
       const name = String(record.requester_name ?? "").trim();
       if (!name) return null;
       const { data } = await supabase
@@ -807,56 +808,35 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
         .eq("requester_name", name)
         .is("deleted_at", null)
         .order("requested_at", { ascending: false })
-        .limit(500);
+        .limit(1000);
       const list = (data ?? []) as { id: string; requested_at: string | null; trip_type: string | null; destination: string | null; date_needed: string | null; status: string }[];
-      const count = (s: string[]) => list.filter((x) => s.includes(x.status)).length;
-      const waiting = count(["submitted"]);
-      const rejected = count(["rejected"]);
       return (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("trips.person_requests", { name, count: list.length })}</CardTitle>
-            <CardDescription>{t("trips.person_requests_hint")}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <HubSummary
-              tiles={[
-                { label: t("trips.summary.total"), value: formatNumber(list.length) },
-                { label: t("trips.summary.waiting"), value: formatNumber(waiting), tone: waiting ? "warning" : undefined },
-                { label: t("trips.summary.approved"), value: formatNumber(count(["approved", "completed"])) },
-                { label: t("trips.summary.rejected"), value: formatNumber(rejected), tone: rejected ? "danger" : undefined },
-              ]}
-            />
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-160 text-sm">
-                <thead className="text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="py-1 pr-3">{t("daily_use.trips.col.time_date")}</th>
-                    <th className="py-1 pr-3">{t("daily_use.trips.col.trip")}</th>
-                    <th className="py-1 pr-3">{t("daily_use.trips.date_needed")}</th>
-                    <th className="py-1">{t("common.status")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((x) => (
-                    <tr key={x.id} className={x.id === record.id ? "border-t bg-muted/40" : "border-t"}>
-                      <td className="py-2 pr-3 whitespace-nowrap">
-                        <Link href={x.id === record.id ? `/daily-use/trip-requests/${x.id}` : `/peek/daily_use.trip_requests/${x.id}`} className="font-medium hover:underline">
-                          {formatDate(x.requested_at, true)}
-                        </Link>
-                      </td>
-                      <td className="py-2 pr-3">{[x.trip_type ? t(`daily_use.trips.type.${x.trip_type}`) : "", x.destination ?? ""].filter(Boolean).join(": ")}</td>
-                      <td className="py-2 pr-3 whitespace-nowrap">{formatDate(x.date_needed)}</td>
-                      <td className="py-2">
-                        <StatusChip status={x.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
+        <RecordHistoryDialog
+          inline
+          statusTiles
+          label={t("trips.person_requests_title", { name })}
+          title={t("trips.person_requests_title", { name })}
+          description={t("history.hint")}
+          currentId={record.id as string}
+          dateKey="requested_day"
+          searchKeys={["trip", "status"]}
+          rows={list.map((x) => ({
+            id: x.id,
+            href: x.id === record.id ? `/daily-use/trip-requests/${x.id}` : `/peek/daily_use.trip_requests/${x.id}`,
+            requested_at: x.requested_at,
+            // The day in East Africa Time (a request at 01:00 is on that day, not the day before in UTC).
+            requested_day: x.requested_at ? new Date(x.requested_at).toLocaleDateString("en-CA", { timeZone: "Africa/Dar_es_Salaam" }) : null,
+            trip: [x.trip_type ? t(`daily_use.trips.type.${x.trip_type}`) : "", x.destination ?? ""].filter(Boolean).join(": "),
+            date_needed: x.date_needed,
+            status: x.status,
+          }))}
+          columns={[
+            { key: "requested_at", label: t("daily_use.trips.col.time_date"), kind: "datetime" },
+            { key: "trip", label: t("daily_use.trips.col.trip") },
+            { key: "date_needed", label: t("daily_use.trips.date_needed"), kind: "date" },
+            { key: "status", label: t("common.status"), kind: "status" },
+          ]}
+        />
       );
     }
     case "trip_assignment": {
