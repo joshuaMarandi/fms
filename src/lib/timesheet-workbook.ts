@@ -1,7 +1,7 @@
 "use client";
 
 import type { Worksheet } from "exceljs";
-import { XBook, XC, NF, colLetter, fx, fill, font, box, type XCol } from "@/lib/xlsx-design";
+import { XBook, XC, NF, colLetter, fx, fill, font, box, put, type XCol, type XValue } from "@/lib/xlsx-design";
 import type { DocContext } from "@/lib/export";
 import { hoursOf, summaryOf, type TsDay, type TsEmployee } from "@/lib/timesheet-summary";
 import { shiftName, type CompanyShift } from "@/lib/shifts";
@@ -63,6 +63,32 @@ function inputCell(ws: Worksheet, row: number, label: string, value: number, fmt
   ws.getRow(row).height = 18;
 }
 
+/** Cards across the sheet: a label row over a big value row, each card over the columns given. */
+function cards(ws: Worksheet, row: number, list: { from: number; to: number; label: string; value: XValue }[]) {
+  for (const c of list) {
+    ws.mergeCells(row, c.from, row, c.to);
+    ws.mergeCells(row + 1, c.from, row + 1, c.to);
+    const l = ws.getCell(row, c.from);
+    l.value = c.label.toUpperCase();
+    l.font = font({ size: 9, bold: true, color: { argb: XC.muted } });
+    l.fill = fill(XC.tint);
+    l.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    const v = ws.getCell(row + 1, c.from);
+    put(v, c.value);
+    v.numFmt = '#,##0.00" h"';
+    v.font = font({ size: 16, bold: true, color: { argb: XC.dark } });
+    v.fill = fill(XC.soft);
+    v.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    for (let j = c.from; j <= c.to; j++) {
+      ws.getCell(row, j).border = box(XC.white);
+      ws.getCell(row + 1, j).border = box(XC.white);
+    }
+  }
+  ws.getRow(row).height = 22;
+  ws.getRow(row + 1).height = 28;
+  ws.getRow(row + 2).height = 8;
+}
+
 /** One employee's lines (recorded days and approved leave, by date): the date, then the other columns. */
 export function dayLines(e: TsEmployee, shifts: CompanyShift[]) {
   const rows = [
@@ -94,7 +120,9 @@ export function dayLines(e: TsEmployee, shifts: CompanyShift[]) {
 function employeeSheet(x: XBook, e: TsEmployee, period: string, shifts: CompanyShift[]) {
   const ws = x.sheet(e.name, XC.primary);
   const covers = [period, e.employmentNumber ? `Employee no ${e.employmentNumber}` : "", e.position].filter(Boolean).join("   ·   ");
-  const head = x.letterhead(ws, DAY_COLS.length, `Timesheet · ${e.name}`, covers);
+  const top = x.letterhead(ws, DAY_COLS.length, `Timesheet · ${e.name}`, covers);
+  // Key figures first, for quick decisions; the table starts under them.
+  const head = top + 3;
   const first = x.tableHead(ws, head, DAY_COLS);
   const rows = dayLines(e, shifts);
   rows.forEach((r, i) => x.bodyRow(ws, first + i, DAY_COLS, [dateOf(r.date), ...r.cells], i % 2 === 1));
@@ -107,6 +135,12 @@ function employeeSheet(x: XBook, e: TsEmployee, period: string, shifts: CompanyS
   };
   x.totalRow(ws, totalAt, DAY_COLS, ["", "", "", "", "", "", "", "Total (Hrs)", sum(9, (h) => h.total), sum(10, (h) => h.ot), sum(11, (h) => h.special)]);
   ws.getCell(totalAt, 8).alignment = { horizontal: "right", vertical: "middle" };
+  const tot = (pick: (h: ReturnType<typeof hoursOf>) => number) => e.days.reduce((s, d) => s + pick(hoursOf(d)), 0);
+  cards(ws, top, [
+    { from: 1, to: 3, label: "Total working hours", value: fx(`I${totalAt}`, tot((h) => h.total)) },
+    { from: 4, to: 7, label: "Normal overtime hours", value: fx(`J${totalAt}`, tot((h) => h.ot)) },
+    { from: 8, to: 11, label: "Special overtime hours", value: fx(`K${totalAt}`, tot((h) => h.special)) },
+  ]);
   x.finish(ws, head, first, 1);
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
-import { BRAND, PDF_CONT_TOP, PDF_M, openPdf, pdfFooters, pdfLetterhead, pdfPageHeader, pdfSection, safeName, stamp, tableStyles, type DocContext } from "@/lib/export";
+import { BRAND, PDF_CONT_TOP, PDF_M, openPdf, pdfCards, pdfFooters, pdfLetterhead, pdfPageHeader, pdfSection, safeName, stamp, tableStyles, type DocContext } from "@/lib/export";
 import { DAY_COLS, SUMMARY_COLS, dayLines, type TsDay, type TsEmployee } from "@/lib/timesheet-workbook";
 import { hoursOf, summaryOf } from "@/lib/timesheet-summary";
 import { DEFAULT_SHIFTS, type CompanyShift } from "@/lib/shifts";
@@ -139,8 +139,15 @@ export async function exportTimesheetPdf(o: { period: string; employees: TsEmplo
     const sy = pdfSection(doc, PDF_CONT_TOP, e.name, [o.period, e.employmentNumber ? `Employee no ${e.employmentNumber}` : "", e.position].filter(Boolean).join("   ·   "));
     const lines = dayLines(e, o.shifts);
     const hrs = (pick: (h: ReturnType<typeof hoursOf>) => number) => n2(e.days.reduce((a, d) => a + pick(hoursOf(d)), 0));
+    // Key figures first, for quick decisions.
+    const hv = (pick: (h: ReturnType<typeof hoursOf>) => number) => `${hrs(pick) || "0.00"} h`;
+    const cy = pdfCards(doc, sy, [
+      { label: "Total working hours", value: hv((h) => h.total) },
+      { label: "Normal overtime hours", value: hv((h) => h.ot) },
+      { label: "Special overtime hours", value: hv((h) => h.special) },
+    ]);
     autoTable(doc, {
-      startY: sy,
+      startY: cy + 4,
       head: [DAY_COLS.map((c) => sentenceCase(c.header))],
       body: lines.map((l) => [fmtDate(l.date), ...l.cells.map((c) => (typeof c === "number" ? n2(c) : c))]),
       foot: [["", "", "", "", "", "", "", "Total (Hrs)", hrs((h) => h.total), hrs((h) => h.ot), hrs((h) => h.special)].map((content, i) => ({ content, styles: i >= 7 ? (i === 7 ? right : center) : {} }))],
