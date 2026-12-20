@@ -120,7 +120,7 @@ export async function exportTimesheetWorkbook(o: { month: string; employees: TsE
   inputCell(ws, rateRow, "Meal allowance per day (TZS)", o.mealRate ?? 20000, NF.intTotal);
   const note = ws.getCell(rateRow, 4);
   note.value = "Meal allowance days = night days + weekend days worked.  Meal allowances (TZS) = days × the amount per day.";
-  note.font = font({ size: 8, italic: true, color: { argb: XC.muted } });
+  note.font = font({ size: 9, italic: true, color: { argb: XC.muted } });
   ws.getRow(rateRow + 1).height = 8;
   const tableTop = rateRow + 2;
   const first = x.tableHead(ws, tableTop, SUMMARY_COLS);

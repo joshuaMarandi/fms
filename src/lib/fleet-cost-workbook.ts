@@ -146,7 +146,7 @@ function crashBlock(ws: Worksheet, row: number, kmRef: string, crashes: { label:
   heads.forEach((h, j) => {
     const c = ws.getCell(row, j + 2);
     c.value = h;
-    c.font = font({ size: 9, bold: true, color: { argb: XC.white } });
+    c.font = font({ size: 10, bold: true, color: { argb: XC.white } });
     c.fill = fill(XC.dark);
     c.alignment = { horizontal: j === 0 ? "left" : "center", vertical: "middle", wrapText: true, indent: j === 0 ? 1 : 0 };
     c.border = box(XC.white);
@@ -299,13 +299,13 @@ function cards(ws: Worksheet, row: number, rt: number, t: VehicleSum, p: Period)
     ws.mergeCells(row + 1, col, row + 1, col + 2);
     const l = ws.getCell(row, col);
     l.value = c.label.toUpperCase();
-    l.font = font({ size: 8, bold: true, color: { argb: XC.muted } });
+    l.font = font({ size: 9, bold: true, color: { argb: XC.muted } });
     l.fill = fill(XC.tint);
     l.alignment = { vertical: "middle", indent: 1 };
     const v = ws.getCell(row + 1, col);
     put(v, fx(c.formula, c.result));
     v.numFmt = c.fmt;
-    v.font = font({ size: 15, bold: true, color: { argb: XC.dark } });
+    v.font = font({ size: 16, bold: true, color: { argb: XC.dark } });
     v.fill = fill(XC.soft);
     v.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
     for (let j = col; j <= col + 2; j++) {

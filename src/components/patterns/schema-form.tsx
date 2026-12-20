@@ -890,7 +890,7 @@ function DialogRows({ f, form, ctx, disabled, name, schema, recordId, rows, appe
                   const after = cols.length - 1 - at + (disabled ? 0 : 1);
                   return (
                     <tr key={tt.label} className={cn(tt.strong && "border-t")}>
-                      <th scope="row" colSpan={at + 2} className={cn("px-3 py-1.5 text-right", tt.strong ? "font-bold" : "font-normal text-muted-foreground")}>
+                      <th scope="row" colSpan={at + 1} className={cn("px-3 py-1.5 text-right", tt.strong ? "font-bold" : "font-normal text-muted-foreground")}>
                         {tl(tt.label)}
                       </th>
                       <td className={cn("px-3 py-1.5 text-right whitespace-nowrap tabular-nums", tt.strong ? "font-bold" : "font-medium")}>{formatAuto(tt.compute(rowValues, values), tt.format)}</td>

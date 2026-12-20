@@ -45,7 +45,7 @@ function head(cols: XCol[], groups: XGroup[]): RowInput[] {
   return [groups.map((g) => ({ content: g.label, colSpan: g.to - g.from + 1 })), cols.map((c) => sentenceCase(c.header))];
 }
 
-function table(doc: Pdf, autoTable: (d: Pdf, o: UserOptions) => void, startY: number, title: string, cols: XCol[], groups: XGroup[], body: string[][], foot: string[] | null, ctx: FleetCostInput["ctx"], fontSize = 6.6) {
+function table(doc: Pdf, autoTable: (d: Pdf, o: UserOptions) => void, startY: number, title: string, cols: XCol[], groups: XGroup[], body: string[][], foot: string[] | null, ctx: FleetCostInput["ctx"], fontSize = 7.3) {
   const kinds = cols.map(kindOf);
   autoTable(doc, {
     startY,
@@ -128,7 +128,7 @@ export async function exportFleetCostPdf(o: FleetCostInput) {
     const kinds = cols.map(kindOf);
     const body = rows.map((a, i) => periodValues(a, i + 1, sheets.length).map((v, j) => cell(kinds[j]!, v, true)));
     const foot = periodValues(t, "", sheets.length).map((v, j) => cell(kinds[j]!, j === 8 ? null : v, false));
-    table(doc, autoTable, y + 2, title, cols, MID_GROUPS, body, foot, o.ctx, 6.2);
+    table(doc, autoTable, y + 2, title, cols, MID_GROUPS, body, foot, o.ctx, 6.8);
   }
 
   // Monthly reports.
@@ -137,7 +137,7 @@ export async function exportFleetCostPdf(o: FleetCostInput) {
     y = section(doc, newPage(), `Monthly report · ${s.label}`, `${s.lines.length} vehicle${s.lines.length === 1 ? "" : "s"}   ·   Vehicles: ${o.vehiclesLabel}`);
     const body = s.lines.map((l) => monthKeys.map((k, i) => cell(mk[i]!, l[k], true)));
     const foot = monthKeys.map((k, i) => cell(mk[i]!, s.total[k], false));
-    y = table(doc, autoTable, y, title, MONTH_COLS, MONTH_GROUPS, body, foot, o.ctx, 6.2);
+    y = table(doc, autoTable, y, title, MONTH_COLS, MONTH_GROUPS, body, foot, o.ctx, 6.8);
     if (s.crashes) y = crashTable(doc, autoTable, y + 12, title, s, o.ctx);
   }
 
@@ -150,7 +150,7 @@ export async function exportFleetCostPdf(o: FleetCostInput) {
     y = section(doc, newPage(), `Mid year report · ${m.label} ${m.year}`, `${m.long} ${m.year}, ${months} month${months === 1 ? "" : "s"} in the dates chosen   ·   Vehicles: ${o.vehiclesLabel}`);
     const body = m.rows.map((a, i) => vals(a, i + 1).map((v, j) => cell(kinds[j]!, v, true)));
     const foot = vals(m.total, "").map((v, j) => cell(kinds[j]!, j === 8 ? null : v, false));
-    table(doc, autoTable, y, title, cols, MID_GROUPS, body, foot, o.ctx, 6.2);
+    table(doc, autoTable, y, title, cols, MID_GROUPS, body, foot, o.ctx, 6.8);
   }
 
   // Annual overview.
@@ -158,9 +158,9 @@ export async function exportFleetCostPdf(o: FleetCostInput) {
   const av = (r: AnnualRow) => [r.label, r.km, r.fuelPerKm, r.lPer100, r.costPerKm, r.incidents, r.injuries, r.fatalities];
   for (const a of annuals(sheets, withCrashes)) {
     y = section(doc, newPage(), `Annual overview · ${a.year}`, `Year ${a.year}   ·   Vehicles: ${o.vehiclesLabel}`);
-    const end = table(doc, autoTable, y, title, ANNUAL_COLS, ANNUAL_GROUPS, a.months.map((r) => av(r).map((v, j) => cell(ak[j]!, v, false))), av(a.total).map((v, j) => cell(ak[j]!, v, false)), o.ctx, 8);
+    const end = table(doc, autoTable, y, title, ANNUAL_COLS, ANNUAL_GROUPS, a.months.map((r) => av(r).map((v, j) => cell(ak[j]!, v, false))), av(a.total).map((v, j) => cell(ak[j]!, v, false)), o.ctx, 9);
     doc.setFont("helvetica", "italic");
-    doc.setFontSize(7.5);
+    doc.setFontSize(8.5);
     doc.setTextColor(...BRAND.muted);
     doc.text(annualNote(withCrashes), PDF_M, end + 14);
   }
@@ -196,7 +196,7 @@ function crashTable(doc: Pdf, autoTable: (d: Pdf, o: UserOptions) => void, start
     head: [["Crashes and vehicle incidents", "Actual numbers", "Total km driven", "Per 100,000 km driven"]],
     body: s.crashes!.map((k) => [k.label, k.actual.toLocaleString("en-US"), k.km.toLocaleString("en-US"), k.per100k === null ? "" : k.per100k.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })]),
     ...tableStyles,
-    styles: { ...tableStyles.styles, fontSize: 7.5 },
+    styles: { ...tableStyles.styles, fontSize: 8.5 },
     headStyles: { ...tableStyles.headStyles, fillColor: BRAND.dark },
     columnStyles: { 0: { cellWidth: 190 }, 1: { halign: "right", cellWidth: 80 }, 2: { halign: "right", cellWidth: 90 }, 3: { halign: "right", cellWidth: 110 } },
     tableWidth: 470,

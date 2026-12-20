@@ -41,7 +41,7 @@ export function summarySheet(x: XBook, ws: Worksheet, s: Summary, rec: RecordsRe
     ws.mergeCells(cardValue, col, cardValue, col + 1);
     const l = ws.getCell(cardLabel, col);
     l.value = c.label.toUpperCase();
-    l.font = font({ size: 8, bold: true, color: { argb: XC.muted } });
+    l.font = font({ size: 9, bold: true, color: { argb: XC.muted } });
     l.fill = fill(XC.tint);
     l.alignment = { vertical: "middle", horizontal: "left", wrapText: true, indent: 1 };
     const v = ws.getCell(cardValue, col);
@@ -55,7 +55,7 @@ export function summarySheet(x: XBook, ws: Worksheet, s: Summary, rec: RecordsRe
             : fx(`${colLetter(3 + c.col!)}${totalRow}`, s.totals[c.col!] ?? 0);
     put(v, value);
     v.numFmt = c.kind === "total" ? fmtOf(s.cols[c.col!]!.kind) : c.kind === "rate" ? "#,##0.00" : "#,##0";
-    v.font = font({ size: 15, bold: true, color: { argb: XC.dark } });
+    v.font = font({ size: 16, bold: true, color: { argb: XC.dark } });
     v.fill = fill(XC.soft);
     v.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
     for (let j = col; j <= col + 1; j++) {

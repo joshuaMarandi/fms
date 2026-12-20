@@ -290,7 +290,7 @@ function RowsView({ f, values, ctx }: { f: Extract<Field, { control: "rows" }>; 
                 const after = cols.length - 1 - at + (f.docsColumn ? 1 : 0);
                 return (
                   <tr key={tt.label} className={cn(tt.strong && "border-t")}>
-                    <th scope="row" colSpan={at + 2} className={cn("px-3 py-1.5 text-right", tt.strong ? "font-bold" : "font-normal text-muted-foreground")}>
+                    <th scope="row" colSpan={at + 1} className={cn("px-3 py-1.5 text-right", tt.strong ? "font-bold" : "font-normal text-muted-foreground")}>
                       {tl(tt.label)}
                     </th>
                     <td className={cn("px-3 py-1.5 text-right whitespace-nowrap tabular-nums", tt.strong ? "font-bold" : "font-medium")}>{totalText(v, tt.format)}</td>
