@@ -119,7 +119,7 @@
   "attention.table.fuel_requests": "Ombi la mafuta",
   "attention.table.tyre_requests": "Ombi la matairi",
   "attention.table.wash_requests": "Ombi la kuosha gari",
-  "timesheet.export_excel": "Pakua Excel",
+  "timesheet.export_excel": "Pakua Excel au PDF",
   "timesheet.export_month": "Mwezi",
   "timesheet.export_hint": "Muhtasari wa kila mfanyakazi kwa mwezi, kisha ukurasa wa kila mfanyakazi na siku zake.",
   "timesheet.export_one_hint": "Muhtasari wa mfanyakazi huyu kwa mwezi, kisha ukurasa wenye siku zake.",

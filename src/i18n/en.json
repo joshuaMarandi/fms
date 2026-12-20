@@ -3380,7 +3380,7 @@
   "attention.table.fuel_requests": "Fuel request",
   "attention.table.tyre_requests": "Tyre request",
   "attention.table.wash_requests": "Car wash request",
-  "timesheet.export_excel": "Export to Excel",
+  "timesheet.export_excel": "Export to Excel or PDF",
   "timesheet.export_month": "Month",
   "timesheet.export_hint": "A summary tab of every employee for the month, then a tab for each employee with their days.",
   "timesheet.export_one_hint": "The summary of this employee for the month, then a tab with their days.",

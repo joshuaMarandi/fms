@@ -22,6 +22,8 @@ import { exportFleetCostPdf } from "@/lib/fleet-cost-pdf";
 import { exportFleetCostWorkbook, type FleetCostInput } from "@/lib/fleet-cost-workbook";
 import { SHEET_COLUMNS, buildFleetCostSheets, monthsBetween, type SheetIncident, type SheetVehicle } from "@/lib/fleet-cost-sheet";
 import { FleetCostMonth } from "./fleet-cost-sheet";
+import { exportTimesheetWorkbook, periodLabel } from "@/lib/timesheet-workbook";
+import { exportTimesheetPdf, loadShiftsClient, loadTimesheetEmployees } from "@/lib/timesheet-export";
 import { formatDate, formatNumber, humanize, todayISO } from "@/lib/utils";
 import { hasKey, t } from "@/i18n";
 
@@ -193,6 +195,24 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, ca
         }
       : null;
 
+  // Timesheet: the same workbook (and PDF) as the Timesheet page: a summary of every employee, then
+  // each employee's days, for the dates the report was run on.
+  async function exportTimesheet(kind: "xlsx" | "pdf") {
+    if (!ran) return;
+    try {
+      const [employees, shifts] = await Promise.all([loadTimesheetEmployees({ from: ran.from, to: ran.to, driverId: driver === "all" ? undefined : driver }), loadShiftsClient()]);
+      if (!employees.length) {
+        toast.warning(t("timesheet.export_empty", { month: periodLabel(ran.from, ran.to) }));
+        return;
+      }
+      const o = { period: periodLabel(ran.from, ran.to), employees, shifts, ctx: { brand: session.brand, printedBy: session.fullName }, filename: name };
+      await (kind === "xlsx" ? exportTimesheetWorkbook(o) : exportTimesheetPdf(o));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("common.error"));
+    }
+  }
+  const isTimesheet = ran?.type === "timesheet";
+
   return (
     <div className="space-y-6">
       <div className="page-card grid gap-4 p-4 md:grid-cols-5">
@@ -240,8 +260,8 @@ export function ReportBuilder({ types, presets, vehicles, drivers, canExport, ca
               </DropdownMenuTrigger>
               <DropdownMenuContent>
                 <DropdownMenuItem onSelect={() => (sheetCsv ? exportCsv(sheetCsv.cols, sheetCsv.flat, name) : exportCsv(exportCols, rows, name))}>{t("common.export_csv")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => (fleetInput ? exportFleetCostWorkbook(fleetInput) : exportExcel(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx, { summary: SUMMARY[type] }))}>{t("common.export_excel")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => (fleetInput ? exportFleetCostPdf(fleetInput) : exportPdf(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx, { summary: SUMMARY[type] }))}>{t("common.export_pdf")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => (isTimesheet ? void exportTimesheet("xlsx") : fleetInput ? exportFleetCostWorkbook(fleetInput) : exportExcel(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx, { summary: SUMMARY[type] }))}>{t("common.export_excel")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => (isTimesheet ? void exportTimesheet("pdf") : fleetInput ? exportFleetCostPdf(fleetInput) : exportPdf(exportCols, rows, name, t(`expenses.reports.type.${type}`), docCtx, { summary: SUMMARY[type] }))}>{t("common.export_pdf")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}

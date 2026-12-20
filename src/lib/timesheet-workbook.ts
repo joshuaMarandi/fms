@@ -10,7 +10,7 @@ export type { TsDay, TsEmployee };
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const monthLabel = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
-const hhmm = (v: string | null) => (v ? String(v).slice(0, 5) : "");
+export const hhmm = (v: string | null) => (v ? String(v).slice(0, 5) : "");
 const dateOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 import { t } from "@/i18n";
 
@@ -19,7 +19,7 @@ import { t } from "@/i18n";
  * employee), then one tab per employee with their days and a Total (Hrs) row.
  */
 
-const SUMMARY_COLS: XCol[] = [
+export const SUMMARY_COLS: XCol[] = [
   { header: "Name of employee", width: 26 },
   { header: "Position", width: 20 },
   { header: "Normal days worked", width: 12, fmt: NF.int, totalFmt: NF.intTotal, align: "center" },
@@ -33,7 +33,7 @@ const SUMMARY_COLS: XCol[] = [
   { header: "Compensated off day hours", width: 13, fmt: NF.rate, totalFmt: "#,##0.00", align: "center" },
 ];
 
-const DAY_COLS: XCol[] = [
+export const DAY_COLS: XCol[] = [
   { header: "Date", width: 13, fmt: "dd mmm yyyy", align: "left" },
   { header: "Day", width: 8, align: "center" },
   { header: "Day type", width: 20 },
@@ -63,25 +63,19 @@ function inputCell(ws: Worksheet, row: number, label: string, value: number, fmt
   ws.getRow(row).height = 18;
 }
 
-function employeeSheet(x: XBook, e: TsEmployee, month: string, shifts: CompanyShift[]) {
-  const ws = x.sheet(e.name, XC.primary);
-  const covers = [monthLabel(month), e.employmentNumber ? `Employee no ${e.employmentNumber}` : "", e.position].filter(Boolean).join("   ·   ");
-  const head = x.letterhead(ws, DAY_COLS.length, `Timesheet · ${e.name}`, covers);
-  const first = x.tableHead(ws, head, DAY_COLS);
+/** One employee's lines (recorded days and approved leave, by date): the date, then the other columns. */
+export function dayLines(e: TsEmployee, shifts: CompanyShift[]) {
   const rows = [
-    ...e.days.map((d) => ({ date: d.work_date, d })),
+    ...e.days.map((d) => ({ date: d.work_date, d, leave: "" })),
     ...e.leave.map((l) => ({ date: l.date, d: null as TsDay | null, leave: l.category })),
   ].sort((a, b) => a.date.localeCompare(b.date));
-  rows.forEach((r, i) => {
+  return rows.map((r) => {
     const d = r.d;
     const h = d ? hoursOf(d) : null;
-    const type = d ? t(`expenses.timesheet.day_type.${d.day_type}`) : `On leave${"leave" in r && r.leave ? ` (${r.leave})` : ""}`;
-    x.bodyRow(
-      ws,
-      first + i,
-      DAY_COLS,
-      [
-        dateOf(r.date),
+    const type = d ? t(`expenses.timesheet.day_type.${d.day_type}`) : `On leave${r.leave ? ` (${r.leave})` : ""}`;
+    return {
+      date: r.date,
+      cells: [
         dateOf(r.date).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" }),
         type,
         d && h?.total ? shiftName(d.shift, shifts) : "",
@@ -92,10 +86,18 @@ function employeeSheet(x: XBook, e: TsEmployee, month: string, shifts: CompanySh
         h?.total ?? 0,
         h?.ot ?? 0,
         h?.special ?? 0,
-      ],
-      i % 2 === 1,
-    );
+      ] as (string | number)[],
+    };
   });
+}
+
+function employeeSheet(x: XBook, e: TsEmployee, period: string, shifts: CompanyShift[]) {
+  const ws = x.sheet(e.name, XC.primary);
+  const covers = [period, e.employmentNumber ? `Employee no ${e.employmentNumber}` : "", e.position].filter(Boolean).join("   ·   ");
+  const head = x.letterhead(ws, DAY_COLS.length, `Timesheet · ${e.name}`, covers);
+  const first = x.tableHead(ws, head, DAY_COLS);
+  const rows = dayLines(e, shifts);
+  rows.forEach((r, i) => x.bodyRow(ws, first + i, DAY_COLS, [dateOf(r.date), ...r.cells], i % 2 === 1));
   const last = first + rows.length - 1;
   const totalAt = first + rows.length;
   const sum = (col: number, pick: (h: ReturnType<typeof hoursOf>) => number) => {
@@ -108,13 +110,21 @@ function employeeSheet(x: XBook, e: TsEmployee, month: string, shifts: CompanySh
   x.finish(ws, head, first, 1);
 }
 
-export async function exportTimesheetWorkbook(o: { month: string; employees: TsEmployee[]; shifts: CompanyShift[]; ctx: DocContext; mealRate?: number; filename: string }) {
+/** The period's label: "December 2026" for a whole month, else "1 Dec 2026 to 15 Jan 2027". */
+export function periodLabel(from: string, to: string) {
+  const last = new Date(Date.UTC(Number(to.slice(0, 4)), Number(to.slice(5, 7)), 0)).getUTCDate();
+  if (from.slice(0, 7) === to.slice(0, 7) && from.endsWith("-01") && Number(to.slice(8, 10)) === last) return monthLabel(from.slice(0, 7));
+  const f = (iso: string) => dateOf(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return `${f(from)} to ${f(to)}`;
+}
+
+export async function exportTimesheetWorkbook(o: { period: string; employees: TsEmployee[]; shifts: CompanyShift[]; ctx: DocContext; mealRate?: number; filename: string }) {
   const x = await XBook.open("Timesheet", o.ctx);
   const employees = [...o.employees].sort((a, b) => a.name.localeCompare(b.name));
 
   // Summary first: the file opens on it.
   const ws = x.sheet("Timesheet summary", XC.dark);
-  const head = x.letterhead(ws, SUMMARY_COLS.length, "Timesheet summary", `${monthLabel(o.month)}   ·   ${employees.length} employee${employees.length === 1 ? "" : "s"}`);
+  const head = x.letterhead(ws, SUMMARY_COLS.length, "Timesheet summary", `${o.period}   ·   ${employees.length} employee${employees.length === 1 ? "" : "s"}`);
   // The meal allowance per day: change it here and the Meal allowances column follows.
   const rateRow = head;
   inputCell(ws, rateRow, "Meal allowance per day (TZS)", o.mealRate ?? 20000, NF.intTotal);
@@ -150,6 +160,6 @@ export async function exportTimesheetWorkbook(o: { month: string; employees: TsE
   x.finish(ws, tableTop, first, 1);
 
   // Then one tab per employee with days in the month.
-  for (const e of employees) if (e.days.length || e.leave.length) employeeSheet(x, e, o.month, o.shifts);
+  for (const e of employees) if (e.days.length || e.leave.length) employeeSheet(x, e, o.period, o.shifts);
   await x.save(o.filename);
 }
