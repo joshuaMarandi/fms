@@ -9,6 +9,7 @@ import type { DocRef } from "./doc-button";
 import { useFileFallback } from "./file-fallback";
 import type { SignatureValue } from "./signature-field";
 import { StatusSeal, sealFor } from "./status-seal";
+import { PendingStamp, type PendingStep } from "./pending-stamp";
 import { conditionMet, fileLabels, type Field, type FormComputeContext, type FormSchema, type FormSection, type ItemsField } from "@/lib/forms/schema";
 import { cn, formatDate, formatNumber, formatTzs } from "@/lib/utils";
 import { hasKey, t } from "@/i18n";
@@ -335,6 +336,7 @@ export function RecordView({
   recordId,
   onEdit,
   record,
+  pending,
 }: {
   schema: FormSchema;
   sections: FormSection[];
@@ -344,6 +346,8 @@ export function RecordView({
   onEdit?: () => void;
   /** The saved row (status and decision dates are not form fields). */
   record?: Values | null;
+  /** The step waiting on the signed-in person: a rectangular stamp in place of the round seal. */
+  pending?: PendingStep | null;
 }) {
   const groups = groupsOf(schema, sections);
   const row = { ...values, ...(record ?? {}) };
@@ -356,6 +360,7 @@ export function RecordView({
         const showEdit = !!onEdit && i === 0;
         // Requests: the status seal (as on the printed document) on the right of the details card.
         const seal = i === 0 && schema.isRequest && typeof row.status === "string" ? sealFor(row.status as string) : null;
+        const stamp = i === 0 && schema.isRequest && pending ? pending : null;
         const sealOn = (seal === "submitted" ? row.submitted_at : (row.approved_at ?? row.updated_at)) as string | null | undefined;
         return (
           <section key={i} className="page-card p-4 md:p-5">
@@ -371,7 +376,13 @@ export function RecordView({
                 </span>
               </div>
             ) : null}
-            {seal ? (
+            {stamp ? (
+              <div className="flex flex-col-reverse items-stretch gap-4 sm:flex-row sm:items-start">
+                <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{items}</dl>
+                {/* The authoriser's stamp: what this request asks of them. */}
+                <PendingStamp pending={stamp} className="w-full shrink-0 self-center sm:w-56 sm:-rotate-[4deg]" />
+              </div>
+            ) : seal ? (
               <div className="flex items-start gap-4">
                 <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{items}</dl>
                 {/* Dark mode: a light disc behind the stamp so its ink stays readable. */}

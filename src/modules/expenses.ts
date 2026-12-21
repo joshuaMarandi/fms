@@ -619,7 +619,7 @@ export const washRequests: ModuleDef = {
     latestInRange: true,
     latestSum: ["cost_tzs"],
     dateKey: "request_date",
-    totals: ["records_count", "cost_tzs_total"],
+    // No Total row under the table (one line per vehicle).
     derive: (r) => {
       const v = r.vehicle as { make?: string | null; model?: string | null } | null;
       return { make_model: [v?.make, v?.model].filter(Boolean).join(" ") };

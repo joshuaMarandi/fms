@@ -3,6 +3,9 @@ import { PageHeader } from "@/components/shell/page-header";
 import { RecordTitle } from "@/components/modules/record-title";
 import { ViewAllMenu } from "@/components/hub/view-all-menu";
 import { ApprovalPanel, type RequestLike, type StepSignoff } from "@/components/patterns/approval-panel";
+import { ActionHistory } from "@/components/patterns/action-history";
+import { PendingStamp } from "@/components/patterns/pending-stamp";
+import { loadPendingStep, loadRequestActions } from "@/lib/data/request-actions";
 import { MonthPicker, YearPicker } from "./period-pickers";
 import { DaysTable, EmployeesTable, type DayRow, type EmployeeRow } from "./timesheet-tables";
 import { EmployeeSignControls } from "./employee-sign";
@@ -404,10 +407,12 @@ export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { emp
 /** Below the days: every signature of the month, and the decision (fleet manager, then HOD). */
 async function TimesheetDecision({ sheet, employee, lastDay }: { sheet: Sheet; employee: string; lastDay: string }) {
   const supabase = await createClient();
-  const [{ data: offs }, { data: link }, { data: approver }] = await Promise.all([
+  const [{ data: offs }, { data: link }, { data: approver }, pending, actions] = await Promise.all([
     supabase.from("approval_signoffs").select("step, signer_name, signer_position, signature, created_at").eq("table_name", "timesheets").eq("record_id", sheet.id).order("created_at"),
     supabase.from("driver_confirmations").select("created_at, expires_at, confirmed_at").eq("table_name", "timesheets").eq("record_id", sheet.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     sheet.approved_by ? supabase.from("profiles").select("full_name, job_title").eq("id", sheet.approved_by).maybeSingle() : Promise.resolve({ data: null }),
+    loadPendingStep("timesheets", sheet.id),
+    loadRequestActions("timesheets", sheet.id),
   ]);
   type Off = StepSignoff & { signer_position: string | null; signature: Sig };
   // Only the sign-offs of this round (a rejected month starts again).
@@ -423,9 +428,13 @@ async function TimesheetDecision({ sheet, employee, lastDay }: { sheet: Sheet; e
 
   return (
     <section className="space-y-3" aria-labelledby="timesheet-decision">
-      <h2 id="timesheet-decision" className="text-lg font-semibold">
-        {t("timesheet.decision")}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="timesheet-decision" className="text-lg font-semibold">
+          {t("timesheet.decision")}
+        </h2>
+        {/* The authoriser's stamp: shown only to the person the month waits on. */}
+        {pending ? <PendingStamp pending={pending} className="w-56 -rotate-[4deg]" /> : null}
+      </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="grid content-start gap-3 sm:grid-cols-3 lg:col-span-2">
           <SignatureBlock
@@ -457,6 +466,7 @@ async function TimesheetDecision({ sheet, employee, lastDay }: { sheet: Sheet; e
           ) : null}
         </ApprovalPanel>
       </div>
+      <ActionHistory table="timesheets" actions={actions} />
     </section>
   );
 }

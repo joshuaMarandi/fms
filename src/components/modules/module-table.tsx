@@ -49,6 +49,15 @@ function LinesCell({ spec, value }: { spec: ColumnSpec; value: unknown }) {
 
 export function renderCell(spec: ColumnSpec, value: unknown): React.ReactNode {
   if (spec.type === "lines") return <LinesCell spec={spec} value={value} />;
+  // Sent (green, with when) or Not sent (red): solid colours.
+  if (spec.type === "sent")
+    return value ? (
+      <span className="inline-flex h-6 items-center rounded-full bg-success px-2.5 text-xs font-semibold text-on-success" title={formatDate(value as string, true)}>
+        {t("travel.status_sent")}
+      </span>
+    ) : (
+      <span className="inline-flex h-6 items-center rounded-full bg-danger px-2.5 text-xs font-semibold text-on-danger">{t("travel.status_not_sent")}</span>
+    );
   if (value === null || value === undefined || value === "") return <span className="text-muted-foreground">{"—"}</span>;
   switch (spec.type) {
     case "number":
@@ -135,6 +144,7 @@ export function renderCell(spec: ColumnSpec, value: unknown): React.ReactNode {
 export const CONSUMPTION_TOLERANCE = 2;
 
 export function exportValue(spec: ColumnSpec, value: unknown): unknown {
+  if (spec.type === "sent") return value ? t("travel.status_sent") : t("travel.status_not_sent");
   if (value === null || value === undefined) return "";
   if (spec.type === "lines") {
     const line = spec.line;

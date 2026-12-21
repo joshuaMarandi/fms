@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shell/page-header";
 import { SchemaForm } from "@/components/patterns/schema-form";
 import { ApprovalPanel, type RequestLike, type StepSignoff } from "@/components/patterns/approval-panel";
+import { ActionHistory } from "@/components/patterns/action-history";
+import { loadPendingStep, loadRequestActions } from "@/lib/data/request-actions";
 import { STAGED_STEPS } from "@/lib/approval-steps";
 import { RecordTitle } from "./record-title";
 import { PrintButton } from "@/components/shell/print-frame";
@@ -78,6 +80,9 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
     signoffs = (data ?? []) as StepSignoff[];
   }
 
+  // Requests: the stamp for the person it waits on, and everyone who acted on it.
+  const [pendingStep, actions] = record && def.isRequest ? await Promise.all([loadPendingStep(def.table, record.id as string), loadRequestActions(def.table, record.id as string)]) : [null, []];
+
   const canApproveOrEdit = session.can(def.resource, "edit") || session.can(def.resource, "approve");
   const showApproval = def.isRequest && record;
 
@@ -122,6 +127,7 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
             cancelHref={def.path}
             afterSavePath={def.path}
             revalidate={[def.path]}
+            pendingStep={pendingStep}
           />
           {/* Requests: the decision comes right after the request's details (read first, then decide). */}
           {showApproval ? (
@@ -139,6 +145,7 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
                   (!!def.schema.creatorEditsDraft && (def.schema.creatorEditsDraft === "anyone" || record.created_by === session.userId) && session.can(def.resource, "create"))
                 }
               />
+              {peek ? null : <ActionHistory table={def.table} actions={actions} className="mt-4" />}
             </div>
           ) : null}
         </div>

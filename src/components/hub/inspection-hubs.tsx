@@ -201,7 +201,7 @@ export async function YearlyInspectionHub({ kind }: { kind: keyof typeof YEARLY 
     const last = (s?.[cfg.last] as string | null | undefined) ?? null;
     const next = nextOf(r.id);
     const nextCell = dueCell(next, today, in30);
-    const chip: HubVehicle["chip"] = !last ? { label: t("hub.not_yet_inspected"), tone: "neutral" } : typeof nextCell === "object" && nextCell ? nextCell.chip : { label: t("hub.last_inspected", { date: formatDate(last) }), tone: "neutral" };
+    const chip: HubVehicle["chip"] = !last ? { label: t("hub.not_yet_inspected"), tone: "neutral" } : typeof nextCell === "object" && nextCell && "chip" in nextCell ? nextCell.chip : { label: t("hub.last_inspected", { date: formatDate(last) }), tone: "neutral" };
     return {
       ...base(r),
       chip,

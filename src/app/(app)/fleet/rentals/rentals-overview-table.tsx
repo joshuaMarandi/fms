@@ -2,7 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/patterns/data-table";
-import { formatDate, formatNumber, formatTzs } from "@/lib/utils";
+import { formatDate, formatTzs } from "@/lib/utils";
 import { t } from "@/i18n";
 
 export type OverviewRental = {
@@ -33,16 +33,6 @@ export function RentalsOverviewTable({ rows }: { rows: OverviewRental[] }) {
       accessorFn: (r) => [formatDate(r.date_from), r.date_to ? formatDate(r.date_to) : ""].filter(Boolean).join(" - "),
       meta: { filter: false },
       sortingFn: (a, b) => String(a.original.date_from).localeCompare(String(b.original.date_from)),
-    },
-    {
-      id: "days_km",
-      header: t("rentals.overview.days_km"),
-      accessorFn: (r) => (r.method === "daily" ? Number(r.rental_days ?? 0) : Number(r.km_run ?? 0)),
-      meta: { filter: false },
-      cell: ({ row }) => {
-        const r = row.original;
-        return <span className="tabular-nums">{r.method === "daily" ? t("rentals.overview.days", { count: formatNumber(Number(r.rental_days ?? 0), 1) }) : r.km_run === null ? "—" : `${formatNumber(Number(r.km_run))} km`}</span>;
-      },
     },
     { id: "total_tzs", header: t("rentals.total"), accessorFn: (r) => Number(r.total_tzs ?? 0), meta: { filter: false }, cell: ({ row }) => <span className="tabular-nums">{formatTzs(row.original.total_tzs ?? 0)}</span> },
   ];

@@ -22,6 +22,7 @@ import { SignatureField, type SignatureValue } from "./signature-field";
 import { AttachmentsBox, StagedFilesContext, uploadAttachments, type StagedFiles } from "./attachments-box";
 import { SearchSelect, toSearchOptions } from "./search-select";
 import { FormActions } from "./form-actions";
+import type { PendingStep } from "./pending-stamp";
 import { RecordView, alignOf, display as displayValue, isMoney, shortLabel } from "./record-view";
 import { FileFallbackContext, useFileFallback } from "./file-fallback";
 import type { DocRef } from "./doc-button";
@@ -70,6 +71,8 @@ export type SchemaFormProps = {
   fileFallback?: Record<string, DocRef[]>;
   children?: React.ReactNode;
   submitLabel?: string;
+  /** The step of this request waiting on the signed-in person: their stamp on the details card. */
+  pendingStep?: PendingStep | null;
 };
 
 function tl(key: string | undefined) {
@@ -108,7 +111,7 @@ export function SchemaForm(props: SchemaFormProps) {
 /** Shared, so a form given no options keeps the same object between renders (no reset on each key). */
 const NO_OPTIONS: LoadedOptions = {};
 
-function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePath, cancelHref, readOnly, extra, revalidate, onSaved, children, submitLabel, startInEdit }: SchemaFormProps) {
+function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePath, cancelHref, readOnly, extra, revalidate, onSaved, children, submitLabel, startInEdit, pendingStep }: SchemaFormProps) {
   const router = useRouter();
   const dialog = React.useContext(RouteDialogContext);
   const schema = getSchema(schemaKey);
@@ -255,7 +258,7 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
       toast.error(res.error);
       return;
     }
-    toast.success(t("common.saved"));
+    toast.success(res.data.sentAt ? t("travel.auto_send.saved_sent") : t("common.saved"));
     clearDraft(draft);
     onSaved?.(res.data.id);
     setEditing(false);
@@ -274,7 +277,7 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
   if (saved && !editing) {
     return (
       <div className="space-y-6">
-        <RecordView schema={schema} sections={sections} values={defaults} record={record} ctx={ctx} recordId={record!.id as string} onEdit={canEdit ? () => setEditing(true) : undefined} />
+        <RecordView schema={schema} sections={sections} values={defaults} record={record} ctx={ctx} recordId={record!.id as string} onEdit={canEdit ? () => setEditing(true) : undefined} pending={pendingStep} />
         {children}
       </div>
     );

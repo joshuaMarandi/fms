@@ -1,4 +1,4 @@
-import { CalendarDays, Gauge, Settings2 } from "lucide-react";
+import { CalendarDays, Gauge, Settings2, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { HeaderDates } from "@/components/shell/header-tools";
 import { StatCard } from "@/components/patterns/stat-card";
@@ -48,9 +48,18 @@ export default async function Page({ searchParams }: PageProps<"/fleet/rentals">
     <>
       <HeaderDates defaultMonth />
       <PageHeader title={t("rentals.title")} description={t("rentals.description")} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard title={t("rentals.km.title")} value={formatTzs(km.total)} sub={t("rentals.overview.count_in", { count: formatNumber(km.count), label })} href="/fleet/rentals/km" icon={Gauge} tone="blue" />
         <StatCard title={t("rentals.daily.title")} value={formatTzs(daily.total)} sub={t("rentals.overview.count_in", { count: formatNumber(daily.count), label })} href="/fleet/rentals/daily" icon={CalendarDays} tone="green" />
+        {/* Total: KM based plus Daily, with both parts. */}
+        <StatCard
+          title={t("rentals.overview.total_cost")}
+          value={formatTzs(km.total + daily.total)}
+          sub={t("rentals.overview.total_parts", { km: formatTzs(km.total), daily: formatTzs(daily.total) })}
+          href="#rentals-table"
+          icon={Wallet}
+          tone="purple"
+        />
         <StatCard
           title={t("rentals.settings.title")}
           value={t("rentals.settings.count", { cards: formatNumber(cards ?? 0) })}
@@ -61,7 +70,7 @@ export default async function Page({ searchParams }: PageProps<"/fleet/rentals">
         />
       </div>
 
-      <Card>
+      <Card id="rentals-table" className="scroll-mt-20">
         <CardHeader>
           <CardTitle className="text-base">{t("rentals.overview.table_title", { label })}</CardTitle>
           <CardDescription>{t("rentals.overview.table_hint")}</CardDescription>

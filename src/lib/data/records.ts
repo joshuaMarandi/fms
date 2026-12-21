@@ -41,7 +41,7 @@ export type SaveInput = {
 };
 
 /** Insert or update a record plus its repeatable rows. RLS and triggers enforce permissions and rules. */
-export async function saveRecord(input: SaveInput): Promise<ActionResult<{ id: string }>> {
+export async function saveRecord(input: SaveInput): Promise<ActionResult<{ id: string; sentAt?: string | null }>> {
   const tables = await allowedTables();
   if (!tables.has(input.table)) return { ok: false, error: `Unknown table ${input.table}` };
   for (const c of input.children ?? []) if (!tables.has(c.childTable)) return { ok: false, error: `Unknown table ${c.childTable}` };
@@ -95,9 +95,16 @@ export async function saveRecord(input: SaveInput): Promise<ActionResult<{ id: s
     }
   }
 
+  // Travel coordination: the database sends the pickup details when the company switch is on.
+  let sentAt: string | null = null;
+  if (input.table === "travel_movements") {
+    const { data } = await supabase.rpc("travel_auto_send", { p_id: id });
+    sentAt = (data as string | null) ?? null;
+  }
+
   for (const p of input.revalidate ?? []) revalidatePath(p);
-  if (WORKFLOW_TABLES.has(input.table)) await sendMessagesSoon();
-  return { ok: true, data: { id: id! } };
+  if (WORKFLOW_TABLES.has(input.table) || sentAt) await sendMessagesSoon();
+  return { ok: true, data: { id: id!, sentAt } };
 }
 
 /** Soft delete: sets deleted_at; the database checks the delete permission. */

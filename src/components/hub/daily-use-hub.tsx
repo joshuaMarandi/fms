@@ -10,18 +10,29 @@ import { dueEvery } from "@/lib/throttle";
 import { createClient } from "@/lib/supabase/server";
 import { rangeFromParams } from "@/lib/date-range";
 import { daysFromNowISO, formatDate, formatNumber, formatTzs, todayISO } from "@/lib/utils";
+import { serviceRemark, SERVICE_REMARK_STYLE } from "@/lib/service-remarks";
 import { t } from "@/i18n";
 
-/** Next km service: overdue in red, within 500 km in amber, otherwise the km. */
+/** Next km service, with the km left (or overdue) under it. */
 function serviceCell(dueKm: number | null, currentKm: number | null): HubCell {
   if (dueKm === null || dueKm === undefined) return "—";
   const due = Number(dueKm);
   const label = `${formatNumber(due)} km`;
   if (currentKm === null || currentKm === undefined) return label;
   const left = due - Number(currentKm);
-  if (left <= 0) return { chip: { label, tone: "danger" } };
-  if (left <= 500) return { chip: { label, tone: "warning" } };
-  return label;
+  const remark = serviceRemark(left);
+  return {
+    text: label,
+    sub: left < 0 ? t("hub.service.overdue_by", { km: formatNumber(-left) }) : t("hub.service.km_left", { km: formatNumber(left) }),
+    subTone: remark === "stop" ? "danger" : remark === "book" ? "warning" : undefined,
+  };
+}
+
+/** Remarks: what to do from the km left (limits in lib/service-remarks). */
+function remarkCell(dueKm: number | null, currentKm: number | null): HubCell {
+  if (dueKm === null || dueKm === undefined || currentKm === null || currentKm === undefined) return null;
+  const remark = serviceRemark(Number(dueKm) - Number(currentKm));
+  return { badge: t(`hub.service.remark.${remark}`), className: SERVICE_REMARK_STYLE[remark] };
 }
 
 type Totals = { vehicle_id: string; records: number; trips: number; km: number; litres: number; cost: number; pending: number; first_date: string | null; last_date: string | null };
@@ -122,6 +133,7 @@ export async function DailyUseHub({ kind, searchParams }: { kind: "km_log" | "fu
           trips: formatNumber(num(tot?.trips)),
           km: `${formatNumber(num(tot?.km))} km`,
           next_service: serviceCell(nextService.get(r.id) ?? null, r.odometer_km),
+          remarks: remarkCell(nextService.get(r.id) ?? null, r.odometer_km),
         },
       };
     });
@@ -132,6 +144,7 @@ export async function DailyUseHub({ kind, searchParams }: { kind: "km_log" | "fu
       { key: "trips", label: "hub.col.trips", align: "right" },
       { key: "km", label: "hub.col.km_run", align: "right" },
       { key: "next_service", label: "fleet.next_service_km", align: "right" },
+      { key: "remarks", label: "hub.col.remarks" },
     ];
   } else if (kind === "fuel_log") {
     const pending = sumOf("pending");
@@ -218,7 +231,7 @@ export async function DailyUseHub({ kind, searchParams }: { kind: "km_log" | "fu
       <ViewAllMenu items={[{ href: `${path}?vehicle=all`, label: hubKind.label }]} />
       <HeaderDates first="month" defaultMonth />
       <HubSummary tiles={tiles} />
-      <VehicleHub vehicles={vehicles} kinds={[hubKind]} currentYear={cy} currentMonth={cm} columns={columns} exportAs={session.can(resource, "export") ? { filename: hubKind.key, title: hubKind.label } : undefined} />
+      <VehicleHub vehicles={vehicles} kinds={[hubKind]} currentYear={cy} currentMonth={cm} columns={columns} strongHead exportAs={session.can(resource, "export") ? { filename: hubKind.key, title: hubKind.label } : undefined} />
     </>
   );
 }

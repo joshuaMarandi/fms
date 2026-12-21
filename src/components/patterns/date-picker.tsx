@@ -33,7 +33,7 @@ export function DatePicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button id={id} type="button" variant="outline" disabled={disabled} className={cn("h-10 w-full justify-start font-normal", !value && "text-muted-foreground", className)}>
+        <Button id={id} type="button" variant="outline" disabled={disabled} className={cn("h-10 w-full justify-start font-normal border-input text-foreground hover:border-input hover:bg-muted/50 hover:text-foreground aria-expanded:bg-muted/50 dark:border-input", !value && "text-muted-foreground", className)}>
           <CalendarIcon className="size-4" aria-hidden="true" />
           {value ? formatDate(selected) : placeholder ?? t("common.pick_date")}
         </Button>

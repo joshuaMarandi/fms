@@ -51,7 +51,7 @@ export function SearchSelect({
           aria-expanded={open}
           aria-invalid={invalid}
           disabled={disabled}
-          className={cn("h-10 w-full justify-between px-3 font-normal", !selected && "text-muted-foreground", invalid && "border-destructive", className)}
+          className={cn("h-10 w-full justify-between px-3 font-normal border-input text-foreground hover:border-input hover:bg-muted/50 hover:text-foreground aria-expanded:bg-muted/50 dark:border-input", !selected && "text-muted-foreground", invalid && "border-destructive", className)}
         >
           <span className="truncate">{selected ? selected.label : placeholder ?? t("common.select_placeholder")}</span>
           <span className="ml-2 flex shrink-0 items-center gap-1">

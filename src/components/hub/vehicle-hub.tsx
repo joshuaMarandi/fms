@@ -19,7 +19,14 @@ import { hasKey, t } from "@/i18n";
 export type HubChip = { label: string; tone: ChipTone };
 
 /** A cell in the list view: plain text, or a coloured chip. */
-export type HubCell = string | { chip: HubChip; /** Small text under the chip, for example "12 days left". */ sub?: string } | null;
+export type HubCell =
+  | string
+  | { chip: HubChip; /** Small text under the chip, for example "12 days left". */ sub?: string }
+  /** A value with a small line under it (for example the next service km and the km left). */
+  | { text: string; sub: string; subTone?: ChipTone }
+  /** A solid coloured badge (classes for its colours). */
+  | { badge: string; className: string }
+  | null;
 
 /**
  * A column of the list view. registration, makeModel and status are built in; any other key is
@@ -89,6 +96,8 @@ function cellText(v: HubVehicle, key: string): string {
   }
   if (c === null || c === undefined) return "";
   if (typeof c === "string") return c;
+  if ("badge" in c) return c.badge;
+  if ("text" in c) return `${c.text} (${c.sub})`;
   return c.sub ? `${c.chip.label} (${c.sub})` : c.chip.label;
 }
 
@@ -103,6 +112,7 @@ export function VehicleHub({
   columns = DEFAULT_COLUMNS,
   listNote,
   exportAs,
+  strongHead,
 }: {
   vehicles: HubVehicle[];
   kinds: HubKind[];
@@ -112,6 +122,8 @@ export function VehicleHub({
   listNote?: string;
   /** Export the vehicles shown (Excel, PDF, CSV) with the list columns; omitted: no export. */
   exportAs?: { filename: string; title: string };
+  /** Larger, bold, black table headings (Daily km log, Fuel log). */
+  strongHead?: boolean;
 }) {
   const router = useRouter();
   const [view, setView] = React.useState<"cards" | "list">("cards");
@@ -230,10 +242,10 @@ export function VehicleHub({
         <div className="page-card overflow-x-auto">
           {listNote ? <p className="border-b px-4 py-2 text-xs text-muted-foreground">{listNote}</p> : null}
           <table className="w-full min-w-160 text-sm">
-            <thead className="bg-muted/50 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <thead className={cn("bg-muted/50 text-left", strongHead ? "text-sm text-foreground" : "text-xs font-medium tracking-wide text-muted-foreground uppercase")}>
               <tr>
                 {columns.map((c) => (
-                  <th key={c.key} scope="col" className={cn("px-4 py-2.5 font-medium", c.align === "right" && "text-right")}>
+                  <th key={c.key} scope="col" className={cn("px-4 py-2.5", strongHead ? "text-[0.95rem] font-bold text-foreground" : "font-medium", c.align === "right" && "text-right")}>
                     {t(c.label)}
                   </th>
                 ))}
@@ -584,6 +596,14 @@ function MonthPicker({ vehicleId, kind, currentYear, currentMonth, onBack, onPic
 function Cell({ value }: { value: HubCell }) {
   if (value === null || value === "") return <span className="text-muted-foreground">—</span>;
   if (typeof value === "string") return <>{value}</>;
+  if ("badge" in value) return <span className={cn("inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap", value.className)}>{value.badge}</span>;
+  if ("text" in value)
+    return (
+      <span className="inline-flex flex-col items-end gap-0.5">
+        <span>{value.text}</span>
+        <span className={cn("text-xs", value.subTone === "danger" ? "font-semibold text-danger" : value.subTone === "warning" ? "font-semibold text-warning" : "text-muted-foreground")}>{value.sub}</span>
+      </span>
+    );
   const chip = <StatusChip status="hub" tone={value.chip.tone} label={value.chip.label} />;
   if (!value.sub) return chip;
   return (

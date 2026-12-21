@@ -332,9 +332,10 @@ const travelColumns = (direction: "departure" | "arrival"): ColumnSpec[] => [
   ...(direction === "arrival" ? ([{ key: "host", header: "travel.host" }] as ColumnSpec[]) : []),
   { key: "driver.full_name", header: "inspections.driver" },
   { key: "driver.phone", header: "admin.outstation.phone" },
-  { key: "vehicle_name", header: "inspections.vehicle" },
-  { key: "vehicle.registration", header: "travel.reg" },
-  { key: "notified_at", header: "travel.sent_to_traveller", type: "datetime" },
+  { key: "vehicle.registration", header: "fleet.reg" },
+  { key: "vehicle_name", header: "fleet.make_model" },
+  // Sent to traveller: Sent (green) or Not sent (red).
+  { key: "notified_at", header: "travel.sent_to_traveller", type: "sent" },
 ];
 
 const travelModule = (direction: "departure" | "arrival"): ModuleDef => ({
