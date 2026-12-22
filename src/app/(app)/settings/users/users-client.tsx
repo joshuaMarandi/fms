@@ -17,7 +17,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { DataTable } from "@/components/patterns/data-table";
 import { StatusChip } from "@/components/patterns/status-chip";
 import { SearchSelect } from "@/components/patterns/search-select";
-import { inviteUser, setAdminCeiling, setUserActive, setUserRoles, updateUserProfile } from "./actions";
+import { deleteUser, inviteUser, setAdminCeiling, setUserActive, setUserRoles, updateUserProfile } from "./actions";
+import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
 import { hasKey, t } from "@/i18n";
 
 export type RoleOption = { id: string; name: string; is_system: boolean; is_owner: boolean; is_admin: boolean; company_id: string | null };
@@ -290,6 +291,25 @@ function EditUserSheet({ user, roles, modules, drivers, isOwner, onClose }: { us
             </Field>
           ) : null}
           <div className="flex justify-end gap-2">
+            <ConfirmDialog
+              trigger={
+                <Button variant="destructive" className="mr-auto" disabled={busy}>
+                  {t("settings.users.delete")}
+                </Button>
+              }
+              title={t("settings.users.delete_title", { name: user.full_name })}
+              description={t("settings.users.delete_description")}
+              destructive
+              confirmLabel={t("settings.users.delete")}
+              onConfirm={async () => {
+                const res = await deleteUser(user.id);
+                if (!res.ok) toast.error(res.error);
+                else {
+                  toast.success(t("settings.users.deleted"));
+                  onClose();
+                }
+              }}
+            />
             <Button variant="outline" onClick={onClose}>
               {t("common.cancel")}
             </Button>

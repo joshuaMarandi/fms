@@ -492,7 +492,7 @@ export const miscExpenses: ModuleDef = {
     latestPer: "vehicle_id",
     latestInRange: true,
     latestSum: ["amount_tzs"],
-    totals: ["records_count", "amount_tzs_total"],
+    // No Total row under the table (one line per vehicle).
     derive: (r) => {
       const v = r.vehicle as { make?: string | null; model?: string | null } | null;
       return { make_model: [v?.make, v?.model].filter(Boolean).join(" ") };

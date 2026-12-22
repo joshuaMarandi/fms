@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { ActionResult } from "@/lib/data/records";
 import { inviteUserServer } from "@/lib/users/invite";
 
@@ -80,5 +81,17 @@ export async function setAdminCeiling(userId: string, resourceKeys: string[]): P
     }
   }
   revalidatePath("/settings/users");
+  return { ok: true, data: null };
+}
+
+/** Delete a user: the database check and unlinking first, then the login account. */
+export async function deleteUser(userId: string): Promise<ActionResult<null>> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_company_user", { p_user: userId });
+  if (error) return { ok: false, error: error.message, hint: error.hint ?? undefined };
+  const { error: authErr } = await createAdminClient().auth.admin.deleteUser(userId);
+  if (authErr && authErr.status !== 404) return { ok: false, error: `The user was removed, but the login account could not be deleted: ${authErr.message}` };
+  revalidatePath("/settings/users");
+  revalidatePath("/platform/users");
   return { ok: true, data: null };
 }
