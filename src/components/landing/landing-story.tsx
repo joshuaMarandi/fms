@@ -47,7 +47,7 @@ function SampleCard({ sample, on }: { sample: StorySample; on: boolean }) {
           <span className="truncate text-xs font-semibold tracking-wide text-white/90">{sample.title}</span>
         </div>
         <table className="w-full text-left text-xs">
-          <thead className="text-[10px] tracking-wide text-[#7fc3b2] uppercase">
+          <thead className="head-keep text-[10px] tracking-wide text-[#7fc3b2] uppercase">
             <tr>
               {sample.columns.map((c) => (
                 <th key={c} scope="col" className="px-3 py-1.5 font-semibold">

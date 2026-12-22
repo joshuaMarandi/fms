@@ -380,7 +380,7 @@ export function RecordView({
               <div className="flex flex-col-reverse items-stretch gap-4 sm:flex-row sm:items-start">
                 <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{items}</dl>
                 {/* The authoriser's stamp: what this request asks of them. */}
-                <PendingStamp pending={stamp} className="w-full shrink-0 self-center sm:w-56 sm:-rotate-[4deg]" />
+                <PendingStamp pending={stamp} className="w-full max-w-72 shrink-0 self-center sm:w-64 sm:-rotate-[4deg]" />
               </div>
             ) : seal ? (
               <div className="flex items-start gap-4">

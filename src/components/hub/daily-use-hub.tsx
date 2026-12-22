@@ -231,7 +231,7 @@ export async function DailyUseHub({ kind, searchParams }: { kind: "km_log" | "fu
       <ViewAllMenu items={[{ href: `${path}?vehicle=all`, label: hubKind.label }]} />
       <HeaderDates first="month" defaultMonth />
       <HubSummary tiles={tiles} />
-      <VehicleHub vehicles={vehicles} kinds={[hubKind]} currentYear={cy} currentMonth={cm} columns={columns} strongHead exportAs={session.can(resource, "export") ? { filename: hubKind.key, title: hubKind.label } : undefined} />
+      <VehicleHub vehicles={vehicles} kinds={[hubKind]} currentYear={cy} currentMonth={cm} columns={columns} exportAs={session.can(resource, "export") ? { filename: hubKind.key, title: hubKind.label } : undefined} />
     </>
   );
 }

@@ -81,7 +81,7 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
   }
 
   // Requests: the stamp for the person it waits on, and everyone who acted on it.
-  const [pendingStep, actions] = record && def.isRequest ? await Promise.all([loadPendingStep(def.table, record.id as string), loadRequestActions(def.table, record.id as string)]) : [null, []];
+  const [pendingStep, actions] = record && def.isRequest ? await Promise.all([loadPendingStep(def.table, def.resource, record, { userId: session.userId, can: (r, act) => session.can(r, act) }), loadRequestActions(def.table, record.id as string)]) : [null, []];
 
   const canApproveOrEdit = session.can(def.resource, "edit") || session.can(def.resource, "approve");
   const showApproval = def.isRequest && record;

@@ -162,5 +162,8 @@
   "history.via_link": "Kwa kiungo cha barua pepe",
   "history.unknown": "Haijulikani",
   "history.signed": "Imesainiwa",
-  "history.signature_of": "Sahihi ya {name}"
+  "history.signature_of": "Sahihi ya {name}",
+  "stamp.awaiting_your": "Linasubiri",
+  "stamp.word_approval": "Idhini yako",
+  "stamp.word_verification": "Uhakiki wako"
 }

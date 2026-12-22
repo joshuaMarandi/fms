@@ -112,7 +112,6 @@ export function VehicleHub({
   columns = DEFAULT_COLUMNS,
   listNote,
   exportAs,
-  strongHead,
 }: {
   vehicles: HubVehicle[];
   kinds: HubKind[];
@@ -122,8 +121,6 @@ export function VehicleHub({
   listNote?: string;
   /** Export the vehicles shown (Excel, PDF, CSV) with the list columns; omitted: no export. */
   exportAs?: { filename: string; title: string };
-  /** Larger, bold, black table headings (Daily km log, Fuel log). */
-  strongHead?: boolean;
 }) {
   const router = useRouter();
   const [view, setView] = React.useState<"cards" | "list">("cards");
@@ -242,10 +239,10 @@ export function VehicleHub({
         <div className="page-card overflow-x-auto">
           {listNote ? <p className="border-b px-4 py-2 text-xs text-muted-foreground">{listNote}</p> : null}
           <table className="w-full min-w-160 text-sm">
-            <thead className={cn("bg-muted/50 text-left", strongHead ? "text-sm text-foreground" : "text-xs font-medium tracking-wide text-muted-foreground uppercase")}>
+            <thead className="bg-muted/50 text-left text-sm text-foreground">
               <tr>
                 {columns.map((c) => (
-                  <th key={c.key} scope="col" className={cn("px-4 py-2.5", strongHead ? "text-[0.95rem] font-bold text-foreground" : "font-medium", c.align === "right" && "text-right")}>
+                  <th key={c.key} scope="col" className={cn("px-4 py-2.5 text-[0.95rem] font-bold text-foreground", c.align === "right" && "text-right")}>
                     {t(c.label)}
                   </th>
                 ))}

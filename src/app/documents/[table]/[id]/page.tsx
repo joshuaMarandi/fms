@@ -160,7 +160,7 @@ export default async function RequestDocumentPage({ params }: PageProps<"/docume
               Method: <strong className="text-[#17211e]">{r.jmp_method === "manual" ? "Manual (prepared and signed on paper, then uploaded)" : "Automatic (signed in the system)"}</strong>
             </p>
             <table className="w-full border-collapse text-[12.5px]">
-              <thead>
+              <thead className="head-keep">
                 <tr className="border-b-2 border-[#0f3d34] text-left text-[11px] tracking-wide text-[#0f3d34] uppercase">
                   <th className="py-1.5 pr-2">Step</th>
                   <th className="py-1.5 pr-2">Result</th>

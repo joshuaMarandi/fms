@@ -224,7 +224,7 @@ export function RosterBoard({
       ) : (
         <div className="overflow-x-auto rounded-lg border border-[#b4c0d6] bg-white text-[#17211e]">
           <table className="w-max min-w-full border-collapse text-[13px]" style={{ fontFamily: "Calibri, Arial, Helvetica, sans-serif" }}>
-            <thead>
+            <thead className="head-keep">
               {/* Title band and shift line, as on the sheet */}
               <tr>
                 <th colSpan={3} className="sticky left-0 z-20 border border-[#b4c0d6] bg-white" />

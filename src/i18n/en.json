@@ -3423,5 +3423,8 @@
   "history.via_link": "By email link",
   "history.unknown": "Unknown",
   "history.signed": "Signed",
-  "history.signature_of": "Signature of {name}"
+  "history.signature_of": "Signature of {name}",
+  "stamp.awaiting_your": "Awaiting your",
+  "stamp.word_approval": "Approval",
+  "stamp.word_verification": "Verification"
 }

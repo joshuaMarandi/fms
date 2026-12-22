@@ -588,3 +588,11 @@ thead th button {
   color: #17211e;
   border-color: transparent;
 }
+
+/* Table headings everywhere: bold and black (unlayered, so it wins over any muted or medium class on a
+   heading). Tables with their own heading colours (the roster sheet, printed documents, the landing
+   page) opt out with .head-keep. */
+thead:not(.head-keep) th {
+  color: var(--foreground);
+  font-weight: 700;
+}

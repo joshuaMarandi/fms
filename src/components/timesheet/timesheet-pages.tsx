@@ -406,12 +406,13 @@ export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { emp
 
 /** Below the days: every signature of the month, and the decision (fleet manager, then HOD). */
 async function TimesheetDecision({ sheet, employee, lastDay }: { sheet: Sheet; employee: string; lastDay: string }) {
+  const session = await requirePermission("expenses.timesheet", "view");
   const supabase = await createClient();
   const [{ data: offs }, { data: link }, { data: approver }, pending, actions] = await Promise.all([
     supabase.from("approval_signoffs").select("step, signer_name, signer_position, signature, created_at").eq("table_name", "timesheets").eq("record_id", sheet.id).order("created_at"),
     supabase.from("driver_confirmations").select("created_at, expires_at, confirmed_at").eq("table_name", "timesheets").eq("record_id", sheet.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     sheet.approved_by ? supabase.from("profiles").select("full_name, job_title").eq("id", sheet.approved_by).maybeSingle() : Promise.resolve({ data: null }),
-    loadPendingStep("timesheets", sheet.id),
+    loadPendingStep("timesheets", "expenses.timesheet", sheet as unknown as Record<string, unknown>, { userId: session.userId, can: (r, act) => session.can(r, act) }),
     loadRequestActions("timesheets", sheet.id),
   ]);
   type Off = StepSignoff & { signer_position: string | null; signature: Sig };
@@ -433,7 +434,7 @@ async function TimesheetDecision({ sheet, employee, lastDay }: { sheet: Sheet; e
           {t("timesheet.decision")}
         </h2>
         {/* The authoriser's stamp: shown only to the person the month waits on. */}
-        {pending ? <PendingStamp pending={pending} className="w-56 -rotate-[4deg]" /> : null}
+        {pending ? <PendingStamp pending={pending} className="w-64 -rotate-[4deg]" /> : null}
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="grid content-start gap-3 sm:grid-cols-3 lg:col-span-2">
