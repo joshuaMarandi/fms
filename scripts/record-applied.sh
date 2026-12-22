@@ -93,6 +93,22 @@ marker() {
     20270105006200_*) fn "row_access_fast(grant_scope,uuid,uuid,uuid,text,uuid,uuid,uuid,text)" ;;
     20270106006300_*) tbl service_providers ;;
     20270107006400_*) col maintenance_cost_lines parts ;;
+    20270108006700_*) tbl training_course_types ;;
+    20270108006800_*) tbl vehicle_documents ;;
+    20270108007000_*) tbl vehicle_rentals ;;
+    20270115007100_*) col leave_categories days_entitled ;;
+    20270116007200_*) tbl rental_companies ;;
+    # 20270116007300 and 7400 (first chats) have no marker: 7500 drops their tables again.
+    20270117007500_*) fn "chat_my_trips(text,text,integer)" ;;
+    20270117007600_*) col km_log_trips departed_at ;;
+    20270117007700_*) fn "driver_vehicle_choices()" ;;
+    20270117007800_*) fn "trip_position_ok(double precision,double precision,numeric)" ;;
+    20270117008000_*) fn "purge_old_travel_records()" ;;
+    20270117008100_*) col rental_rate_cards km_cost_depreciation_tzs ;;
+    20270117008300_*) fn "person_role_label(uuid)" ;;
+    20270117008400_*) col profiles attention_session ;;
+    20270117008500_*) fn "travel_auto_send(uuid)" ;;
+    20270117008600_*) fn "my_pending_step(text,uuid)" ;;
     *) echo "" ;;
   esac
 }
