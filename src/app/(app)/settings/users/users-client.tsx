@@ -178,7 +178,7 @@ function EditUserSheet({ user, roles, modules, drivers, isOwner, onClose }: { us
   const [primary, setPrimary] = React.useState(user.primary_role_id ?? "");
   const [extra, setExtra] = React.useState<string[]>(user.extra_role_ids);
   const [active, setActive] = React.useState(user.is_active);
-  const [profile, setProfile] = React.useState({ job_title: user.job_title ?? "", department: user.department ?? "", driver_id: user.driver_id ?? "", phone: user.phone ?? "", sex: (user.sex ?? "") as "" | "male" | "female" });
+  const [profile, setProfile] = React.useState({ full_name: user.full_name ?? "", job_title: user.job_title ?? "", department: user.department ?? "", driver_id: user.driver_id ?? "", phone: user.phone ?? "", sex: (user.sex ?? "") as "" | "male" | "female" });
   const [ceiling, setCeiling] = React.useState<string[]>(user.ceiling);
   const [busy, setBusy] = React.useState(false);
 
@@ -186,6 +186,10 @@ function EditUserSheet({ user, roles, modules, drivers, isOwner, onClose }: { us
   const label = (key: string, name: string) => (hasKey(`resource.${key}`) ? t(`resource.${key}`) : name);
 
   async function save() {
+    if (!profile.full_name.trim()) {
+      toast.error(t("settings.users.name_required"));
+      return;
+    }
     if (!profile.sex) {
       toast.error(t("settings.users.sex_required"));
       return;
@@ -194,7 +198,7 @@ function EditUserSheet({ user, roles, modules, drivers, isOwner, onClose }: { us
     const results = await Promise.all([
       setUserRoles(user.id, primary, extra),
       setUserActive(user.id, active),
-      updateUserProfile(user.id, { job_title: profile.job_title || null, department: profile.department || null, driver_id: profile.driver_id || null, phone: profile.phone || null, sex: profile.sex || null }),
+      updateUserProfile(user.id, { full_name: profile.full_name.trim(), job_title: profile.job_title || null, department: profile.department || null, driver_id: profile.driver_id || null, phone: profile.phone || null, sex: profile.sex || null }),
       isOwner && primaryIsAdmin ? setAdminCeiling(user.id, ceiling) : Promise.resolve({ ok: true as const, data: null }),
     ]);
     setBusy(false);
@@ -249,6 +253,10 @@ function EditUserSheet({ user, roles, modules, drivers, isOwner, onClose }: { us
             </div>
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
+            <Field className="sm:col-span-2">
+              <FieldLabel htmlFor="u-name">{t("settings.users.name")}</FieldLabel>
+              <Input id="u-name" required value={profile.full_name} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} className="h-10" />
+            </Field>
             <Field>
               <FieldLabel htmlFor="u-job">{t("settings.users.job_title")}</FieldLabel>
               <Input id="u-job" value={profile.job_title} onChange={(e) => setProfile({ ...profile, job_title: e.target.value })} className="h-10" />

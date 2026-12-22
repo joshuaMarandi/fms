@@ -3,16 +3,16 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { LogIn, Pause, Play, UserPlus } from "lucide-react";
+import { LogIn, Pause, Play, Trash2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
-import { enterCompany, inviteCompanyAdmin, setCompanyStatus } from "../../actions";
+import { deleteCompany, enterCompany, inviteCompanyAdmin, setCompanyStatus } from "../../actions";
 import { t } from "@/i18n";
 
-export function CompanyActions({ companyId, status }: { companyId: string; status: string }) {
+export function CompanyActions({ companyId, companyName, status }: { companyId: string; companyName: string; status: string }) {
   const router = useRouter();
   const [entering, startEnter] = React.useTransition();
   const live = status === "active" || status === "trial";
@@ -50,6 +50,7 @@ export function CompanyActions({ companyId, status }: { companyId: string; statu
           <Play /> {t("platform.companies.activate")}
         </Button>
       )}
+      <DeleteCompanyButton companyId={companyId} companyName={companyName} />
     </>
   );
 }
@@ -104,6 +105,62 @@ export function InviteAdminButton({ companyId, defaults }: { companyId: string; 
               </Button>
               <Button type="submit" disabled={busy}>
                 {t("platform.companies.invite_admin")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** Delete the company with all its records and users. The owner types the name to confirm. */
+function DeleteCompanyButton({ companyId, companyName }: { companyId: string; companyName: string }) {
+  const router = useRouter();
+  const [open, setOpen] = React.useState(false);
+  const [typed, setTyped] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const matches = typed.trim().toLowerCase() === companyName.trim().toLowerCase();
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!matches) return;
+    setBusy(true);
+    const res = await deleteCompany(companyId, typed);
+    setBusy(false);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    if (res.data.loginErrors > 0) toast.warning(t("platform.companies.delete_login_errors", { count: res.data.loginErrors }));
+    else toast.success(t("platform.companies.deleted"));
+    setOpen(false);
+    router.push("/platform/companies");
+    router.refresh();
+  }
+
+  return (
+    <>
+      <Button variant="destructive" className="h-10" onClick={() => { setTyped(""); setOpen(true); }}>
+        <Trash2 /> {t("platform.companies.delete")}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("platform.companies.delete_title", { name: companyName })}</DialogTitle>
+            <DialogDescription>{t("platform.companies.delete_description")}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submit} className="space-y-4">
+            <Field>
+              <FieldLabel htmlFor="dc-name">{t("platform.companies.delete_type_name", { name: companyName })}</FieldLabel>
+              <Input id="dc-name" autoComplete="off" className="h-10" value={typed} onChange={(e) => setTyped(e.target.value)} />
+            </Field>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" variant="destructive" disabled={busy || !matches}>
+                {busy ? t("platform.companies.deleting") : t("platform.companies.delete")}
               </Button>
             </DialogFooter>
           </form>

@@ -70,7 +70,7 @@ export default async function CompanyDetailPage({ params }: PageProps<"/platform
         actions={
           <>
             <CompanyStatusChip status={c.status as CompanyStatus} />
-            <CompanyActions companyId={id} status={c.status as CompanyStatus} />
+            <CompanyActions companyId={id} companyName={c.name as string} status={c.status as CompanyStatus} />
           </>
         }
       />

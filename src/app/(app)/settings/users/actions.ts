@@ -52,8 +52,9 @@ export async function setUserActive(userId: string, active: boolean): Promise<Ac
   return { ok: true, data: null };
 }
 
-export async function updateUserProfile(userId: string, values: { job_title?: string | null; department?: string | null; driver_id?: string | null; phone?: string | null; sex?: "male" | "female" | null }): Promise<ActionResult<null>> {
+export async function updateUserProfile(userId: string, values: { full_name?: string; job_title?: string | null; department?: string | null; driver_id?: string | null; phone?: string | null; sex?: "male" | "female" | null }): Promise<ActionResult<null>> {
   const supabase = await createClient();
+  if (values.full_name !== undefined && !values.full_name.trim()) return { ok: false, error: "Name is required." };
   const { error } = await supabase.from("profiles").update(values).eq("id", userId);
   if (error) return { ok: false, error: error.message };
   revalidatePath("/settings/users");

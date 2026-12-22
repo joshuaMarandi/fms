@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { ActionResult } from "@/lib/data/records";
 import { inviteUserServer } from "@/lib/users/invite";
 import { sendMail } from "@/lib/email/mailer";
@@ -148,6 +149,36 @@ export async function setCompanyStatus(id: string, status: CompanyInput["status"
     revalidatePath("/platform/companies");
     revalidatePath(`/platform/companies/${id}`);
     return { ok: true, data: null };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * Delete a company for good: all its records, its users' profiles (in the database function)
+ * and then their login accounts. The owner types the company name to confirm.
+ */
+export async function deleteCompany(id: string, typedName: string): Promise<ActionResult<{ loginErrors: number }>> {
+  try {
+    const supabase = await ownerClient();
+    const { data: company } = await supabase.from("companies").select("name").eq("id", id).maybeSingle();
+    if (!company) return { ok: false, error: "Company not found." };
+    if (typedName.trim().toLowerCase() !== String((company as { name: string }).name).trim().toLowerCase()) {
+      return { ok: false, error: "The name you typed does not match the company name." };
+    }
+    const { data: userIds, error } = await supabase.rpc("platform_delete_company", { p_company: id });
+    if (error) return fail(error);
+    // Login accounts: the profiles are already gone, so remove the auth users too (frees their emails).
+    const admin = createAdminClient();
+    let loginErrors = 0;
+    for (const uid of (userIds ?? []) as string[]) {
+      const { error: authErr } = await admin.auth.admin.deleteUser(uid);
+      if (authErr && authErr.status !== 404) loginErrors++;
+    }
+    revalidatePath("/platform");
+    revalidatePath("/platform/companies");
+    revalidatePath("/platform/users");
+    return { ok: true, data: { loginErrors } };
   } catch (e) {
     return fail(e);
   }
