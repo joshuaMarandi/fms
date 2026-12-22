@@ -949,7 +949,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       const [{ data: usage }, { data: cats }, { data: person }] = await Promise.all([
         supabase.rpc("leave_usage"),
         supabase.from("leave_categories").select("id, name, days_entitled, applies_to, is_active, sort_order").is("deleted_at", null),
-        supabase.from("profiles").select("sex, driver:drivers(sex)").eq("id", record.employee_id as string).maybeSingle(),
+        supabase.from("profiles").select("sex, driver:drivers!profiles_driver_fk(sex)").eq("id", record.employee_id as string).maybeSingle(),
       ]);
       const pr = person as { sex?: string | null; driver?: { sex?: string | null } | { sex?: string | null }[] | null } | null;
       const drv = Array.isArray(pr?.driver) ? pr?.driver[0] : pr?.driver;
