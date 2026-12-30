@@ -21,16 +21,21 @@ function friendly(e: PgError): ActionResult<never> {
   return { ok: false, error: message, hint };
 }
 
-const tableCache: { list: Set<string> | null; at: number } = { list: null, at: 0 };
+const tableCache: { list: Set<string> | null; requests: Set<string>; at: number } = { list: null, requests: new Set(), at: 0 };
 
 async function allowedTables() {
   if (tableCache.list && Date.now() - tableCache.at < 60_000) return tableCache.list;
   const supabase = await createClient();
-  const { data } = await supabase.from("table_resources").select("table_name");
-  tableCache.list = new Set((data ?? []).map((r: { table_name: string }) => r.table_name));
+  const { data } = await supabase.from("table_resources").select("table_name, is_request");
+  const rows = (data ?? []) as { table_name: string; is_request: boolean | null }[];
+  tableCache.list = new Set(rows.map((r) => r.table_name));
+  tableCache.requests = new Set(rows.filter((r) => r.is_request).map((r) => r.table_name));
   tableCache.at = Date.now();
   return tableCache.list;
 }
+
+/** Requests are submitted on save (no draft step). Timesheets keep their own send-and-sign flow. */
+const SUBMIT_ON_SAVE_EXCLUDED = new Set(["timesheets"]);
 
 export type SaveInput = {
   table: string;
@@ -41,7 +46,7 @@ export type SaveInput = {
 };
 
 /** Insert or update a record plus its repeatable rows. RLS and triggers enforce permissions and rules. */
-export async function saveRecord(input: SaveInput): Promise<ActionResult<{ id: string; sentAt?: string | null }>> {
+export async function saveRecord(input: SaveInput): Promise<ActionResult<{ id: string; sentAt?: string | null; submitted?: boolean; submitError?: string }>> {
   const tables = await allowedTables();
   if (!tables.has(input.table)) return { ok: false, error: `Unknown table ${input.table}` };
   for (const c of input.children ?? []) if (!tables.has(c.childTable)) return { ok: false, error: `Unknown table ${c.childTable}` };
@@ -102,9 +107,22 @@ export async function saveRecord(input: SaveInput): Promise<ActionResult<{ id: s
     sentAt = (data as string | null) ?? null;
   }
 
+  // A request goes straight to Submitted when it is saved as a draft (new) or after a rejection.
+  let submitted = false;
+  let submitError: string | undefined;
+  if (tableCache.requests.has(input.table) && !SUBMIT_ON_SAVE_EXCLUDED.has(input.table)) {
+    const { data: row } = await supabase.from(input.table).select("status").eq("id", id).maybeSingle();
+    const status = (row as { status?: string } | null)?.status;
+    if (status === "draft" || status === "rejected") {
+      const { error } = await supabase.rpc("submit_request", { p_table: input.table, p_id: id });
+      if (error) submitError = error.message;
+      else submitted = true;
+    }
+  }
+
   for (const p of input.revalidate ?? []) revalidatePath(p);
-  if (WORKFLOW_TABLES.has(input.table) || sentAt) await sendMessagesSoon();
-  return { ok: true, data: { id: id!, sentAt } };
+  if (WORKFLOW_TABLES.has(input.table) || sentAt || submitted) await sendMessagesSoon();
+  return { ok: true, data: { id: id!, sentAt, submitted, submitError } };
 }
 
 /** Soft delete: sets deleted_at; the database checks the delete permission. */

@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { ActionResult } from "@/lib/data/records";
 import { inviteUserServer } from "@/lib/users/invite";
 
-export async function inviteUser(input: { email: string; full_name: string; phone?: string; role_id: string; job_title?: string; department?: string; sex?: "male" | "female" | null }): Promise<ActionResult<{ id: string }>> {
+export async function inviteUser(input: { email: string; full_name: string; phone?: string; role_id: string; job_title?: string; department?: string; sex?: "male" | "female" | null }): Promise<ActionResult<{ id: string; driverId?: string | null }>> {
   const res = await inviteUserServer(input);
   if (res.ok) revalidatePath("/settings/users");
   return res;

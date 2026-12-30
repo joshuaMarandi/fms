@@ -31,3 +31,11 @@ export async function loadRequestActions(table: string, id: string): Promise<Req
   if (error || !Array.isArray(data)) return [];
   return data as RequestAction[];
 }
+
+/** The position (role) of whoever takes the next action, for the requester to see; null when none. */
+export async function loadNextPositions(table: string, id: string): Promise<string[] | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("next_action_positions", { p_table: table, p_id: id });
+  if (error || !Array.isArray(data) || !data.length) return null;
+  return data as string[];
+}

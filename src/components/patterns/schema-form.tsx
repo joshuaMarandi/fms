@@ -258,7 +258,8 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
       toast.error(res.error);
       return;
     }
-    toast.success(res.data.sentAt ? t("travel.auto_send.saved_sent") : t("common.saved"));
+    if (res.data.submitError) toast.warning(t("form.saved_not_submitted", { error: res.data.submitError }));
+    else toast.success(res.data.sentAt ? t("travel.auto_send.saved_sent") : res.data.submitted ? t("form.saved_submitted") : t("common.saved"));
     clearDraft(draft);
     onSaved?.(res.data.id);
     setEditing(false);

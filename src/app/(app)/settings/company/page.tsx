@@ -7,6 +7,7 @@ import { FuelPriceCard, type FuelPrice } from "./fuel-price-card";
 import { JmpMethodCard } from "./jmp-method-card";
 import { TravelRetentionCard } from "./travel-retention-card";
 import { TravelAutoSendCard } from "./travel-auto-send-card";
+import { PickupReminderCard } from "./pickup-reminder-card";
 import { FinanceEmailsCard } from "./finance-emails-card";
 import { ServiceRulesCard, type ServiceRule } from "./service-rules-card";
 import { ShiftsCard, type ShiftRow } from "./shifts-card";
@@ -57,6 +58,13 @@ export default async function CompanyPage() {
       <TrainingCoursesCard companyId={companyId} courses={((trainingRows ?? []) as Record<string, unknown>[]).map(courseFromRow)} canEdit={session.can("settings.company", "edit")} />
       <ServiceProvidersCard companyId={companyId} providers={(providers ?? []) as ServiceProvider[]} canEdit={session.can("settings.company", "edit")} />
       <FinanceEmailsCard emails={((company as { settings?: { finance_emails?: unknown } } | null)?.settings?.finance_emails as string[] | undefined)?.filter((e) => typeof e === "string") ?? []} canEdit={session.can("settings.company", "edit")} />
+      <PickupReminderCard
+        minutes={(() => {
+          const m = (company as { settings?: { pickup_reminder_minutes?: unknown } } | null)?.settings?.pickup_reminder_minutes;
+          return typeof m === "number" && m >= 0 ? m : 10;
+        })()}
+        canEdit={session.can("settings.company", "edit")}
+      />
       <TravelAutoSendCard
         on={(company as { settings?: { travel_auto_send?: unknown } } | null)?.settings?.travel_auto_send !== false}
         canEdit={session.can("settings.company", "edit")}

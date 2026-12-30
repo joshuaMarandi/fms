@@ -31,10 +31,11 @@ export type InviteInput = {
  * 4. The app sends the invitation email through SMTP.
  * If step 3 or 4 fails the new auth user is removed again, so the invite can simply be retried.
  */
-export async function inviteUserServer(input: InviteInput): Promise<ActionResult<{ id: string }>> {
+export async function inviteUserServer(input: InviteInput): Promise<ActionResult<{ id: string; driverId?: string | null }>> {
   const email = input.email.trim().toLowerCase();
   const fullName = input.full_name.trim();
-  if (!email || !fullName || !input.role_id) return { ok: false, error: "Name, email and role are required." };
+  if (!email || !fullName || !input.role_id) return { ok: false, error: "Name, email and role are required." };
+
 
   const caller = await createClient();
   const { data: claims } = await caller.auth.getClaims();
@@ -103,6 +104,23 @@ export async function inviteUserServer(input: InviteInput): Promise<ActionResult
     return { ok: false, error: roleErr.message, hint: roleErr.hint ?? undefined };
   }
 
+  // A Driver: they also go on the drivers list (Fleet > Drivers), linked to this login. The app then
+  // opens that record so the rest of the driver's details are filled in.
+  let driverId: string | null = null;
+  const roleNameRaw = (role as { name: string } | null)?.name ?? "";
+  if (companyId && /^driver$/i.test(roleNameRaw.trim())) {
+    const { data: drv, error: drvErr } = await admin
+      .from("drivers")
+      .insert({ company_id: companyId, profile_id: newId, full_name: fullName, email, phone: input.phone ?? null, sex: input.sex ?? null, department: input.department ?? null, job_title: input.job_title || "Driver", created_by: callerId })
+      .select("id")
+      .single();
+    if (drvErr) console.error("[invite driver]", drvErr.message);
+    else {
+      driverId = (drv as { id: string }).id;
+      await admin.from("profiles").update({ driver_id: driverId }).eq("id", newId);
+    }
+  }
+
   const companyName = (company as { name: string } | null)?.name ?? (asOwner ? (process.env.MAIL_FROM_NAME ?? "Fleet Management System") : "your company");
   const roleName = (role as { name: string } | null)?.name ?? "User";
   const invitedBy = me?.full_name || "Your administrator";
@@ -135,5 +153,5 @@ export async function inviteUserServer(input: InviteInput): Promise<ActionResult
     }
   }
 
-  return { ok: true, data: { id: newId } };
+  return { ok: true, data: { id: newId, driverId } };
 }

@@ -1,5 +1,5 @@
 import type { ColumnSpec, ModuleDef } from "./types";
-import type { Field } from "@/lib/forms/schema";
+import type { Field, FormComputeContext } from "@/lib/forms/schema";
 import { formatDate, todayISO } from "@/lib/utils";
 import { oneYear } from "./fleet";
 import { hasKey, t } from "@/i18n";
@@ -99,6 +99,14 @@ const anomalyFields = (childFk: string): Field[] => [
   },
 ];
 
+/** The vehicle's latest known reading: its last logged trip, last refuel or odometer, whichever is highest. */
+const latestMileage = (values: Record<string, unknown>, ctx: FormComputeContext) => {
+  const v = (ctx.options.vehicles ?? []).find((o) => o.value === values.vehicle_id);
+  if (!v) return "";
+  const readings = [v.last_km_end, v.last_fuel_odometer, v.odometer_km].map((x) => Number(x)).filter((x) => Number.isFinite(x) && x > 0);
+  return readings.length ? Math.max(...readings) : "";
+};
+
 const inspectionCore = (childFk: string): Field[] => [
   {
     name: "driver_id",
@@ -110,7 +118,7 @@ const inspectionCore = (childFk: string): Field[] => [
   },
   { name: "vehicle_id", label: "inspections.vehicle", control: "select", source: "vehicles", required: true },
   { name: "inspection_date", label: "inspections.date", control: "date", required: true },
-  { name: "mileage_km", label: "inspections.mileage", control: "number", min: 0, unit: "km", required: true },
+  { name: "mileage_km", label: "inspections.mileage", control: "number", min: 0, unit: "km", required: true, description: "inspections.mileage_hint", prefill: { deps: ["vehicle_id"], compute: latestMileage } },
   ...anomalyFields(childFk),
   { name: "scan", label: "inspections.scanned_report", control: "file", bucket: "inspection-scans", labels: ["inspections.scanned_report"] },
 ];

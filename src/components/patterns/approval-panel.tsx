@@ -55,6 +55,7 @@ export function ApprovalPanel({
   resource,
   request,
   approverName,
+  nextPositions,
   extraFields,
   revalidate = [],
   canSubmit,
@@ -65,6 +66,8 @@ export function ApprovalPanel({
   resource: string;
   request: RequestLike;
   approverName?: string | null;
+  /** Position (role) of whoever takes the next action, shown to the requester. */
+  nextPositions?: string[] | null;
   /** Extra inputs collected on approve (assigned driver, vehicle, approved litres...) */
   extraFields?: ApprovalExtraField[];
   revalidate?: string[];
@@ -252,6 +255,14 @@ export function ApprovalPanel({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5 pt-5">
+        {/* The requester sees who acts next, by position. */}
+        {!canApprove && nextPositions?.length ? (
+          <p className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning-bg p-3 text-sm text-warning">
+            <span className="font-semibold">{t("approval.next_action")}:</span>
+            <span className="font-medium">{nextPositions.join(", ")}</span>
+          </p>
+        ) : null}
+
         {/* The outcome, once decided: who and when. */}
         {decided ? (
           <div className={cn("flex items-start gap-3 rounded-lg p-3 text-sm", request.status === "rejected" ? "bg-danger-bg text-danger" : "bg-success-bg text-success")}>

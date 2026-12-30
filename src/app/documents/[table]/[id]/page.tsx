@@ -250,7 +250,7 @@ export default async function RequestDocumentPage({ params }: PageProps<"/docume
         <div className="relative mt-7 mb-6 flex min-h-30 flex-col items-center justify-center text-center">
           <h1 className="px-32.5 text-[28px] font-black tracking-tight text-[#0f3d34] uppercase">{doc.title}</h1>
           <div className="mx-auto mt-2 h-0.75 w-16 bg-[#d98b1f]" />
-          {seal ? <StatusSeal status={seal} date={sealDate} className="pointer-events-none absolute top-1/2 right-0 w-29.5 -translate-y-1/2 -rotate-[10deg] opacity-90 mix-blend-multiply" /> : null}
+          {seal ? <StatusSeal status={seal} table={table} date={sealDate} className="pointer-events-none absolute top-1/2 right-0 w-29.5 -translate-y-1/2 -rotate-[10deg] opacity-90 mix-blend-multiply" /> : null}
         </div>
 
         {sections.map((s, i) => (

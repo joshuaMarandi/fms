@@ -223,7 +223,11 @@ function RoleEditor({ role, grants, resources, tree, editable, isOwner, canDelet
       if (c) return { from: parent, cell: c };
       parent = resources.find((r) => r.key === parent)?.parent_key ?? null;
     }
-    return null;
+    // The database also passes access down by key ("inspections" covers "inspections.daily"), even
+    // when the page sits elsewhere in the menu: show that too, so the screen matches the access.
+    let best: string | null = null;
+    for (const k of matrix.keys()) if (key.startsWith(k + ".") && (!best || k.length > best.length)) best = k;
+    return best ? { from: best, cell: matrix.get(best)! } : null;
   };
 
   const renderRows = (nodes: ResourceNode[], depth: number): React.ReactNode =>

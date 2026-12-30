@@ -434,7 +434,7 @@ async function TimesheetDecision({ sheet, employee, lastDay }: { sheet: Sheet; e
           {t("timesheet.decision")}
         </h2>
         {/* The authoriser's stamp: shown only to the person the month waits on. */}
-        {pending ? <PendingStamp pending={pending} className="w-64 -rotate-[4deg]" /> : null}
+        {pending ? <PendingStamp pending={pending} className="w-44 -rotate-[4deg]" /> : null}
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="grid content-start gap-3 sm:grid-cols-3 lg:col-span-2">

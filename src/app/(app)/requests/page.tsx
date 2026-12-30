@@ -50,7 +50,7 @@ export default async function MyRequestsPage() {
                     {/* The stamp (as on the printed request) once it is sent; drafts keep the word badge. */}
                     {sealFor(r.status as string) ? (
                       <span className="w-16 shrink-0 dark:rounded-full dark:bg-white/95 dark:p-0.5">
-                        <StatusSeal status={sealFor(r.status as string)!} className="w-full -rotate-[10deg] opacity-90" />
+                        <StatusSeal status={sealFor(r.status as string)!} table={k.table} className="w-full -rotate-[10deg] opacity-90" />
                       </span>
                     ) : (
                       <RequestStatusBadge status={r.status as string} />

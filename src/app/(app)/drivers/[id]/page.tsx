@@ -96,7 +96,9 @@ export default async function DriverPage({ params, searchParams }: PageProps<"/d
         </TabsList>
 
         <TabsContent value="personal">
-          <SchemaForm schemaKey="drivers.personal" record={d} options={options} revalidate={paths} readOnly={!session.can("drivers.personal", "edit")} />
+          {/* Just added as a user with the Driver role: the details open for editing straight away. */}
+          {sp.complete && session.can("drivers.personal", "edit") ? <p className="mb-3 rounded-lg border border-warning/30 bg-warning-bg p-3 text-sm font-medium text-warning">{t("drivers.complete_details")}</p> : null}
+          <SchemaForm schemaKey="drivers.personal" record={d} options={options} revalidate={paths} readOnly={!session.can("drivers.personal", "edit")} startInEdit={!!sp.complete && session.can("drivers.personal", "edit")} />
         </TabsContent>
 
         <TabsContent value="documents">

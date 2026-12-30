@@ -2,7 +2,7 @@
  * Rubber-stamp seal for a request document: APPROVED (green), SUBMITTED (charcoal) or REJECTED (red).
  * Drawn as vector art so it stays sharp when printed or saved as PDF: an outer double ring with
  * "Fleet management" along the top and "Official record" along the bottom, stars at the sides, and the
- * status on an angled banner across the middle with the date below it.
+ * status on an angled banner across the middle. The record type runs along the top and the date along the bottom.
  */
 const TONES = {
   approved: { color: "#0f7a3c", word: "APPROVED" },
@@ -11,6 +11,20 @@ const TONES = {
 } as const;
 
 export type SealStatus = keyof typeof TONES;
+
+/** The record type along the top of the seal; the date goes along the bottom. */
+const SEAL_TITLES: Record<string, string> = {
+  vehicle_requests: "Vehicle request",
+  fuel_requests: "Fuel request",
+  leave_requests: "Leave request",
+  maintenance_invoices: "Maintenance invoice",
+  outstation_requests: "Outstation request",
+  petty_cash_requests: "Petty cash request",
+  petty_cash_transactions: "Petty cash",
+  timesheets: "Timesheet",
+  tyre_requests: "Tyre request",
+  wash_requests: "Car wash request",
+};
 
 export function sealFor(status: string): SealStatus | null {
   if (status === "approved" || status === "completed") return "approved";
@@ -28,8 +42,12 @@ function Star({ cx, cy, r, color }: { cx: number; cy: number; r: number; color: 
   return <polygon points={pts} fill={color} />;
 }
 
-export function StatusSeal({ status, date, className }: { status: SealStatus; date?: string | null; className?: string }) {
+export function StatusSeal({ status, date, table, className }: { status: SealStatus; date?: string | null; /** The record's table: names the record type along the top. */ table?: string; className?: string }) {
   const { color, word } = TONES[status];
+  const top = (table ? SEAL_TITLES[table] : undefined) ?? "Fleet management";
+  const bottom = date || "Official record";
+  // Long texts get a smaller font so they fit their half of the ring.
+  const arcSize = (text: string) => (text.length > 20 ? 9.5 : text.length > 16 ? 10.5 : 11.5);
   const id = `seal-${status}`;
   // Long words get a smaller banner font so they fit.
   const wordSize = word.length > 8 ? 21 : 23;
@@ -51,14 +69,14 @@ export function StatusSeal({ status, date, className }: { status: SealStatus; da
         <circle cx="100" cy="100" r="87" fill="none" stroke={color} strokeWidth="1.6" />
         <circle cx="100" cy="100" r="55" fill="none" stroke={color} strokeWidth="1.6" />
         <circle cx="100" cy="100" r="50" fill="none" stroke={color} strokeWidth="1" />
-        <text fill={color} fontFamily="Arial Black, Arial, Helvetica, sans-serif" fontWeight="900" fontSize="11.5" letterSpacing="0.8">
+        <text fill={color} fontFamily="Arial Black, Arial, Helvetica, sans-serif" fontWeight="900" fontSize={arcSize(top)} letterSpacing="0.8">
           <textPath href={`#${id}-top`} startOffset="50%" textAnchor="middle">
-            FLEET MANAGEMENT
+            {top.toUpperCase()}
           </textPath>
         </text>
-        <text fill={color} fontFamily="Arial Black, Arial, Helvetica, sans-serif" fontWeight="900" fontSize="11.5" letterSpacing="1.2">
+        <text fill={color} fontFamily="Arial Black, Arial, Helvetica, sans-serif" fontWeight="900" fontSize={arcSize(bottom)} letterSpacing="1.2">
           <textPath href={`#${id}-bottom`} startOffset="50%" textAnchor="middle">
-            OFFICIAL RECORD
+            {bottom.toUpperCase()}
           </textPath>
         </text>
         <Star cx={19} cy={100} r={6} color={color} />
@@ -73,11 +91,6 @@ export function StatusSeal({ status, date, className }: { status: SealStatus; da
             {word}
           </text>
         </g>
-        {date ? (
-          <text x="100" y="138" textAnchor="middle" fill={color} fontFamily="Arial, Helvetica, sans-serif" fontWeight="700" fontSize="9.5" letterSpacing="0.5">
-            {date}
-          </text>
-        ) : null}
       </g>
     </svg>
   );

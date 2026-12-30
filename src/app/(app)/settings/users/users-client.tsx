@@ -108,7 +108,12 @@ function InviteDialog({ open, onOpenChange, roles }: { open: boolean; onOpenChan
     const res = await inviteUser({ ...v, sex: v.sex || null });
     setBusy(false);
     if (!res.ok) toast.error(res.error);
-    else {
+    else if (res.data.driverId) {
+      // A driver: added to the drivers list too; open it so the driver's details are filled in now.
+      toast.success(t("settings.users.invited_driver"));
+      onOpenChange(false);
+      router.push(`/drivers/${res.data.driverId}?complete=1`);
+    } else {
       toast.success(t("settings.users.invited"));
       onOpenChange(false);
       router.refresh();

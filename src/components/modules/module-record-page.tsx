@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { SchemaForm } from "@/components/patterns/schema-form";
 import { ApprovalPanel, type RequestLike, type StepSignoff } from "@/components/patterns/approval-panel";
 import { ActionHistory } from "@/components/patterns/action-history";
-import { loadPendingStep, loadRequestActions } from "@/lib/data/request-actions";
+import { loadNextPositions, loadPendingStep, loadRequestActions } from "@/lib/data/request-actions";
 import { STAGED_STEPS } from "@/lib/approval-steps";
 import { RecordTitle } from "./record-title";
 import { PrintButton } from "@/components/shell/print-frame";
@@ -81,7 +81,7 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
   }
 
   // Requests: the stamp for the person it waits on, and everyone who acted on it.
-  const [pendingStep, actions] = record && def.isRequest ? await Promise.all([loadPendingStep(def.table, def.resource, record, { userId: session.userId, can: (r, act) => session.can(r, act) }), loadRequestActions(def.table, record.id as string)]) : [null, []];
+  const [pendingStep, actions, nextPositions] = record && def.isRequest ? await Promise.all([loadPendingStep(def.table, def.resource, record, { userId: session.userId, can: (r, act) => session.can(r, act) }), loadRequestActions(def.table, record.id as string), loadNextPositions(def.table, record.id as string)]) : [null, [], null];
 
   const canApproveOrEdit = session.can(def.resource, "edit") || session.can(def.resource, "approve");
   const showApproval = def.isRequest && record;
@@ -137,6 +137,7 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
                 resource={def.resource}
                 request={record as unknown as RequestLike}
                 approverName={approverName}
+                nextPositions={nextPositions}
                 extraFields={def.approvalExtra ? def.approvalExtra(options, record) : undefined}
                 revalidate={[def.path, `${def.path}/${record.id}`]}
                 signoffs={signoffs}

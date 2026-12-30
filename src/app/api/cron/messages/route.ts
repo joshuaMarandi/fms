@@ -20,6 +20,9 @@ async function handle(request: NextRequest) {
   // Timesheets whose month has ended go to their employees to sign (from 16:00 on the last day).
   const { data: timesheets, error: tsError } = await createAdminClient().rpc("timesheets_send_due");
   if (tsError) console.error("[timesheets]", tsError.message);
+  // Drivers: the reminder to pick up the requester or traveller shortly before departure.
+  const { error: prError } = await createAdminClient().rpc("queue_pickup_reminders");
+  if (prError) console.error("[pickup reminders]", prError.message);
   const result = await dispatchOutbox(publicOrigin(request), 200);
   return NextResponse.json({ ...result, timesheets_sent: timesheets ?? 0, errors: result.errors.slice(0, 10) });
 }
