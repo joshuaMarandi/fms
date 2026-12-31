@@ -5,7 +5,7 @@
  * - Submitted, next step a verification: "Submitted for verification."
  * - Submitted, next step an approval:    "Submitted for approval."
  * - A verification done:                 "Verified. Next step: HOD approval." (or "Verified." at the end)
- * - An approval done:                    "Approved. Next step: HR review." (or "Approved." at the end)
+ * - An approval done:                    "Approved. Next step: HR approval." (or "Approved." at the end)
  * - A rejection:                         "Rejected. The requester can change it and send it again."
  */
 import { STAGED_STEPS, VERIFY_TABLES, type ApprovalStep } from "@/lib/approval-steps";

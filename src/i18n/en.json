@@ -1772,7 +1772,7 @@
   "approval.not_submitted_verify": "This has not been submitted for verification yet.",
   "approval.signature_verify": "Verifier signature",
   "approval.decided_verify": "Verification recorded.",
-  "approval.step.hr_review": "HR review",
+  "approval.step.hr_review": "HR approval",
   "approval.step.hod_final": "HOD final approval",
   "approval.step.hod_approval": "HOD approval",
   "approval.step.hod_verify": "HOD verification",

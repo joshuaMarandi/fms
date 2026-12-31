@@ -31,7 +31,7 @@ const cap = (s?: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 
 const STEP_LABEL: Record<string, string> = {
   approval: "Approval",
-  hr_review: "HR review",
+  hr_review: "HR approval",
   hod_approval: "HOD final approval",
   hod_verify: "HOD verification",
   prepare: "Prepare the journey management plan",
