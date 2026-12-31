@@ -115,7 +115,7 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
   const router = useRouter();
   const dialog = React.useContext(RouteDialogContext);
   const schema = getSchema(schemaKey);
-  const { can, session } = usePermissions();
+  const { can, scope, session } = usePermissions();
   const ctx = React.useMemo<FormComputeContext>(
     () => ({ options, session: { fullName: session.fullName, userId: session.userId, driverId: session.driverId }, record }),
     [options, session, record],
@@ -124,7 +124,13 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
   const ownDraft =
     draftEditable(schema.creatorEditsDraft, record, session.userId) && can(schema.resource, "create");
   const canEdit = !readOnly && (record?.id ? can(schema.resource, "edit") || ownDraft : can(schema.resource, "create"));
-  const defaults = React.useMemo(() => defaultValues(schema, record, ctx), [schema, record, ctx]);
+  const ownOnly = scope(schema.resource, "create") === "own";
+  const defaults = React.useMemo(() => {
+    const d = defaultValues(schema, record, ctx);
+    // A new record of someone who may only raise their own: the person fields are them (and not asked).
+    if (!record?.id && ownOnly) for (const f of schema.sections.flatMap((x) => x.fields)) if (f.selfForOwn && !d[f.name]) d[f.name] = ctx.session.userId;
+    return d;
+  }, [schema, record, ctx, ownOnly]);
   // A saved record opens read-only; the form shows only after Edit (new records go straight to the form).
   const saved = !!record?.id;
   // "Edit" from a list opens the record straight in its form (?edit=1).
@@ -369,11 +375,15 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
 function FieldRenderer({ field: f, form, ctx, disabled, recordId, schema, prefix, rowIndex }: { field: Field; form: UseFormReturn<FieldValues>; ctx: FormComputeContext; disabled: boolean; recordId: string | null; schema: FormSchema; prefix?: string; rowIndex?: number }) {
   const name = prefix ? `${prefix}.${f.name}` : f.name;
   const fallback = useFileFallback(f.name);
+  const { scope } = usePermissions();
+  const ownOnly = scope(schema.resource, "create") === "own";
   const values = form.watch();
   const scopeValues = prefix ? (getPath(values, prefix) as Record<string, unknown>) ?? {} : values;
   if (!conditionMet(f.showWhen, scopeValues)) return null;
   // A driver's own record: the driver is them, so the field is not asked.
   if (f.selfForDriver && ctx.session.driverId && (!recordId || !scopeValues[f.name] || scopeValues[f.name] === ctx.session.driverId)) return null;
+  // Someone who may only raise their own records: the record is for them, so the field is not asked.
+  if (f.selfForOwn && ownOnly && (!recordId || !scopeValues[f.name] || scopeValues[f.name] === ctx.session.userId)) return null;
   const error = getPath(form.formState.errors, name) as { message?: string } | undefined;
   const id = `f-${name.replace(/\./g, "-")}`;
   const label = tl(f.labelBy?.(scopeValues) ?? f.label);

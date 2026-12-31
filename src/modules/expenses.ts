@@ -1037,7 +1037,7 @@ export const leavePlans: ModuleDef = {
     sections: [
       {
         fields: [
-          { name: "employee_id", label: "expenses.leave.name", control: "select", source: "profiles", description: "expenses.employee_hint" },
+          { name: "employee_id", label: "expenses.leave.name", control: "select", source: "profiles", description: "expenses.employee_hint", selfForOwn: true },
           { name: "employment_number", label: "expenses.leave.employment_number", control: "auto", compute: fromEmployee("employment_number") },
           { name: "employer", label: "expenses.leave.company", control: "auto", compute: fromEmployee("employer") },
           { name: "position", label: "expenses.leave.position", control: "auto", compute: fromEmployee("job_title") },
@@ -1151,7 +1151,7 @@ export const leaveRequests: ModuleDef = {
     sections: [
       {
         fields: [
-          { name: "employee_id", label: "expenses.leave.name", control: "select", source: "profiles", description: "expenses.employee_hint" },
+          { name: "employee_id", label: "expenses.leave.name", control: "select", source: "profiles", description: "expenses.employee_hint", selfForOwn: true },
           {
             name: "category_id",
             label: "expenses.leave.category",

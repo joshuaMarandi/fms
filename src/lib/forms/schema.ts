@@ -25,6 +25,8 @@ type Base = {
   showWhen?: Condition;
   /** Not asked when a driver is logged in: the database fills in that driver (their own records). */
   selfForDriver?: boolean;
+  /** Not asked when the user may only create their own records (scope own): the database fills in the user. */
+  selfForOwn?: boolean;
   /** 1 (half width) or 2 (full width) in a two-column grid */
   colSpan?: 1 | 2;
   placeholder?: string;
