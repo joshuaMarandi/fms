@@ -17,7 +17,7 @@ export async function DriverToday() {
   const today = todayISO();
   const driverId = session.profile.driver_id;
 
-  const [{ data: assignment }, { data: inspection }, { data: kmLog }, { data: reminders }, { data: requests }, { data: openTrip }, { data: cars }] = await Promise.all([
+  const [{ data: assignment }, { data: inspection }, { data: kmLog }, { data: reminders }, { data: requests }, { data: openTrip }, { data: cars }, { data: mine }] = await Promise.all([
     driverId
       ? supabase.from("vehicle_assignments").select("vehicle_id, request:vehicle_requests(date_needed, date_to, destination)").eq("driver_id", driverId).order("assigned_at", { ascending: false }).limit(1).maybeSingle()
       : { data: null },
@@ -29,7 +29,20 @@ export async function DriverToday() {
     driverId ? supabase.rpc("driver_open_trip") : { data: [] },
     // Vehicle details without Fleet rights.
     driverId ? supabase.rpc("driver_vehicle_choices") : { data: [] },
+    // Approved vehicle requests assigned to this driver: each trip serves one.
+    driverId ? supabase.rpc("driver_assignments") : { data: [] },
   ]);
+  const assignments = (mine ?? []) as {
+    request_id: string;
+    registration: string;
+    destination: string | null;
+    date_needed: string | null;
+    date_to: string | null;
+    time_from: string | null;
+    requester: string | null;
+    trips: number;
+    on_trip: boolean;
+  }[];
   const trip = ((openTrip ?? []) as { registration: string | null; departing_location: string; departure_time: string | null; km_start: number }[])[0] ?? null;
 
   const a = assignment as { vehicle_id: string | null; request: { date_needed: string; date_to: string | null; destination: string } | null } | null;
@@ -63,6 +76,35 @@ export async function DriverToday() {
           </CardHeader>
           <CardContent>
             <TripDialogButton label={t("trip.arrive")} size="lg" className="h-14 w-full text-base" />
+          </CardContent>
+        </Card>
+      ) : null}
+      {assignments.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("dashboard.my_assignments")}</CardTitle>
+            <CardDescription>{t("dashboard.my_assignments_hint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            {assignments.map((x) => (
+              <div key={x.request_id} className="flex flex-wrap items-center gap-3 rounded-lg border p-4">
+                <Link href={`/daily-use/trip-requests/${x.request_id}`} className="min-w-0 flex-1 hover:underline">
+                  <span className="block text-base font-semibold">{x.destination || "—"}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    {[x.date_needed ? formatDate(x.date_needed) : null, x.date_to && x.date_to !== x.date_needed ? `${t("common.to").toLowerCase()} ${formatDate(x.date_to)}` : null, x.time_from ? x.time_from.slice(0, 5) : null].filter(Boolean).join(" ")}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {t("trip.assignment_trips", { vehicle: x.registration, count: String(x.trips) })}
+                    {x.requester ? ` · ${x.requester}` : ""}
+                  </span>
+                </Link>
+                {x.on_trip ? (
+                  <span className="text-sm font-medium text-primary">{t("dashboard.on_trip_now")}</span>
+                ) : trip ? null : (
+                  <TripDialogButton label={t("trip.start_button")} size="lg" className="h-12 w-full sm:w-auto" requestId={x.request_id} />
+                )}
+              </div>
+            ))}
           </CardContent>
         </Card>
       ) : null}

@@ -18,6 +18,8 @@ type GpsState = "locating" | "found" | "denied" | "unavailable" | "unsupported";
 const GOOD_M = 20;
 /** The pin may be moved by hand this far (metres) from the phone's position, no further. */
 const PIN_MAX_M = 50;
+/** Still no usable position after this long: the driver may set the place by hand. */
+const SLOW_MS = 30000;
 
 /** Metres between two positions. */
 function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
@@ -63,6 +65,12 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
   const [naming, setNaming] = React.useState(false);
   const [mapFailed, setMapFailed] = React.useState(false);
   const [pinTooFar, setPinTooFar] = React.useState(false);
+  // No usable GPS: the driver puts the pin anywhere and types the place (saved as set by hand).
+  const [manual, setManual] = React.useState(false);
+  // Still no position within LOCATION_REQUIRED_M after SLOW_MS: setting it by hand is offered.
+  const [slow, setSlow] = React.useState(false);
+  const slowTimer = React.useRef(0);
+  const manualRef = React.useRef(false);
   // The phone's own position (the pin may be moved only a little from it).
   const fix = React.useRef<{ lat: number; lng: number; accuracy: number } | null>(null);
   const mapEl = React.useRef<HTMLDivElement>(null);
@@ -81,11 +89,11 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
   const naming$ = React.useRef<AbortController | null>(null);
 
   // A new position: the pin moves there and the place is named (a name typed by the driver is kept).
-  const place = React.useCallback(async (lat: number, lng: number, accuracy: number | null, keepName: boolean) => {
-    changed.current({ ...latest.current, lat, lng, accuracy, source: "gps", name: keepName ? latest.current.name : latest.current.name || coords(lat, lng) });
+  const place = React.useCallback(async (lat: number, lng: number, accuracy: number | null, keepName: boolean, source: PickedLocation["source"] = "gps") => {
+    changed.current({ ...latest.current, lat, lng, accuracy, source, name: keepName ? latest.current.name : latest.current.name || coords(lat, lng) });
     marker.current?.setLatLng([lat, lng]);
     ring.current?.setLatLng([lat, lng]).setRadius(accuracy ?? 0);
-    map.current?.setView([lat, lng], accuracy !== null && accuracy > 1000 ? 13 : Math.max(map.current.getZoom(), 16));
+    if (source === "gps") map.current?.setView([lat, lng], accuracy !== null && accuracy > 1000 ? 13 : Math.max(map.current.getZoom(), 16));
     if (keepName) return;
     naming$.current?.abort();
     const ctrl = new AbortController();
@@ -117,7 +125,15 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
     stopWatch();
     setGps("locating");
     setPinTooFar(false);
+    manualRef.current = false;
+    setManual(false);
+    setSlow(false);
+    window.clearTimeout(slowTimer.current);
+    slowTimer.current = window.setTimeout(() => {
+      if (!locationReady(latest.current)) setSlow(true);
+    }, SLOW_MS);
     fix.current = null;
+    if (latest.current.source === "typed") changed.current({ ...latest.current, source: "gps", accuracy: null });
     let best: GeolocationCoordinates | null = null;
     let named = false;
     const id = navigator.geolocation.watchPosition(
@@ -170,8 +186,24 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
     return () => status?.removeEventListener("change", onChange);
   }, [locate]);
 
+  // The driver sets the place by hand: the pin goes anywhere, the name is typed (or looked up).
+  const startManual = React.useCallback(() => {
+    stopWatch();
+    window.clearTimeout(slowTimer.current);
+    manualRef.current = true;
+    setManual(true);
+    setPinTooFar(false);
+    ring.current?.setRadius(0);
+    changed.current({ ...latest.current, accuracy: null, source: "typed" });
+  }, [stopWatch]);
+
   // A hand-set position: only near the phone's own (PIN_MAX_M), else the pin goes back.
+  // Set by hand (no usable GPS): anywhere.
   const moveTo = React.useCallback((lat: number, lng: number) => {
+    if (manualRef.current) {
+      void place(lat, lng, null, typed.current, "typed");
+      return;
+    }
     const f = fix.current;
     if (!f || f.accuracy > LOCATION_REQUIRED_M) {
       const back = latest.current.lat !== null && latest.current.lng !== null ? [latest.current.lat, latest.current.lng] as [number, number] : null;
@@ -233,6 +265,7 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
       window.clearTimeout(first);
       naming$.current?.abort();
       stopWatch();
+      window.clearTimeout(slowTimer.current);
       map.current?.remove();
       map.current = null;
       marker.current = null;
@@ -242,8 +275,12 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
 
   const ready = locationReady(value);
   const noGps = !ready;
-  const status =
-    gps === "denied"
+  const offerManual = !manual && !ready && (slow || gps === "denied" || gps === "unavailable" || gps === "unsupported" || mapFailed);
+  const status = manual
+    ? value.name.trim()
+      ? t("trip.gps.manual_set")
+      : t("trip.gps.manual_hint")
+    : gps === "denied"
       ? t("trip.gps.denied")
       : gps === "unsupported"
         ? t("trip.gps.unsupported")
@@ -261,21 +298,29 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium">{label}</span>
-        <Button type="button" variant="ghost" size="sm" className="h-8" onClick={locate} disabled={gps === "locating"}>
+        <Button type="button" variant="ghost" size="sm" className="h-8" onClick={locate} disabled={gps === "locating" && !manual}>
           <LocateFixed /> {t("trip.gps.again")}
         </Button>
       </div>
       <div className={cn("relative overflow-hidden rounded-lg border bg-muted", mapFailed && "hidden")}>
         <div ref={mapEl} className="z-0 h-48 w-full sm:h-56" role="application" aria-label={t("trip.gps.map")} />
       </div>
-      <p className={cn("flex items-start gap-1.5 text-xs", noGps || pinTooFar ? "text-warning" : "text-success")} role="status">
+      <p className={cn("flex items-start gap-1.5 text-xs", noGps || pinTooFar ? "text-warning" : manual ? "text-muted-foreground" : "text-success")} role="status">
         <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         <span>
           {status}
           {mapFailed && !noGps ? ` ${t("trip.gps.no_map")}` : ""}
         </span>
       </p>
-      {gps === "denied" ? (
+      {offerManual ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-3 text-sm">
+          <span className="flex-1 text-muted-foreground">{t("trip.gps.manual_offer")}</span>
+          <Button type="button" size="sm" variant="outline" onClick={startManual}>
+            <MapPin /> {t("trip.gps.manual_button")}
+          </Button>
+        </div>
+      ) : null}
+      {gps === "denied" && !manual ? (
         <div className="space-y-2 rounded-lg border border-warning/40 bg-warning-bg p-3 text-sm text-warning" role="alert">
           <p className="font-semibold">{t("trip.gps.denied_title")}</p>
           <ol className="list-decimal space-y-1 pl-5">
@@ -299,7 +344,7 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
           naming$.current?.abort();
           setNaming(false);
           typed.current = e.target.value.trim() !== "";
-          onChange({ ...value, name: e.target.value, source: value.lat !== null ? "gps" : "typed" });
+          onChange({ ...value, name: e.target.value, source: manual ? "typed" : "gps" });
         }}
         className="h-11 text-base sm:text-sm"
         autoComplete="off"

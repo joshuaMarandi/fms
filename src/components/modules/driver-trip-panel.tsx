@@ -14,13 +14,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
 import { locationReady, type PickedLocation } from "@/lib/location";
 import { createClient } from "@/lib/supabase/client";
@@ -64,6 +57,39 @@ type Assignment = {
 };
 const assignmentLabel = (a: Assignment) =>
   [a.destination, a.date_needed ? formatDate(a.date_needed) : null, a.registration, a.requester].filter(Boolean).join(" · ");
+/** One assignment as a tappable card: where to, when, vehicle, who asked. */
+function AssignmentCard({ a, selected, onSelect }: { a: Assignment; selected: boolean; onSelect: () => void }) {
+  const when = [
+    a.date_needed ? formatDate(a.date_needed) : null,
+    a.date_to && a.date_to !== a.date_needed ? `${t("common.to").toLowerCase()} ${formatDate(a.date_to)}` : null,
+    a.time_from ? a.time_from.slice(0, 5) : null,
+  ].filter(Boolean).join(" ");
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className={cn(
+        "flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors",
+        selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50",
+      )}
+    >
+      <span className={cn("mt-1 flex size-4 shrink-0 items-center justify-center rounded-full border", selected ? "border-primary" : "border-muted-foreground/40")} aria-hidden="true">
+        {selected ? <span className="size-2 rounded-full bg-primary" /> : null}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{a.destination || "—"}</span>
+        {when ? <span className="block text-sm text-muted-foreground">{when}</span> : null}
+        <span className="block text-xs text-muted-foreground">
+          {t("trip.assignment_trips", { vehicle: a.registration, count: String(a.trips) })}
+          {a.requester ? ` · ${a.requester}` : ""}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 type OpenTrip = {
   id: string;
   vehicle_id: string;
@@ -102,9 +128,12 @@ const FLAT =
 export function DriverTripPanel({
   inDialog = false,
   onDone,
+  initialRequest,
 }: {
   inDialog?: boolean;
   onDone?: () => void;
+  /** Opened from one assignment (the dashboard's Start trip): that one is chosen and shown alone. */
+  initialRequest?: string;
 }) {
   const router = useRouter();
   const [loaded, setLoaded] = React.useState(false);
@@ -112,7 +141,8 @@ export function DriverTripPanel({
   const [vehicles, setVehicles] = React.useState<Vehicle[]>([]);
   const [lastKm, setLastKm] = React.useState<Record<string, number>>({});
   const [assignments, setAssignments] = React.useState<Assignment[]>([]);
-  const [requestId, setRequestId] = React.useState("");
+  const [requestId, setRequestId] = React.useState(initialRequest ?? "");
+  const [showAll, setShowAll] = React.useState(!initialRequest);
   const [where, setWhere] = React.useState<PickedLocation>(EMPTY);
   const [kmEnd, setKmEnd] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -427,32 +457,23 @@ export function DriverTripPanel({
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor="trip-request" className="text-sm font-medium">
-            {t("trip.assignment")}
-          </label>
+          <p className="text-sm font-medium">{t("trip.assignment")}</p>
           {assignments.length === 0 ? (
             <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground" role="status">
               {t("trip.no_assignment")}
             </p>
           ) : (
-            <Select value={requestId} onValueChange={setRequestId}>
-              <SelectTrigger id="trip-request" className="h-auto min-h-11 w-full text-left whitespace-normal">
-                <SelectValue placeholder={t("trip.choose_assignment")} />
-              </SelectTrigger>
-              <SelectContent>
-                {assignments.map((a) => (
-                  <SelectItem key={a.request_id} value={a.request_id}>
-                    {assignmentLabel(a)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div id="trip-request" role="radiogroup" aria-label={t("trip.assignment")} className="grid gap-2">
+              {(showAll || !assignment ? assignments : [assignment]).map((a) => (
+                <AssignmentCard key={a.request_id} a={a} selected={a.request_id === requestId} onSelect={() => setRequestId(a.request_id)} />
+              ))}
+              {!showAll && assignment && assignments.length > 1 ? (
+                <button type="button" className="justify-self-start text-xs font-medium text-primary underline-offset-2 hover:underline" onClick={() => setShowAll(true)}>
+                  {t("trip.change_assignment")}
+                </button>
+              ) : null}
+            </div>
           )}
-          {assignment ? (
-            <p className="text-xs text-muted-foreground">
-              {t("trip.assignment_vehicle", { vehicle: assignment.registration, count: String(assignment.trips) })}
-            </p>
-          ) : null}
         </div>
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div className="rounded-lg bg-muted/60 p-3">

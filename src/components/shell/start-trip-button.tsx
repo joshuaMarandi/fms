@@ -19,7 +19,18 @@ const DriverTripPanel = dynamic(() => import("@/components/modules/driver-trip-p
  * A button that opens the driver's trip: Depart (Naondoka) or, on the way, Arrive (Nimefika).
  * Each trip is saved to that day's Daily kilometre log of the vehicle.
  */
-export function TripDialogButton({ label, size = "sm", className }: { label: string; size?: "sm" | "lg"; className?: string }) {
+export function TripDialogButton({
+  label,
+  size = "sm",
+  className,
+  requestId,
+}: {
+  label: string;
+  size?: "sm" | "lg";
+  className?: string;
+  /** Start a trip for this assignment (vehicle request): chosen already in the dialog. */
+  requestId?: string;
+}) {
   const session = useSession();
   const can = useCan();
   const [open, setOpen] = React.useState(false);
@@ -35,7 +46,7 @@ export function TripDialogButton({ label, size = "sm", className }: { label: str
           <DialogTitle className="sr-only">{label}</DialogTitle>
           <DialogDescription className="sr-only">{t("trip.start_hint")}</DialogDescription>
           {/* Mounted only while open: the map and the phone's location are asked for then. */}
-          {open ? <DriverTripPanel inDialog onDone={() => setOpen(false)} /> : null}
+          {open ? <DriverTripPanel inDialog initialRequest={requestId} onDone={() => setOpen(false)} /> : null}
         </DialogContent>
       </Dialog>
     </>
