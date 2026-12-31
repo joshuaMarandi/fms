@@ -25,10 +25,12 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { usePermissions } from "@/components/permissions/provider";
 import { buildResourceTree, can, filterTree, packageAllows, type ResourceNode } from "@/lib/permissions";
 import { MENU_EXTRAS, REMOVED_KEYS } from "@/lib/nav/menu-trail";
+import { cn } from "@/lib/utils";
 import { DynamicIcon } from "./icon";
 import { LinkPending } from "./link-pending";
 import { NavLink } from "./nav-link";
 import { ProfileBlock } from "./profile-menu";
+import { useWaitingRequests, waitingUnder } from "./waiting-requests";
 import { t, hasKey } from "@/i18n";
 
 export type SidebarCounts = { pendingApprovals: number; openAnomalies: number; pendingRegistrations?: number };
@@ -146,8 +148,19 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
     if (activeGroup) setOpenGroup(activeGroup);
   }
 
-  const badgeFor = (key: string) => {
-    if (key === "daily_use" || key === "expenses") return counts.pendingApprovals > 0 ? counts.pendingApprovals : null;
+  // Requests waiting on this person, counted on the page they open from (like unread messages on an
+  // app icon) and added up on its group.
+  const { items: waiting } = useWaitingRequests();
+  const pathsOf = (n: ResourceNode): (string | null)[] => [n.path, ...n.children.flatMap(pathsOf)];
+  const waitingFor = (n: ResourceNode) => {
+    const c = waitingUnder(waiting, pathsOf(n));
+    return c > 0 ? c : null;
+  };
+
+  const badgeFor = (node: ResourceNode) => {
+    const key = node.key;
+    const w = waitingFor(node);
+    if (w) return w;
     if (key === "fleet_safety") return counts.openAnomalies > 0 ? counts.openAnomalies : null;
     if (key === "platform.registrations") return (counts.pendingRegistrations ?? 0) > 0 ? counts.pendingRegistrations! : null;
     return null;
@@ -179,7 +192,8 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
               {tree.map((node) => {
                 const label = resourceLabel(node);
                 const numbered = label;
-                const badge = badgeFor(node.key);
+                const badge = badgeFor(node);
+                const isWaiting = !!waitingFor(node);
 
                 if (node.children.length === 0) {
                   return (
@@ -192,7 +206,7 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
                         </NavLink>
                       </SidebarMenuButton>
                       {badge ? (
-                        <SidebarMenuBadge className="bg-warning-bg text-warning" aria-label={`${badge}`}>
+                        <SidebarMenuBadge className={isWaiting ? COUNT_BADGE : "bg-warning-bg text-warning"} aria-label={isWaiting ? t("nav.waiting_count", { count: badge }) : `${badge}`}>
                           {badge}
                         </SidebarMenuBadge>
                       ) : null}
@@ -211,7 +225,7 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
                         </SidebarMenuButton>
                       </CollapsibleTrigger>
                       {badge ? (
-                        <SidebarMenuBadge className="right-8 bg-warning-bg text-warning" aria-label={node.key === "fleet_safety" ? t("nav.open_anomalies", { count: badge }) : t("nav.pending_approvals", { count: badge })}>
+                        <SidebarMenuBadge className={cn("right-8", isWaiting ? COUNT_BADGE : "bg-warning-bg text-warning")} aria-label={isWaiting ? t("nav.waiting_count", { count: badge }) : node.key === "fleet_safety" ? t("nav.open_anomalies", { count: badge }) : t("nav.pending_approvals", { count: badge })}>
                           {badge}
                         </SidebarMenuBadge>
                       ) : null}
@@ -223,6 +237,7 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
                                 <NavLink href={child.path ?? node.path ?? "#"} onClick={() => setOpenMobile(false)}>
                                   <span>{resourceLabel(child)}</span>
                                   <LinkPending />
+                                  <WaitingCount count={waitingFor(child)} />
                                 </NavLink>
                               </SidebarMenuSubButton>
                               {child.key !== "daily_use.trip_requests" && child.children.filter((g) => g.path).length > 0 ? (
@@ -235,6 +250,7 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
                                           <NavLink href={g.path ?? ""} onClick={() => setOpenMobile(false)}>
                                             <span>{resourceLabel(g)}</span>
                                             <LinkPending />
+                                            <WaitingCount count={waitingFor(g)} />
                                           </NavLink>
                                         </SidebarMenuSubButton>
                                       </SidebarMenuSubItem>
@@ -258,5 +274,17 @@ export function AppSidebar({ counts }: { counts: SidebarCounts; companies?: { id
         <ProfileBlock variant="sidebar" />
       </SidebarFooter>
     </Sidebar>
+  );
+}
+
+/** Solid round count, like unread messages on an app icon. */
+const COUNT_BADGE = "rounded-full bg-destructive px-1.5 font-bold text-white peer-hover/menu-button:text-white peer-data-[active=true]/menu-button:text-white dark:text-on-danger";
+
+function WaitingCount({ count }: { count: number | null }) {
+  if (!count) return null;
+  return (
+    <span className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-bold text-white tabular-nums dark:text-on-danger" aria-label={t("nav.waiting_count", { count })}>
+      {count > 99 ? "99+" : count}
+    </span>
   );
 }
