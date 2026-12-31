@@ -401,6 +401,8 @@ export const pettyCashTransactions: ModuleDef = {
           { name: "unit", label: "expenses.misc.unit", control: "text" },
           { name: "price_tzs", label: "admin.petty_cash.price", control: "number", min: 0, unit: "TZS", required: true },
           { name: "amount_tzs", label: "expenses.misc.amount", control: "auto", format: "tzs", compute: (v) => (v.quantity === "" || v.price_tzs === "" ? null : Number(v.quantity) * Number(v.price_tzs)) },
+          // The person who sends the request signs it (shown on Submitted in the action history).
+          { name: "requester_signature", label: "common.requester_signature", control: "signature", required: true },
         ],
       },
       {

@@ -420,6 +420,8 @@ export const maintenanceInvoices: ModuleDef = {
           { name: "labour_tzs", label: "maint.labour_charge", control: "number", min: 0, unit: "TZS", required: true },
           { name: "parts_tzs", label: "maint.parts_cost", control: "number", min: 0, unit: "TZS", required: true },
           { name: "amount_tzs", label: "maint.amount", control: "auto", format: "tzs", compute: (v) => safe((Number.isNaN(num(v.labour_tzs)) ? 0 : num(v.labour_tzs)) + (Number.isNaN(num(v.parts_tzs)) ? 0 : num(v.parts_tzs))) },
+          // The person who sends the request signs it (shown on Submitted in the action history).
+          { name: "requester_signature", label: "common.requester_signature", control: "signature", required: true },
         ],
       },
       {
@@ -530,6 +532,8 @@ export const tyreRequests: ModuleDef = {
           { name: "quantity", label: "expenses.tyres.quantity", control: "number", min: 1, integer: true, required: true },
           { name: "unit_cost_tzs", label: "expenses.tyres.unit_cost", control: "number", min: 0, unit: "TZS", required: true },
           { name: "total_cost_tzs", label: "expenses.tyres.total", control: "auto", format: "tzs", compute: (v) => safe(num(v.quantity) * num(v.unit_cost_tzs)) },
+          // The person who sends the request signs it (shown on Submitted in the action history).
+          { name: "requester_signature", label: "common.requester_signature", control: "signature", required: true },
         ],
       },
     ],
@@ -604,6 +608,8 @@ export const washRequests: ModuleDef = {
           { name: "categories", label: "expenses.washing.category", control: "checkbox_group", options: [], source: "wash_categories", required: true },
           { name: "service_provider", label: "expenses.washing.provider", control: "select", source: "wash_providers", description: "expenses.washing.provider_hint" },
           { name: "cost_tzs", label: "expenses.washing.cost", control: "auto", format: "tzs", description: "expenses.washing.cost_hint", compute: washPriceTotal },
+          // The person who sends the request signs it (shown on Submitted in the action history).
+          { name: "requester_signature", label: "common.requester_signature", control: "signature", required: true },
         ],
       },
     ],
@@ -1167,7 +1173,7 @@ export const leaveRequests: ModuleDef = {
           { name: "date_to", label: "expenses.leave.date_to", control: "date", required: true },
           { name: "total_days", label: "expenses.leave.total_days", control: "auto", format: "number", digits: 0, compute: (v) => (v.date_from && v.date_to ? Math.round((new Date(v.date_to as string).getTime() - new Date(v.date_from as string).getTime()) / 86400000) + 1 : null) },
           // The person who sends the request signs it (shown on Submitted in the action history).
-          { name: "requester_signature", label: "expenses.leave.requester_signature", control: "signature", required: true },
+          { name: "requester_signature", label: "common.requester_signature", control: "signature", required: true },
         ],
       },
     ],
