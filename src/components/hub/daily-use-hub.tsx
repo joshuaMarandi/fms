@@ -78,6 +78,17 @@ export async function DailyUseHub({ kind, searchParams }: { kind: "km_log" | "fu
           return !r.a[key] && myLast.has(r.id) ? { ...r, a: { ...r.a, [key]: myLast.get(r.id) } } : r;
         })
     : allRows;
+  // Newest first: a vehicle on a trip, then by its last record's date (none last), then registration.
+  {
+    const key = kind === "km_log" ? "last_km_log_date" : kind === "fuel_log" ? "last_fuel_date" : "last_issue_date";
+    rows.sort((x, y) => {
+      const tripOrder = Number(onTrip.has(y.id)) - Number(onTrip.has(x.id));
+      if (tripOrder) return tripOrder;
+      const dx = (x.a[key] as string | null) ?? "";
+      const dy = (y.a[key] as string | null) ?? "";
+      return dy.localeCompare(dx) || x.registration.localeCompare(y.registration);
+    });
+  }
   // The current schedule of each vehicle is its newest row.
   const nextService = new Map<string, number | null>();
   for (const s of (schedules ?? []) as { vehicle_id: string; next_service_km: number | null }[]) if (!nextService.has(s.vehicle_id)) nextService.set(s.vehicle_id, s.next_service_km);
@@ -231,7 +242,7 @@ export async function DailyUseHub({ kind, searchParams }: { kind: "km_log" | "fu
       <ViewAllMenu items={[{ href: `${path}?vehicle=all`, label: hubKind.label }]} />
       <HeaderDates first="month" defaultMonth />
       <HubSummary tiles={tiles} />
-      <VehicleHub vehicles={vehicles} kinds={[hubKind]} currentYear={cy} currentMonth={cm} columns={columns} exportAs={session.can(resource, "export") ? { filename: hubKind.key, title: hubKind.label } : undefined} />
+      <VehicleHub keepOrder vehicles={vehicles} kinds={[hubKind]} currentYear={cy} currentMonth={cm} columns={columns} exportAs={session.can(resource, "export") ? { filename: hubKind.key, title: hubKind.label } : undefined} />
     </>
   );
 }

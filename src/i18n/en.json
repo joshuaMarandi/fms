@@ -687,6 +687,7 @@
   "daily_use.km_log.title": "Daily kilometre log",
   "trip.start_title": "Start a trip",
   "trip.start_button": "Start trip",
+  "trip.add_another": "Add another trip",
   "trip.start_hint": "Choose the vehicle request and press Depart: where you are, the time and the km start are taken for you.",
   "trip.assignment": "Vehicle request",
   "trip.choose_assignment": "Choose the vehicle request",

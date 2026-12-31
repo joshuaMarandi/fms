@@ -112,6 +112,7 @@ export function VehicleHub({
   columns = DEFAULT_COLUMNS,
   listNote,
   exportAs,
+  keepOrder = false,
 }: {
   vehicles: HubVehicle[];
   kinds: HubKind[];
@@ -121,6 +122,8 @@ export function VehicleHub({
   listNote?: string;
   /** Export the vehicles shown (Excel, PDF, CSV) with the list columns; omitted: no export. */
   exportAs?: { filename: string; title: string };
+  /** Keep the order given (such as newest record first) instead of sorting by registration. */
+  keepOrder?: boolean;
 }) {
   const router = useRouter();
   const [view, setView] = React.useState<"cards" | "list">("cards");
@@ -151,8 +154,8 @@ export function VehicleHub({
   const shown = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = q ? vehicles.filter((v) => `${v.registration} ${v.makeModel}`.toLowerCase().includes(q)) : vehicles;
-    return [...list].sort((a, b) => a.registration.localeCompare(b.registration));
-  }, [vehicles, query]);
+    return keepOrder ? list : [...list].sort((a, b) => a.registration.localeCompare(b.registration));
+  }, [vehicles, query, keepOrder]);
   const sumOf = (key: string) => shown.reduce((s, v) => s + cellNumber(v, key), 0);
 
   const go = (href: string) => {

@@ -101,7 +101,7 @@ export async function DriverToday() {
                 {x.on_trip ? (
                   <span className="text-sm font-medium text-primary">{t("dashboard.on_trip_now")}</span>
                 ) : trip ? null : (
-                  <TripDialogButton label={t("trip.start_button")} size="lg" className="h-12 w-full sm:w-auto" requestId={x.request_id} />
+                  <TripDialogButton label={x.trips > 0 ? t("trip.add_another") : t("trip.start_button")} size="lg" className="h-12 w-full sm:w-auto" requestId={x.request_id} />
                 )}
               </div>
             ))}
