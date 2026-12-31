@@ -132,19 +132,22 @@ export default async function RequestDocumentPage({ params }: PageProps<"/docume
 
   // ---------------------------------------------------------------- what followed
   if (table === "vehicle_requests") {
-    const [{ data: assignment }, { data: reviews }] = await Promise.all([
-      supabase.from("vehicle_assignments").select("*, driver:drivers(full_name, phone), vehicle:vehicles(registration, make, model)").eq("vehicle_request_id", id).is("deleted_at", null).maybeSingle(),
+    // Driver and vehicle names come through request_assignment: the requester may not read drivers or vehicles.
+    const [{ data: assignment }, { data: reviews }, { data: people }] = await Promise.all([
+      supabase.from("vehicle_assignments").select("*").eq("vehicle_request_id", id).is("deleted_at", null).order("assigned_at", { ascending: false }).limit(1).maybeSingle(),
       supabase.from("jmp_reviews").select("*").eq("vehicle_request_id", id).order("step_order"),
+      supabase.rpc("request_assignment", { p_id: id }),
     ]);
     const a = assignment as Record<string, unknown> | null;
     if (a) {
-      const d = a.driver as { full_name?: string; phone?: string } | null;
-      const v = a.vehicle as { registration?: string; make?: string; model?: string } | null;
+      const named = people as { driver: string | null; driver_phone: string | null; vehicle: string | null; registration: string | null } | null;
+      const d = named?.driver ? { full_name: named.driver, phone: named.driver_phone } : null;
+      const v = named?.registration ? { registration: named.registration, label: named.vehicle } : null;
       sections.push({
         title: "Assigned driver and vehicle",
         fields: [
           { label: "Driver", value: d ? `${d.full_name}${d.phone ? ` (${d.phone})` : ""}` : "—" },
-          { label: "Vehicle", value: v ? `${v.registration} (${v.make} ${v.model})` : "—" },
+          { label: "Vehicle", value: v ? (v.label ? `${v.registration} (${v.label})` : v.registration) : "—" },
           { label: "Assigned by", value: dash(a.approver_name) },
           { label: "Assigned on", value: a.assigned_at ? formatDate(a.assigned_at as string, true) : "—" },
         ],

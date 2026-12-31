@@ -927,9 +927,11 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       );
     }
     case "trip_assignment": {
-      const [{ data: assignment }, { data: reviews }] = await Promise.all([
-        supabase.from("vehicle_assignments").select("*, driver:drivers(full_name, phone), vehicle:vehicles(registration, make, model)").eq("vehicle_request_id", record.id as string).is("deleted_at", null).maybeSingle(),
+      // Driver and vehicle names come through request_assignment: the requester may not read drivers or vehicles.
+      const [{ data: assignment }, { data: reviews }, { data: people }] = await Promise.all([
+        supabase.from("vehicle_assignments").select("*").eq("vehicle_request_id", record.id as string).is("deleted_at", null).order("assigned_at", { ascending: false }).limit(1).maybeSingle(),
         supabase.from("jmp_reviews").select("*").eq("vehicle_request_id", record.id as string).order("step_order"),
+        supabase.rpc("request_assignment", { p_id: record.id as string }),
       ]);
       if (!assignment && (!reviews || reviews.length === 0)) return null;
       // JMP: each step's files, and the step the signed-in person may do now.
@@ -947,8 +949,9 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
         }
       }
       const a = assignment as Record<string, unknown> | null;
-      const driver = a?.driver as { full_name: string; phone: string | null } | null;
-      const vehicle = a?.vehicle as { registration: string; make: string; model: string } | null;
+      const named = people as { driver: string | null; driver_phone: string | null; vehicle: string | null; registration: string | null } | null;
+      const driver = named?.driver ? { full_name: named.driver, phone: named.driver_phone } : null;
+      const vehicle = named?.registration ? { registration: named.registration, label: named.vehicle } : null;
       return (
         <div className="space-y-6">
           {a ? (
@@ -965,7 +968,7 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">{t("approval.assigned_vehicle")}</p>
-                  <p className="font-medium">{vehicle ? `${vehicle.make} ${vehicle.model}, ${vehicle.registration}` : t("common.na")}</p>
+                  <p className="font-medium">{vehicle ? (vehicle.label ? `${vehicle.label}, ${vehicle.registration}` : vehicle.registration) : t("common.na")}</p>
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">{t("approval.approver_name")}</p>

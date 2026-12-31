@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
-import type { PickedLocation } from "@/components/modules/location-picker";
+import { locationReady, type PickedLocation } from "@/lib/location";
 import { createClient } from "@/lib/supabase/client";
 import { callRpc } from "@/lib/data/records";
 import { cn, formatDate, formatNumber, todayISO } from "@/lib/utils";
@@ -174,6 +174,10 @@ export function DriverTripPanel({
       toast.error(t("trip.choose_assignment"));
       return;
     }
+    if (!locationReady(where)) {
+      toast.error(t("trip.need_position"));
+      return;
+    }
     if (!where.name.trim()) {
       toast.error(t("trip.need_from"));
       return;
@@ -213,6 +217,10 @@ export function DriverTripPanel({
     }
     if (end < Number(trip.km_start)) {
       toast.error(t("trip.km_end_low", { km: formatNumber(trip.km_start, 0) }));
+      return;
+    }
+    if (!locationReady(where)) {
+      toast.error(t("trip.need_position"));
       return;
     }
     if (!where.name.trim()) {
@@ -380,7 +388,7 @@ export function DriverTripPanel({
             size="lg"
             className="h-14 w-full text-base"
             onClick={arrive}
-            disabled={busy}
+            disabled={busy || !locationReady(where)}
           >
             <Flag className="size-5" /> {t("trip.arrive")}
           </Button>
@@ -479,7 +487,7 @@ export function DriverTripPanel({
           size="lg"
           className="h-14 w-full text-base"
           onClick={depart}
-          disabled={busy || !assignment}
+          disabled={busy || !assignment || !locationReady(where)}
         >
           <Navigation className="size-5" /> {t("trip.depart")}
         </Button>

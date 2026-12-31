@@ -8,24 +8,26 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn, formatNumber } from "@/lib/utils";
 import { t } from "@/i18n";
+import { LOCATION_REQUIRED_M, locationReady, type PickedLocation } from "@/lib/location";
 
-export type PickedLocation = {
-  name: string;
-  lat: number | null;
-  lng: number | null;
-  accuracy: number | null;
-  /** gps: from the phone (the name may be corrected); typed: no position, the place typed in. */
-  source: "gps" | "typed";
-};
+export type { PickedLocation };
 
 type GpsState = "locating" | "found" | "denied" | "unavailable" | "unsupported";
 
-/** A GPS fix this close (metres) is good: stop listening. */
-const GOOD_M = 25;
-/** Worse than this (metres): not GPS (network or Wi-Fi guess), the driver is warned. */
-const ROUGH_M = 100;
-/** How long to keep listening for a better fix (a phone's GPS often needs a few seconds). */
-const LISTEN_MS = 20000;
+/** A fix this close (metres) is as good as it gets: stop listening. */
+const GOOD_M = 20;
+/** The pin may be moved by hand this far (metres) from the phone's position, no further. */
+const PIN_MAX_M = 50;
+
+/** Metres between two positions. */
+function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const r = 6371000;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * r * Math.asin(Math.sqrt(h));
+}
 
 const DEFAULT_CENTER: [number, number] = [-6.7924, 39.2083];
 // Map pictures: OpenStreetMap's own servers refuse apps ("Access blocked") and CARTO now needs a key,
@@ -60,11 +62,14 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
   const [gps, setGps] = React.useState<GpsState>("locating");
   const [naming, setNaming] = React.useState(false);
   const [mapFailed, setMapFailed] = React.useState(false);
+  const [pinTooFar, setPinTooFar] = React.useState(false);
+  // The phone's own position (the pin may be moved only a little from it).
+  const fix = React.useRef<{ lat: number; lng: number; accuracy: number } | null>(null);
   const mapEl = React.useRef<HTMLDivElement>(null);
   const map = React.useRef<LeafletMap | null>(null);
   const marker = React.useRef<Marker | null>(null);
   const ring = React.useRef<Circle | null>(null);
-  const watch = React.useRef<{ id: number; timer: number } | null>(null);
+  const watch = React.useRef<{ id: number } | null>(null);
   // A name typed by the driver is kept when a better fix comes in.
   const typed = React.useRef(false);
   const latest = React.useRef(value);
@@ -98,12 +103,12 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
   const stopWatch = React.useCallback(() => {
     if (!watch.current) return;
     navigator.geolocation.clearWatch(watch.current.id);
-    window.clearTimeout(watch.current.timer);
     watch.current = null;
   }, []);
 
-  // Listens to the phone for up to 20 seconds and keeps the closest fix: the first answer is often a
-  // rough guess from the network, the GPS fix comes a few seconds later. The place is named at the end.
+  // Listens to the phone until it gives a fix within GOOD_M (the first answers are often rough guesses
+  // from the network; the GPS fix comes later). The position counts from LOCATION_REQUIRED_M; until then
+  // the driver is shown how close it is. The place is named once the position counts.
   const locate = React.useCallback(() => {
     if (!("geolocation" in navigator)) {
       setGps("unsupported");
@@ -111,36 +116,78 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
     }
     stopWatch();
     setGps("locating");
+    setPinTooFar(false);
+    fix.current = null;
     let best: GeolocationCoordinates | null = null;
-    const finish = () => {
-      stopWatch();
-      if (!best) {
-        setGps("unavailable");
-        return;
-      }
-      setGps("found");
-      void place(best.latitude, best.longitude, Math.round(best.accuracy), typed.current);
-    };
+    let named = false;
     const id = navigator.geolocation.watchPosition(
       (p) => {
         if (best && p.coords.accuracy >= best.accuracy) return;
         best = p.coords;
-        // The pin follows while listening; the name waits for the final fix.
-        changed.current({ ...latest.current, lat: best.latitude, lng: best.longitude, accuracy: Math.round(best.accuracy), source: "gps" });
-        marker.current?.setLatLng([best.latitude, best.longitude]);
-        ring.current?.setLatLng([best.latitude, best.longitude]).setRadius(best.accuracy);
-        map.current?.setView([best.latitude, best.longitude], best.accuracy > 1000 ? 13 : 16);
-        if (best.accuracy <= GOOD_M) finish();
+        const accuracy = Math.round(best.accuracy);
+        fix.current = { lat: best.latitude, lng: best.longitude, accuracy };
+        if (accuracy <= LOCATION_REQUIRED_M) {
+          setGps("found");
+          // Named once (a later, closer fix keeps the name).
+          void place(best.latitude, best.longitude, accuracy, named || typed.current);
+          named = true;
+        } else {
+          // Not good enough yet: the pin follows, the driver waits.
+          changed.current({ ...latest.current, lat: best.latitude, lng: best.longitude, accuracy, source: "gps" });
+          marker.current?.setLatLng([best.latitude, best.longitude]);
+          ring.current?.setLatLng([best.latitude, best.longitude]).setRadius(best.accuracy);
+          map.current?.setView([best.latitude, best.longitude], best.accuracy > 1000 ? 13 : 16);
+        }
+        if (accuracy <= GOOD_M) stopWatch();
       },
       (err) => {
         if (err.code === err.PERMISSION_DENIED) {
           stopWatch();
           setGps("denied");
+        } else if (!best) {
+          // No answer yet (timeout, no signal): keep listening, and say so.
+          setGps("unavailable");
         }
       },
-      { enableHighAccuracy: true, timeout: LISTEN_MS, maximumAge: 0 },
+      { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 },
     );
-    watch.current = { id, timer: window.setTimeout(finish, LISTEN_MS) };
+    watch.current = { id };
+  }, [place, stopWatch]);
+
+  // Location blocked for the site, then allowed again (in the browser's site settings): start again.
+  React.useEffect(() => {
+    if (!navigator.permissions?.query) return;
+    let status: PermissionStatus | null = null;
+    const onChange = () => {
+      if (status?.state === "granted") locate();
+      else if (status?.state === "denied") setGps("denied");
+    };
+    void navigator.permissions.query({ name: "geolocation" }).then((s) => {
+      status = s;
+      if (s.state === "denied") setGps("denied");
+      s.addEventListener("change", onChange);
+    }).catch(() => {});
+    return () => status?.removeEventListener("change", onChange);
+  }, [locate]);
+
+  // A hand-set position: only near the phone's own (PIN_MAX_M), else the pin goes back.
+  const moveTo = React.useCallback((lat: number, lng: number) => {
+    const f = fix.current;
+    if (!f || f.accuracy > LOCATION_REQUIRED_M) {
+      const back = latest.current.lat !== null && latest.current.lng !== null ? [latest.current.lat, latest.current.lng] as [number, number] : null;
+      if (back) marker.current?.setLatLng(back);
+      return;
+    }
+    if (distanceM(f, { lat, lng }) > PIN_MAX_M) {
+      setPinTooFar(true);
+      const back: [number, number] = latest.current.lat !== null && latest.current.lng !== null ? [latest.current.lat, latest.current.lng] : [f.lat, f.lng];
+      marker.current?.setLatLng(back);
+      return;
+    }
+    setPinTooFar(false);
+    stopWatch();
+    setGps("found");
+    void place(lat, lng, f.accuracy, false);
   }, [place, stopWatch]);
 
   // The map (loaded in the browser only), then the phone's position.
@@ -168,16 +215,10 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
         const pin = L.marker(start, { icon, draggable: true, keyboard: false }).addTo(m);
         // Moving the pin (or tapping the map) corrects the position.
         pin.on("dragend", () => {
-          stopWatch();
-          setGps("found");
           const p = pin.getLatLng();
-          void place(p.lat, p.lng, null, false);
+          moveTo(p.lat, p.lng);
         });
-        m.on("click", (e) => {
-          stopWatch();
-          setGps("found");
-          void place(e.latlng.lat, e.latlng.lng, null, false);
-        });
+        m.on("click", (e) => moveTo(e.latlng.lat, e.latlng.lng));
         map.current = m;
         marker.current = pin;
         // The map's box may still be settling (a dialog or card opening).
@@ -197,24 +238,24 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
       marker.current = null;
       ring.current = null;
     };
-  }, [locate, place, stopWatch]);
+  }, [locate, moveTo, stopWatch]);
 
-  const rough = gps === "found" && value.accuracy !== null && value.accuracy > ROUGH_M;
-  const noGps = gps === "denied" || gps === "unavailable" || gps === "unsupported" || rough;
+  const ready = locationReady(value);
+  const noGps = !ready;
   const status =
-    gps === "locating"
-      ? value.accuracy
-        ? t("trip.gps.improving", { m: formatNumber(value.accuracy, 0) })
-        : t("trip.gps.locating")
-      : rough
-        ? t("trip.gps.rough", { m: formatNumber(value.accuracy ?? 0, 0) })
-        : gps === "found"
-        ? value.accuracy
-          ? t("trip.gps.found_accuracy", { m: formatNumber(value.accuracy, 0) })
-          : t("trip.gps.found")
-        : gps === "denied"
-          ? t("trip.gps.denied")
-          : t("trip.gps.unavailable");
+    gps === "denied"
+      ? t("trip.gps.denied")
+      : gps === "unsupported"
+        ? t("trip.gps.unsupported")
+        : ready
+          ? pinTooFar
+            ? t("trip.gps.pin_too_far", { m: String(PIN_MAX_M) })
+            : t("trip.gps.found_accuracy", { m: formatNumber(value.accuracy ?? 0, 0) })
+          : value.accuracy !== null
+            ? t("trip.gps.improving", { m: formatNumber(value.accuracy, 0), need: String(LOCATION_REQUIRED_M) })
+            : gps === "unavailable"
+              ? t("trip.gps.unavailable")
+              : t("trip.gps.locating");
 
   return (
     <div className="space-y-2">
@@ -227,11 +268,26 @@ export function LocationPicker({ value, onChange, label, idPrefix }: { value: Pi
       <div className={cn("relative overflow-hidden rounded-lg border bg-muted", mapFailed && "hidden")}>
         <div ref={mapEl} className="z-0 h-48 w-full sm:h-56" role="application" aria-label={t("trip.gps.map")} />
       </div>
-      <p className={cn("flex items-center gap-1.5 text-xs", noGps ? "text-warning" : "text-muted-foreground")} role="status">
-        <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-        {status}
-        {mapFailed && !noGps ? ` ${t("trip.gps.no_map")}` : ""}
+      <p className={cn("flex items-start gap-1.5 text-xs", noGps || pinTooFar ? "text-warning" : "text-success")} role="status">
+        <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+        <span>
+          {status}
+          {mapFailed && !noGps ? ` ${t("trip.gps.no_map")}` : ""}
+        </span>
       </p>
+      {gps === "denied" ? (
+        <div className="space-y-2 rounded-lg border border-warning/40 bg-warning-bg p-3 text-sm text-warning" role="alert">
+          <p className="font-semibold">{t("trip.gps.denied_title")}</p>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>{t("trip.gps.denied_step1")}</li>
+            <li>{t("trip.gps.denied_step2")}</li>
+            <li>{t("trip.gps.denied_step3")}</li>
+          </ol>
+          <Button type="button" size="sm" onClick={locate}>
+            <LocateFixed /> {t("trip.gps.try_again")}
+          </Button>
+        </div>
+      ) : null}
       <label htmlFor={`${idPrefix}-place`} className="sr-only">
         {label}
       </label>
