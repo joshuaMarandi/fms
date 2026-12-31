@@ -800,6 +800,89 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
         </div>
       );
     }
+    case "trip_runs": {
+      // The trips the driver made for this request, the totals and the trip on its way.
+      if (!["approved", "completed"].includes(String(record.status))) return null;
+      const { data } = await supabase.rpc("request_trip_runs", { p_id: record.id as string });
+      const runs = data as {
+        trips: { id: string; from: string; to: string | null; log_date: string; departure_time: string | null; arrival_time: string | null; km_start: number; km_end: number | null; km: number | null; driver: string | null }[];
+        total_km: number;
+        total_minutes: number;
+        on_trip: boolean | null;
+        completed_at: string | null;
+        completed_by: string | null;
+      } | null;
+      if (!runs) return null;
+      const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
+      const open = runs.trips.find((x) => x.km_end === null);
+      const status = runs.completed_at
+        ? t("daily_use.trips.runs_ended", { date: formatDate(runs.completed_at, true), name: runs.completed_by ?? "" })
+        : open
+          ? t("daily_use.trips.runs_on_trip", { place: open.from, time: (open.departure_time ?? "").slice(0, 5) })
+          : runs.trips.length > 0
+            ? t("daily_use.trips.runs_between")
+            : t("daily_use.trips.runs_none");
+      return (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("daily_use.trips.runs_title")}</CardTitle>
+            <CardDescription>{t("daily_use.trips.runs_hint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 text-sm sm:grid-cols-3">
+              <div className={`rounded-lg p-3 ${open && !runs.completed_at ? "bg-primary/10" : "bg-muted/60"}`}>
+                <span className="block text-xs text-muted-foreground">{t("common.status")}</span>
+                <span className="font-semibold">{status}</span>
+              </div>
+              <div className="rounded-lg bg-muted/60 p-3">
+                <span className="block text-xs text-muted-foreground">{t("daily_use.trips.runs_total_km")}</span>
+                <span className="text-lg font-semibold tabular-nums">{formatNumber(runs.total_km, 0)} km</span>
+              </div>
+              <div className="rounded-lg bg-muted/60 p-3">
+                <span className="block text-xs text-muted-foreground">{t("daily_use.trips.runs_total_time")}</span>
+                <span className="text-lg font-semibold tabular-nums">{hm(Number(runs.total_minutes))}</span>
+              </div>
+            </div>
+            {runs.trips.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left">
+                      <th className="py-2 pr-3 font-bold text-foreground">#</th>
+                      <th className="py-2 pr-3 font-bold text-foreground">{t("common.date")}</th>
+                      <th className="py-2 pr-3 font-bold text-foreground">{t("daily_use.trips.runs_from")}</th>
+                      <th className="py-2 pr-3 font-bold text-foreground">{t("daily_use.trips.runs_to")}</th>
+                      <th className="py-2 pr-3 text-right font-bold text-foreground">{t("daily_use.km_log.km_start")}</th>
+                      <th className="py-2 pr-3 text-right font-bold text-foreground">{t("daily_use.km_log.km_end")}</th>
+                      <th className="py-2 text-right font-bold text-foreground">{t("trip.km_run")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {runs.trips.map((r, i) => (
+                      <tr key={r.id} className="border-b last:border-0 align-top">
+                        <td className="py-2 pr-3 tabular-nums">{i + 1}</td>
+                        <td className="py-2 pr-3 whitespace-nowrap">{formatDate(r.log_date)}</td>
+                        <td className="py-2 pr-3">
+                          {r.from}
+                          <span className="block text-xs text-muted-foreground">{(r.departure_time ?? "").slice(0, 5)}</span>
+                        </td>
+                        <td className="py-2 pr-3">
+                          {r.to ?? t("trip.in_transit")}
+                          <span className="block text-xs text-muted-foreground">{(r.arrival_time ?? "").slice(0, 5)}</span>
+                        </td>
+                        <td className="py-2 pr-3 text-right tabular-nums">{formatNumber(r.km_start, 0)}</td>
+                        <td className="py-2 pr-3 text-right tabular-nums">{r.km_end === null ? "—" : formatNumber(r.km_end, 0)}</td>
+                        <td className="py-2 text-right font-medium tabular-nums">{r.km === null ? "—" : formatNumber(r.km, 0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+      );
+    }
     case "requester_requests": {
       // This person's requests in the dates chosen on the list (the current month by default),
       // changeable here, with search, status and the counts; each opens the same page.

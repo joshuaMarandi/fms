@@ -218,7 +218,7 @@ export const tripRequests: ModuleDef = {
   isRequest: true,
   editableStatuses: ["draft", "rejected"],
   // Inside a request: the assignment, then every request of the same person (newest first).
-  detailExtra: "trip_assignment,requester_requests",
+  detailExtra: "trip_assignment,trip_runs,requester_requests",
   listExtra: "trip_summary",
   titleOf: (r) => `${r.requester_name ?? ""}: ${r.destination ?? ""}`,
   approvalExtra: (options) => [

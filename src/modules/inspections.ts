@@ -99,12 +99,11 @@ const anomalyFields = (childFk: string): Field[] => [
   },
 ];
 
-/** The vehicle's latest known reading: its last logged trip, last refuel or odometer, whichever is highest. */
+/** The vehicle's last km log reading (its odometer when it has no km log yet). */
 const latestMileage = (values: Record<string, unknown>, ctx: FormComputeContext) => {
   const v = (ctx.options.vehicles ?? []).find((o) => o.value === values.vehicle_id);
   if (!v) return "";
-  const readings = [v.last_km_end, v.last_fuel_odometer, v.odometer_km].map((x) => Number(x)).filter((x) => Number.isFinite(x) && x > 0);
-  return readings.length ? Math.max(...readings) : "";
+  return ((v.last_km_end ?? v.odometer_km ?? "") as number | string);
 };
 
 const inspectionCore = (childFk: string): Field[] => [

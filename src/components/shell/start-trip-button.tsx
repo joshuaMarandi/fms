@@ -35,7 +35,7 @@ export function TripDialogButton({ label, size = "sm", className }: { label: str
           <DialogTitle className="sr-only">{label}</DialogTitle>
           <DialogDescription className="sr-only">{t("trip.start_hint")}</DialogDescription>
           {/* Mounted only while open: the map and the phone's location are asked for then. */}
-          {open ? <DriverTripPanel driverId={session.driverId} inDialog onDone={() => setOpen(false)} /> : null}
+          {open ? <DriverTripPanel inDialog onDone={() => setOpen(false)} /> : null}
         </DialogContent>
       </Dialog>
     </>

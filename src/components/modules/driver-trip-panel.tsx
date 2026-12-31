@@ -25,7 +25,7 @@ import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
 import type { PickedLocation } from "@/components/modules/location-picker";
 import { createClient } from "@/lib/supabase/client";
 import { callRpc } from "@/lib/data/records";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn, formatDate, formatNumber, todayISO } from "@/lib/utils";
 import { t } from "@/i18n";
 
 // The map runs in the browser only.
@@ -48,6 +48,22 @@ type Vehicle = {
   odometer_km: number | null;
   status: string | null;
 };
+/** An approved vehicle request with this driver: every trip serves one. */
+type Assignment = {
+  request_id: string;
+  vehicle_id: string;
+  registration: string;
+  destination: string | null;
+  date_needed: string | null;
+  date_to: string | null;
+  time_from: string | null;
+  requester: string | null;
+  trip_type: string | null;
+  trips: number;
+  on_trip: boolean;
+};
+const assignmentLabel = (a: Assignment) =>
+  [a.destination, a.date_needed ? formatDate(a.date_needed) : null, a.registration, a.requester].filter(Boolean).join(" · ");
 type OpenTrip = {
   id: string;
   vehicle_id: string;
@@ -84,11 +100,9 @@ const FLAT =
   "gap-4 border-0 bg-transparent py-0 shadow-none [&>[data-slot=card-content]]:px-0 [&>[data-slot=card-header]]:px-0";
 
 export function DriverTripPanel({
-  driverId,
   inDialog = false,
   onDone,
 }: {
-  driverId: string;
   inDialog?: boolean;
   onDone?: () => void;
 }) {
@@ -97,7 +111,8 @@ export function DriverTripPanel({
   const [trip, setTrip] = React.useState<OpenTrip | null>(null);
   const [vehicles, setVehicles] = React.useState<Vehicle[]>([]);
   const [lastKm, setLastKm] = React.useState<Record<string, number>>({});
-  const [vehicleId, setVehicleId] = React.useState("");
+  const [assignments, setAssignments] = React.useState<Assignment[]>([]);
+  const [requestId, setRequestId] = React.useState("");
   const [where, setWhere] = React.useState<PickedLocation>(EMPTY);
   const [kmEnd, setKmEnd] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -105,20 +120,13 @@ export function DriverTripPanel({
 
   const load = React.useCallback(async () => {
     const supabase = createClient();
-    const [{ data: open }, { data: cars }, { data: lastLog }] =
+    const [{ data: open }, { data: cars }, { data: mine }] =
       await Promise.all([
         supabase.rpc("driver_open_trip"),
         // The company's vehicles with each one's last km end (from every driver's trips).
         supabase.rpc("driver_vehicle_choices"),
-        // The vehicle this driver drove last is chosen first.
-        supabase
-          .from("km_logs")
-          .select("vehicle_id")
-          .eq("driver_id", driverId)
-          .is("deleted_at", null)
-          .order("log_date", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
+        // The approved vehicle requests with this driver: a trip is for one of them.
+        supabase.rpc("driver_assignments"),
       ]);
     const all = (cars ?? []) as (Vehicle & { last_km_end: number | null })[];
     const list = all.filter(
@@ -133,12 +141,19 @@ export function DriverTripPanel({
       ),
     );
     setTrip(((open ?? []) as OpenTrip[])[0] ?? null);
-    setVehicleId(
-      (cur) =>
-        cur || (lastLog?.vehicle_id as string | undefined) || list[0]?.id || "",
+    const own = (mine ?? []) as Assignment[];
+    setAssignments(own);
+    // Chosen first: the one on a trip, then today's, then the next one.
+    const today = todayISO();
+    setRequestId((cur) =>
+      own.some((a) => a.request_id === cur)
+        ? cur
+        : (own.find((a) => a.on_trip) ??
+            own.find((a) => (a.date_needed ?? "") <= today && (a.date_to ?? a.date_needed ?? "") >= today) ??
+            own[0])?.request_id ?? "",
     );
     setLoaded(true);
-  }, [driverId]);
+  }, []);
 
   React.useEffect(() => {
     const first = window.setTimeout(() => void load(), 0);
@@ -149,12 +164,14 @@ export function DriverTripPanel({
     };
   }, [load]);
 
+  const assignment = assignments.find((a) => a.request_id === requestId);
+  const vehicleId = assignment?.vehicle_id ?? "";
   const vehicle = vehicles.find((v) => v.id === vehicleId);
   const kmStart = vehicle ? (lastKm[vehicle.id] ?? vehicle.odometer_km) : null;
 
   async function depart() {
-    if (!vehicleId) {
-      toast.error(t("trip.choose_vehicle"));
+    if (!assignment) {
+      toast.error(t("trip.choose_assignment"));
       return;
     }
     if (!where.name.trim()) {
@@ -171,6 +188,7 @@ export function DriverTripPanel({
         p_lng: where.lng,
         p_accuracy: where.accuracy,
         p_source: where.source,
+        p_request: assignment.request_id,
       },
       REVALIDATE,
     );
@@ -230,6 +248,26 @@ export function DriverTripPanel({
     onDone?.();
   }
 
+  async function endAssignment() {
+    if (!assignment || busy) return;
+    setBusy(true);
+    const res = await callRpc<{ trips: number; km: number }>(
+      "driver_end_assignment",
+      { p_request: assignment.request_id },
+      [...REVALIDATE, "/daily-use/trip-requests"],
+    );
+    setBusy(false);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success(t("trip.ended", { trips: String(res.data?.trips ?? 0), km: formatNumber(Number(res.data?.km ?? 0), 0) }));
+    setRequestId("");
+    await load();
+    router.refresh();
+    onDone?.();
+  }
+
   async function cancel() {
     if (!trip || busy) return;
     setBusy(true);
@@ -276,6 +314,10 @@ export function DriverTripPanel({
             {t("trip.in_transit")} · {trip.registration}
           </CardTitle>
           <CardDescription>
+            {(() => {
+              const a = assignments.find((x) => x.on_trip);
+              return a ? <span className="block">{t("trip.for_request", { request: assignmentLabel(a) })}</span> : null;
+            })()}
             {t("trip.from_at", {
               place: trip.departing_location,
               time: (trip.departure_time ?? "").slice(0, 5),
@@ -377,21 +419,32 @@ export function DriverTripPanel({
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor="trip-vehicle" className="text-sm font-medium">
-            {t("inspections.vehicle")}
+          <label htmlFor="trip-request" className="text-sm font-medium">
+            {t("trip.assignment")}
           </label>
-          <Select value={vehicleId} onValueChange={setVehicleId}>
-            <SelectTrigger id="trip-vehicle" className="h-11 w-full">
-              <SelectValue placeholder={t("trip.choose_vehicle")} />
-            </SelectTrigger>
-            <SelectContent>
-              {vehicles.map((v) => (
-                <SelectItem key={v.id} value={v.id}>
-                  {v.registration}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {assignments.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground" role="status">
+              {t("trip.no_assignment")}
+            </p>
+          ) : (
+            <Select value={requestId} onValueChange={setRequestId}>
+              <SelectTrigger id="trip-request" className="h-auto min-h-11 w-full text-left whitespace-normal">
+                <SelectValue placeholder={t("trip.choose_assignment")} />
+              </SelectTrigger>
+              <SelectContent>
+                {assignments.map((a) => (
+                  <SelectItem key={a.request_id} value={a.request_id}>
+                    {assignmentLabel(a)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {assignment ? (
+            <p className="text-xs text-muted-foreground">
+              {t("trip.assignment_vehicle", { vehicle: assignment.registration, count: String(assignment.trips) })}
+            </p>
+          ) : null}
         </div>
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div className="rounded-lg bg-muted/60 p-3">
@@ -426,10 +479,25 @@ export function DriverTripPanel({
           size="lg"
           className="h-14 w-full text-base"
           onClick={depart}
-          disabled={busy || !vehicleId}
+          disabled={busy || !assignment}
         >
           <Navigation className="size-5" /> {t("trip.depart")}
         </Button>
+        {assignment ? (
+          <div className="flex justify-center">
+            <ConfirmDialog
+              trigger={
+                <Button type="button" variant="outline" size="sm" disabled={busy}>
+                  <Flag /> {t("trip.end_assignment")}
+                </Button>
+              }
+              title={t("trip.end_title")}
+              description={t("trip.end_confirm", { trips: String(assignment.trips) })}
+              confirmLabel={t("trip.end_assignment")}
+              onConfirm={endAssignment}
+            />
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   );

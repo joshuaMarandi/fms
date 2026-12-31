@@ -97,7 +97,7 @@ const maintVehicleFields: Field[] = [
       return x ? `${x.make ?? ""} ${x.model ?? ""}`.trim() : null;
     },
   },
-  { name: "vehicle_odometer", label: "maint.latest_odometer", control: "auto", format: "km", compute: (v, ctx) => (maintVehicle(v, ctx)?.odometer_km as number | null | undefined) ?? null },
+  { name: "vehicle_odometer", label: "maint.latest_odometer", control: "auto", format: "km", compute: (v, ctx) => { const x = maintVehicle(v, ctx); return ((x?.last_km_end ?? x?.odometer_km) as number | null | undefined) ?? null; } },
 ];
 const MAINT_TYPES: Option[] = [
   { value: "maintenance", label: "expenses.maintenance.work_type.maintenance" },
@@ -603,7 +603,12 @@ export const washRequests: ModuleDef = {
             control: "auto",
             format: "km",
             description: "expenses.washing.odometer_hint",
-            compute: (v, ctx) => (v.odometer_km as number | null | undefined) ?? ((ctx.options.vehicles ?? []).find((o) => o.value === v.vehicle_id)?.odometer_km as number | null | undefined) ?? null,
+            compute: (v, ctx) => {
+              if (v.odometer_km !== null && v.odometer_km !== undefined && v.odometer_km !== "") return v.odometer_km as number;
+              // Not saved yet: the vehicle's last km log reading.
+              const x = (ctx.options.vehicles ?? []).find((o) => o.value === v.vehicle_id);
+              return ((x?.last_km_end ?? x?.odometer_km) as number | null | undefined) ?? null;
+            },
           },
           { name: "categories", label: "expenses.washing.category", control: "checkbox_group", options: [], source: "wash_categories", required: true },
           { name: "service_provider", label: "expenses.washing.provider", control: "select", source: "wash_providers", description: "expenses.washing.provider_hint" },
