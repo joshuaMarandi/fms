@@ -8,6 +8,7 @@ import { requireSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatNumber, todayISO } from "@/lib/utils";
 import { TripDialogButton } from "@/components/shell/start-trip-button";
+import { EndAssignmentButton } from "@/components/modules/end-assignment-button";
 import { t } from "@/i18n";
 
 /** Driver role: no charts. A Today screen with vehicle, tasks and personal reminders. */
@@ -101,7 +102,11 @@ export async function DriverToday() {
                 {x.on_trip ? (
                   <span className="text-sm font-medium text-primary">{t("dashboard.on_trip_now")}</span>
                 ) : trip ? null : (
-                  <TripDialogButton label={x.trips > 0 ? t("trip.add_another") : t("trip.start_button")} size="lg" className="h-12 w-full sm:w-auto" requestId={x.request_id} />
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                    <TripDialogButton label={x.trips > 0 ? t("trip.add_another") : t("trip.start_button")} size="lg" className="h-12 w-full sm:w-auto" requestId={x.request_id} />
+                    {/* After the last trip: the vehicle is returned and the request becomes Completed. */}
+                    {x.trips > 0 ? <EndAssignmentButton requestId={x.request_id} trips={x.trips} className="w-full sm:w-auto" /> : null}
+                  </div>
                 )}
               </div>
             ))}
