@@ -18,8 +18,8 @@ export type PcrField = {
   wide?: boolean;
 };
 
-/** Documents of a step: the label is stored with the file and checked by the database. */
-export type PcrDoc = { label: string; when?: { key: string; equals?: string } };
+/** Documents of a step: the label (or its i18n key) is stored with the file and checked by the database. `multiple`: several files of it. */
+export type PcrDoc = { label: string; multiple?: boolean; when?: { key: string; equals?: string } };
 
 export type PcrStep = { key: PcrStepKey; numeral: string; title: string; hint: string; fields: PcrField[]; docs: PcrDoc[] };
 
@@ -51,7 +51,7 @@ export const PCR_STEPS: PcrStep[] = [
       { key: "hse_email", label: "pcr.f.hse_email", type: "email", group: "pcr.g.emails" },
       { key: "insurance_email", label: "pcr.f.insurance_email", type: "email", when: { key: "insurance_reported" } },
     ],
-    docs: [],
+    docs: [{ label: "expenses.safety.doc.photos", multiple: true }],
   },
   {
     key: "vehicle_recovery",

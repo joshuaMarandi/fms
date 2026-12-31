@@ -176,12 +176,14 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
       if (!vehicleId) return null;
       const { data } = await supabase
         .from("wash_requests")
-        .select("id, request_date, odometer_km, category_names, service_provider, cost_tzs, status, driver:drivers(full_name), vehicle:vehicles(registration)")
+        .select("id, request_date, created_at, odometer_km, category_names, service_provider, cost_tzs, status, driver:drivers(full_name), vehicle:vehicles(registration)")
         .eq("vehicle_id", vehicleId)
         .is("deleted_at", null)
         .order("request_date", { ascending: false })
+        // Several washes on one day: the newest saved first.
+        .order("created_at", { ascending: false })
         .limit(1000);
-      const raw = (data ?? []) as unknown as { id: string; request_date: string; odometer_km: number | null; category_names: string[] | null; service_provider: string | null; cost_tzs: number | null; status: string; driver: { full_name: string } | null; vehicle: { registration: string } | null }[];
+      const raw = (data ?? []) as unknown as { id: string; request_date: string; created_at: string; odometer_km: number | null; category_names: string[] | null; service_provider: string | null; cost_tzs: number | null; status: string; driver: { full_name: string } | null; vehicle: { registration: string } | null }[];
       const reg = raw[0]?.vehicle?.registration ?? "";
       return (
         <RecordHistoryDialog
@@ -195,9 +197,10 @@ export async function DetailExtra({ name, record, peek = false }: { name: string
           sumLabel={t("expenses.washing.tile.total_cost")}
           countedStatuses={["approved", "completed"]}
           searchKeys={["driver", "categories", "service_provider", "status"]}
-          rows={raw.map((r) => ({ id: r.id, href: r.id === record.id ? `/expenses/washing/${r.id}` : `/peek/expenses.washing/${r.id}`, request_date: r.request_date, driver: r.driver?.full_name ?? "", odometer_km: r.odometer_km, categories: (r.category_names ?? []).join(", "), service_provider: r.service_provider ?? "", cost_tzs: r.cost_tzs, status: r.status }))}
+          rows={raw.map((r) => ({ id: r.id, href: r.id === record.id ? `/expenses/washing/${r.id}` : `/peek/expenses.washing/${r.id}`, request_date: r.request_date, created_at: r.created_at, driver: r.driver?.full_name ?? "", odometer_km: r.odometer_km, categories: (r.category_names ?? []).join(", "), service_provider: r.service_provider ?? "", cost_tzs: r.cost_tzs, status: r.status }))}
           columns={[
             { key: "request_date", label: t("common.date"), kind: "date" },
+            { key: "created_at", label: t("history.saved_at"), kind: "datetime" },
             { key: "driver", label: t("inspections.driver_name") },
             { key: "odometer_km", label: t("expenses.maintenance.odometer"), kind: "km" },
             { key: "categories", label: t("expenses.washing.category") },

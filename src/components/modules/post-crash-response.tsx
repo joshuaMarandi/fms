@@ -187,7 +187,7 @@ function StepDialog({ editing, canWork, revalidate, onClose }: { editing: { def:
             <div className="space-y-2">
               <h3 className="text-sm font-semibold">{t("common.documents")}</h3>
               <p className="text-xs text-muted-foreground">{t("pcr.docs_hint", { labels: docs.map((d) => tl(d.label)).join(", ") })}</p>
-              <AttachmentsBox table="incident_response_steps" rowId={row.id} resource="expenses.safety.incidents" bucket="incident-files" labels={docs.map((d) => tl(d.label))} multiple={docs.length > 1} readOnly={readOnly} />
+              <AttachmentsBox table="incident_response_steps" rowId={row.id} resource="expenses.safety.incidents" bucket="incident-files" labels={docs.map((d) => tl(d.label))} multiple={docs.length > 1 || docs.some((d) => d.multiple)} readOnly={readOnly} />
             </div>
           ) : null}
           {missing && missing.length && !readOnly ? (

@@ -622,6 +622,8 @@ export const washRequests: ModuleDef = {
   list: {
     select: "*, vehicle:vehicles(registration, make, model)",
     orderBy: { column: "request_date", ascending: false },
+    // Several washes of a vehicle on one day: the newest saved is its row.
+    thenBy: { column: "created_at", ascending: false },
     searchKeys: ["vehicle.registration", "vehicle.make", "vehicle.model", "service_provider", "status"],
     statusColumn: "status",
     // One row per vehicle for the dates chosen: how many washes and what they cost; each wash is opened
@@ -629,6 +631,8 @@ export const washRequests: ModuleDef = {
     latestPer: "vehicle_id",
     latestInRange: true,
     latestSum: ["cost_tzs"],
+    // A wash still waiting for a decision is the row shown (before a newer finished one); those vehicles come first.
+    latestPrefer: { column: "status", values: ["submitted"] },
     dateKey: "request_date",
     // No Total row under the table (one line per vehicle).
     derive: (r) => {
@@ -1410,8 +1414,9 @@ export const incidents: ModuleDef = {
         title: "common.documents",
         description: "common.documents_hint",
         collapsible: true,
-        // The licence of a driver who is not in our records is attached here.
-        fields: [{ name: "files", label: "common.attachments", control: "file", bucket: "incident-files", labels: ["expenses.safety.doc.police_report", "expenses.safety.doc.photos", "expenses.safety.doc.insurance_claim", "drivers.doc.licence"] }],
+        // The licence of a driver who is not in our records is attached here. Photos of the scene are in
+        // the post-crash response, step I (incident escalation).
+        fields: [{ name: "files", label: "common.attachments", control: "file", bucket: "incident-files", labels: ["expenses.safety.doc.police_report", "expenses.safety.doc.insurance_claim", "drivers.doc.licence"] }],
       },
     ],
   },

@@ -129,6 +129,8 @@ export type FormSection = {
   fields: Field[];
   /** Resource key needed to see this section (defaults to the form's resource) */
   resource?: string;
+  /** Shown only when the saved record meets this (such as a status); a new record has no values, so it is hidden. */
+  showWhenSaved?: Condition;
   /** Section can be opened and closed with its header. */
   collapsible?: boolean;
   /** Initial state of a collapsible section (default open). */

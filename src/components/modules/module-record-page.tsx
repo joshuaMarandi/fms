@@ -146,7 +146,8 @@ export async function ModuleRecordPage({ moduleKey, id, preset, peek = false }: 
                   (!!def.schema.creatorEditsDraft && (def.schema.creatorEditsDraft === "anyone" || record.created_by === session.userId) && session.can(def.resource, "create"))
                 }
               />
-              {peek ? null : <ActionHistory table={def.table} actions={actions} className="mt-4" />}
+              {/* Also in a past record opened from a history list: who did what, with signatures. */}
+              <ActionHistory table={def.table} actions={actions} className="mt-4" />
             </div>
           ) : null}
         </div>

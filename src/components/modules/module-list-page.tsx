@@ -34,6 +34,7 @@ export async function ModuleListPage({ moduleKey, searchParams, embedded = false
     }
   }
   if (def.list.orderBy) query = query.order(def.list.orderBy.column, { ascending: def.list.orderBy.ascending ?? true });
+  if (def.list.thenBy) query = query.order(def.list.thenBy.column, { ascending: def.list.thenBy.ascending ?? true });
   query = query.limit(1000);
   const { data, error } = await query;
 

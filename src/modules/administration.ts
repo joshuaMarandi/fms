@@ -216,6 +216,8 @@ export const pettyCash: ModuleDef = {
       {
         title: "admin.petty_cash.given_title",
         description: "admin.petty_cash.given_description",
+        // Finance fills this in when paying, after the approval: not part of the request.
+        showWhenSaved: { field: "status", in: ["approved", "completed"] },
         fields: [
           { name: "amount_received_tzs", label: "admin.petty_cash.amount_received", control: "number", min: 0, unit: "TZS", description: "admin.petty_cash.received_hint" },
           { name: "proof", label: "admin.petty_cash.doc.proof_of_payment", control: "file", bucket: "forms", labels: ["admin.petty_cash.doc.proof_of_payment"] },

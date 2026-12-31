@@ -278,7 +278,9 @@ function SchemaFormInner({ schemaKey, record, options = NO_OPTIONS, afterSavePat
     }
   }
 
-  const sections = schema.sections.filter((s) => !s.resource || can(s.resource, "view"));
+  const sections = schema.sections.filter(
+    (s) => (!s.resource || can(s.resource, "view")) && (!s.showWhenSaved || (!!record && conditionMet(s.showWhenSaved, record))),
+  );
   const watched = useWatch({ control: form.control }) as Record<string, unknown>;
 
   if (saved && !editing) {

@@ -34,6 +34,8 @@ export type ListDef = {
   searchKeys?: string[];
   statusColumn?: string;
   orderBy?: { column: string; ascending?: boolean };
+  /** Second order, for rows with the same orderBy value (such as two on one day: the newest saved first). */
+  thenBy?: { column: string; ascending?: boolean };
   /** With landOn: the date the top bar's dates filter on, when it is not a column of the list. */
   dateKey?: string;
   /** Adds the previous record's date per group (for example the vehicle's previous inspection) as `as`. */
