@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { currentStep, VERIFY_TABLES } from "@/lib/approval-steps";
 import type { PendingStep } from "@/components/patterns/pending-stamp";
 import type { RequestAction } from "@/components/patterns/action-history";
+import type { NextAction } from "@/components/patterns/approval-panel";
 import { t } from "@/i18n";
 
 type Who = { userId: string; can: (resource: string, action: "approve") => boolean };
@@ -32,10 +33,13 @@ export async function loadRequestActions(table: string, id: string): Promise<Req
   return data as RequestAction[];
 }
 
-/** The position (role) of whoever takes the next action, for the requester to see; null when none. */
-export async function loadNextPositions(table: string, id: string): Promise<string[] | null> {
+/** Where the request is now and who acts next, from the database; null when nothing waits. */
+/** Undefined when the database function is not there yet (the panel then uses the permissions). */
+export async function loadNextAction(table: string, id: string): Promise<NextAction | null | undefined> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("next_action_positions", { p_table: table, p_id: id });
-  if (error || !Array.isArray(data) || !data.length) return null;
-  return data as string[];
+  const { data, error } = await supabase.rpc("request_next_action", { p_table: table, p_id: id });
+  if (error) return undefined;
+  if (!data) return null;
+  const d = data as { step: string; label: string; positions?: string[] | null; can_decide?: boolean };
+  return { step: d.step, label: d.label, positions: Array.isArray(d.positions) ? d.positions : [], canDecide: !!d.can_decide };
 }

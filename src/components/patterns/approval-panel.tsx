@@ -50,12 +50,15 @@ export type StepSignoff = { step: string; signer_name: string | null; created_at
  * Shows the request status, the decision radio (Approve or Reject), required reason on reject,
  * signature block and status timeline. Used for vehicle, fuel, maintenance, tyre, wash, leave and timesheets.
  */
+/** Where the request is now and who acts next (request_next_action in the database). */
+export type NextAction = { step: string; label: string; positions: string[]; canDecide: boolean };
+
 export function ApprovalPanel({
   table,
   resource,
   request,
   approverName,
-  nextPositions,
+  nextAction,
   extraFields,
   revalidate = [],
   canSubmit,
@@ -66,8 +69,8 @@ export function ApprovalPanel({
   resource: string;
   request: RequestLike;
   approverName?: string | null;
-  /** Position (role) of whoever takes the next action, shown to the requester. */
-  nextPositions?: string[] | null;
+  /** The current stage and who acts on it; when given, it also decides whether this person may decide. */
+  nextAction?: NextAction | null;
   /** Extra inputs collected on approve (assigned driver, vehicle, approved litres...) */
   extraFields?: ApprovalExtraField[];
   revalidate?: string[];
@@ -92,7 +95,15 @@ export function ApprovalPanel({
   // Several steps: the step waiting decides who may approve (fleet manager, then HR or the HOD...).
   const steps = STAGED_STEPS[table];
   const waiting = currentStep(table, request);
-  const canApprove = (waiting ? can(waiting.resource, "approve") : can(resource, "approve")) && request.status === "submitted";
+  // The database says who may decide the current stage (the same rule the decision checks).
+  // A trip request's journey plan steps are signed on the plan card, not here.
+  const canApprove =
+    request.status === "submitted" &&
+    (nextAction !== undefined
+      ? !!nextAction?.canDecide && (table !== "vehicle_requests" || nextAction.step === "approval")
+      : waiting
+        ? can(waiting.resource, "approve")
+        : can(resource, "approve"));
   // A request raised by someone who may approve it is approved straight away, once the follow-up details are filled.
   const canSelfApprove = !steps && can(resource, "approve") && (request.status === "draft" || request.status === "rejected");
   // Extra inputs (such as the approved amount) belong to the first step only.
@@ -214,12 +225,8 @@ export function ApprovalPanel({
   const actionNeeded = canApprove || canSelfApprove || submitNeeded;
   const decided = approvedNow || request.status === "rejected";
   const who = approverName ?? request.approver_name ?? "";
-  const stage =
-    request.status === "submitted"
-      ? waiting
-        ? t(waiting.label)
-        : t("approval.awaiting")
-      : null;
+  // One stage name everywhere: the database's, else the step of a staged request.
+  const stage = nextAction?.label ?? (request.status === "submitted" ? (waiting ? t(waiting.label) : t("approval.title")) : null);
 
   return (
     <Card
@@ -232,11 +239,6 @@ export function ApprovalPanel({
         <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
           <span>{actionNeeded && canApprove ? t("approval.needs_your_approval") : t("approval.title")}</span>
           <span className="flex flex-wrap items-center gap-2">
-            {stage ? (
-              <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium", actionNeeded ? "border-primary-foreground/40 bg-primary-foreground/10" : "border-border bg-muted")}>
-                {t("approval.stage", { step: stage })}
-              </span>
-            ) : null}
             <StatusChip status={request.status} label={verify && request.status === "approved" ? t("status.verified") : undefined} />
           </span>
         </CardTitle>
@@ -244,23 +246,35 @@ export function ApprovalPanel({
           {request.status === "draft"
             ? w("approval.not_submitted")
             : request.status === "submitted"
-              ? waiting
-                ? `${t("approval.awaiting_step", { step: t(waiting.label) })}. ${t("approval.sent_by_link")}`
-                : LINK_TABLES.has(table)
-                  ? `${t("approval.awaiting")}. ${t("approval.sent_by_link")}`
-                  : t("approval.awaiting")
+              ? LINK_TABLES.has(table) || waiting
+                ? t("approval.sent_by_link")
+                : null
               : request.status === "rejected"
                 ? t("approval.rejected_by", { name: who })
                 : w("approval.approved_by", { name: who })}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5 pt-5">
-        {/* The requester sees who acts next, by position. */}
-        {!canApprove && nextPositions?.length ? (
-          <p className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning-bg p-3 text-sm text-warning">
-            <span className="font-semibold">{t("approval.next_action")}:</span>
-            <span className="font-medium">{nextPositions.join(", ")}</span>
-          </p>
+        {/* Where it is now and who acts next: one box, the same for everyone. */}
+        {stage && (nextAction || request.status === "submitted") ? (
+          <dl className={cn("grid gap-2 rounded-lg border p-3 text-sm sm:grid-cols-2", canApprove ? "border-primary/30 bg-primary/5" : "border-warning/30 bg-warning-bg")}>
+            <div>
+              <dt className="text-xs font-medium text-muted-foreground">{t("approval.current_stage")}</dt>
+              <dd className="font-semibold text-foreground">{stage}</dd>
+            </div>
+            {nextAction ? (
+              <div>
+                <dt className="text-xs font-medium text-muted-foreground">{t("approval.next_action")}</dt>
+                <dd className="font-semibold text-foreground">
+                  {canApprove || (nextAction.canDecide && nextAction.step === "requester")
+                    ? t("approval.next_action_you")
+                    : nextAction.positions.length
+                      ? nextAction.positions.join(", ")
+                      : t("approval.next_action_nobody")}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
         ) : null}
 
         {/* The outcome, once decided: who and when. */}

@@ -1,5 +1,6 @@
 "use client";
 
+import { STRICT_STEP_KEYS } from "@/lib/approval-steps";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -265,7 +266,8 @@ function RoleEditor({ role, grants, resources, tree, editable, isOwner, canDelet
             {ACTIONS.map((a) => {
               const holds = holdsAction(n.key, a);
               const checked = c?.actions.has(a) ?? false;
-              const inhChecked = !c && inh?.cell.actions.has(a);
+              // A later stage needs its own approve: the parent's approve does not reach it.
+              const inhChecked = !c && inh?.cell.actions.has(a) && !(a === "approve" && STRICT_STEP_KEYS.has(n.key));
               return (
                 <td key={a} className="px-1 py-1.5 text-center">
                   <Tooltip>

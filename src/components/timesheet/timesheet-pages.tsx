@@ -5,7 +5,7 @@ import { ViewAllMenu } from "@/components/hub/view-all-menu";
 import { ApprovalPanel, type RequestLike, type StepSignoff } from "@/components/patterns/approval-panel";
 import { ActionHistory } from "@/components/patterns/action-history";
 import { PendingStamp } from "@/components/patterns/pending-stamp";
-import { loadPendingStep, loadRequestActions } from "@/lib/data/request-actions";
+import { loadNextAction, loadPendingStep, loadRequestActions } from "@/lib/data/request-actions";
 import { MonthPicker, YearPicker } from "./period-pickers";
 import { DaysTable, EmployeesTable, type DayRow, type EmployeeRow } from "./timesheet-tables";
 import { EmployeeSignControls } from "./employee-sign";
@@ -408,12 +408,13 @@ export async function TimesheetEmployeeMonth({ employeeId, searchParams }: { emp
 async function TimesheetDecision({ sheet, employee, lastDay }: { sheet: Sheet; employee: string; lastDay: string }) {
   const session = await requirePermission("expenses.timesheet", "view");
   const supabase = await createClient();
-  const [{ data: offs }, { data: link }, { data: approver }, pending, actions] = await Promise.all([
+  const [{ data: offs }, { data: link }, { data: approver }, pending, actions, nextAction] = await Promise.all([
     supabase.from("approval_signoffs").select("step, signer_name, signer_position, signature, created_at").eq("table_name", "timesheets").eq("record_id", sheet.id).order("created_at"),
     supabase.from("driver_confirmations").select("created_at, expires_at, confirmed_at").eq("table_name", "timesheets").eq("record_id", sheet.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     sheet.approved_by ? supabase.from("profiles").select("full_name, job_title").eq("id", sheet.approved_by).maybeSingle() : Promise.resolve({ data: null }),
     loadPendingStep("timesheets", "expenses.timesheet", sheet as unknown as Record<string, unknown>, { userId: session.userId, can: (r, act) => session.can(r, act) }),
     loadRequestActions("timesheets", sheet.id),
+    loadNextAction("timesheets", sheet.id),
   ]);
   type Off = StepSignoff & { signer_position: string | null; signature: Sig };
   // Only the sign-offs of this round (a rejected month starts again).
@@ -454,7 +455,7 @@ async function TimesheetDecision({ sheet, employee, lastDay }: { sheet: Sheet; e
             image={decided ? (sheet.approver_signature as Sig)?.image : null}
           />
         </div>
-        <ApprovalPanel table="timesheets" resource="expenses.timesheet" request={sheet} approverName={appr?.full_name ?? null} revalidate={["/expenses/timesheet"]} signoffs={signoffs} canSubmit={false}>
+        <ApprovalPanel table="timesheets" resource="expenses.timesheet" request={sheet} approverName={appr?.full_name ?? null} nextAction={nextAction} revalidate={["/expenses/timesheet"]} signoffs={signoffs} canSubmit={false}>
           {open ? (
             <EmployeeSignControls
               timesheetId={sheet.id}

@@ -44,3 +44,17 @@ export function currentStep(table: string, record: { status?: unknown; approval_
   if (!steps || record.status !== "submitted") return null;
   return steps.find((s) => s.step === ((record.approval_step as string | null) ?? "approval")) ?? steps[0]!;
 }
+
+/**
+ * Later stages that need their own approve grant (public.strict_step_resource): approve on a parent
+ * does not reach them while someone in the company holds the stage itself.
+ */
+export const STRICT_STEP_KEYS = new Set([
+  "expenses.leave.requests.hr",
+  "expenses.leave.requests.hod",
+  "expenses.admin.outstation.hod",
+  "expenses.admin.petty_cash.hod",
+  "expenses.timesheet.hod",
+  "expenses.maintenance.costs.hod",
+  "daily_use.trip_requests.jmp_hse",
+]);
