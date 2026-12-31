@@ -1166,6 +1166,8 @@ export const leaveRequests: ModuleDef = {
           { name: "date_from", label: "expenses.leave.date_from", control: "date", required: true },
           { name: "date_to", label: "expenses.leave.date_to", control: "date", required: true },
           { name: "total_days", label: "expenses.leave.total_days", control: "auto", format: "number", digits: 0, compute: (v) => (v.date_from && v.date_to ? Math.round((new Date(v.date_to as string).getTime() - new Date(v.date_from as string).getTime()) / 86400000) + 1 : null) },
+          // The person who sends the request signs it (shown on Submitted in the action history).
+          { name: "requester_signature", label: "expenses.leave.requester_signature", control: "signature", required: true },
         ],
       },
     ],

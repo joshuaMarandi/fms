@@ -1875,6 +1875,7 @@
   "approval.self_other": "Send to another approver instead",
   "common.documents": "Documents",
   "common.documents_hint": "Attach the paperwork for this record. Choose the files, then say what each one is.",
+  "expenses.leave.requester_signature": "Requester signature",
   "expenses.employee_hint": "Choose the employee; number, job and department fill in from their profile. Leave empty for yourself.",
   "expenses.maintenance.doc.job_card": "Job card",
   "expenses.maintenance.doc.invoice": "Invoice",
